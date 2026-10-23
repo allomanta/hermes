@@ -93,6 +93,11 @@ set_target_properties(${BINARY_NAME}
 # them to the application.
 include(flutter/generated_plugins.cmake)
 
+if(TARGET flutter_webrtc_plugin AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+  target_compile_options(flutter_webrtc_plugin PRIVATE
+    -Wno-unknown-warning-option -Wno-unused-but-set-global)
+endif()
+
 
 # === Installation ===
 # By default, "installing" just makes a relocatable bundle in the build
