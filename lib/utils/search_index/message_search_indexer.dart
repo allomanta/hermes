@@ -27,6 +27,22 @@ class MessageSearchIndexer {
   Timer? _flushTimer;
   Future<void> _writing = Future.value();
   bool _disposed = false;
+  Future<void>? _storedEvents;
+
+  static final Map<Client, MessageSearchIndexer> _attached = Map.identity();
+
+  static MessageSearchIndexer? attach(Client client) {
+    final attached = _attached[client];
+    if (attached != null) return attached;
+    final index = MessageSearchIndex.forClient(client.clientName);
+    if (index == null) return null;
+    return _attached[client] = MessageSearchIndexer(client, index);
+  }
+
+  static MessageSearchIndexer? of(Client client) => _attached[client];
+
+  static Future<void> flushAll() =>
+      Future.wait([for (final indexer in _attached.values) indexer.flush()]);
 
   void add(Event event) {
     final change = changeFor(event);
@@ -49,7 +65,9 @@ class MessageSearchIndexer {
     });
   }
 
-  Future<void> indexStoredEvents() async {
+  Future<void> indexStoredEvents() => _storedEvents ??= _indexStoredEvents();
+
+  Future<void> _indexStoredEvents() async {
     try {
       if (await index.getMeta(_storedEventsDone) != null) return;
       await client.roomsLoading;
@@ -93,6 +111,7 @@ class MessageSearchIndexer {
 
   Future<void> dispose({bool discardPending = false}) async {
     _disposed = true;
+    if (identical(_attached[client], this)) _attached.remove(client);
     for (final subscription in _subscriptions) {
       await subscription.cancel();
     }

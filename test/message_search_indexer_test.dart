@@ -16,6 +16,8 @@ class _Client extends Fake implements Client {
   final onDecryptedTimelineEvent = CachedStreamController<Event>();
   @override
   Future<void>? roomsLoading;
+  @override
+  String clientName = 'account';
   final roomsById = <String, Room>{};
   @override
   Room? getRoomById(String id) => roomsById[id];
@@ -262,8 +264,33 @@ void main() {
       expect(await ids('second'), [r'$b']);
 
       await store(_event({'msgtype': 'm.text', 'body': 'third'}, id: r'$c'));
-      await indexer.indexStoredEvents();
+      await MessageSearchIndexer(client, index).indexStoredEvents();
       expect(await ids('third'), isEmpty);
     });
+  });
+
+  test('attaches one indexer per client and flushes it on demand', () async {
+    final db = await createDatabaseFactoryFfi().openDatabase(
+      inMemoryDatabasePath,
+    );
+    addTearDown(db.close);
+    final index = (await MessageSearchIndex.open(db, clientName: 'indexed'))!;
+    addTearDown(() => MessageSearchIndex.unregister('indexed'));
+    final client = _Client()..clientName = 'indexed';
+
+    expect(MessageSearchIndexer.attach(_Client()..clientName = 'none'), isNull);
+    final indexer = MessageSearchIndexer.attach(client)!;
+    expect(MessageSearchIndexer.attach(client), same(indexer));
+    expect(MessageSearchIndexer.of(client), same(indexer));
+
+    client.onTimelineEvent.add(
+      _event({'msgtype': 'm.text', 'body': 'pushed'}, id: r'$p'),
+    );
+    await Future<void>.delayed(Duration.zero);
+    await MessageSearchIndexer.flushAll();
+    expect((await index.search('pushed')).single.eventId, r'$p');
+
+    await indexer.dispose();
+    expect(MessageSearchIndexer.of(client), isNull);
   });
 }

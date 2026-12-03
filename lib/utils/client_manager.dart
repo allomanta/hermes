@@ -17,6 +17,7 @@ import 'package:hermes/utils/matrix_live_kit_calls/matrix_live_kit_call_member.d
 import 'package:hermes/utils/matrix_sdk_extensions/room_send_text_extension.dart';
 import 'package:hermes/utils/notifications/notification_background_handler.dart';
 import 'package:hermes/utils/platform_infos.dart';
+import 'package:hermes/utils/search_index/message_search_indexer.dart';
 import 'package:matrix/encryption/utils/key_verification.dart';
 import 'package:matrix/matrix.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -174,6 +175,7 @@ abstract class ClientManager {
         );
       });
     }
+    MessageSearchIndexer.attach(client);
     return client;
   }
 

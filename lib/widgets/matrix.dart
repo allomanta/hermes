@@ -215,7 +215,6 @@ class MatrixState extends State<Matrix> {
   final onKeyVerificationRequestSub = <String, StreamSubscription>{};
   final onNotification = <String, StreamSubscription>{};
   final onReadNotifications = <String, StreamSubscription<SyncUpdate>>{};
-  final searchIndexers = <String, MessageSearchIndexer>{};
   final onLogoutSub = <String, StreamSubscription<LoginState>>{};
   final onUiaRequest = <String, StreamSubscription<UiaRequest>>{};
 
@@ -358,9 +357,7 @@ class MatrixState extends State<Matrix> {
         .where((state) => state == LoginState.loggedOut)
         .listen((_) {
           unawaited(AndroidShareShortcuts.clear(clientName: c.clientName));
-          unawaited(
-            searchIndexers.remove(c.clientName)?.dispose(discardPending: true),
-          );
+          unawaited(MessageSearchIndexer.of(c)?.dispose(discardPending: true));
           MessageSearchIndex.unregister(c.clientName);
           final loggedInWithMultipleClients = widget.clients.length > 1;
 
@@ -384,11 +381,7 @@ class MatrixState extends State<Matrix> {
           HermesApp.router.go('/');
         });
     onUiaRequest[name] ??= c.onUiaRequest.stream.listen(uiaRequestHandler);
-    final searchIndex = MessageSearchIndex.forClient(name);
-    if (searchIndex != null) {
-      searchIndexers[name] ??= MessageSearchIndexer(c, searchIndex)
-        ..indexStoredEvents();
-    }
+    unawaited(MessageSearchIndexer.attach(c)?.indexStoredEvents());
     onReadNotifications[name] ??= c.onSync.stream
         .where((sync) => sync.hasRoomUpdate)
         .listen((_) {
@@ -449,7 +442,6 @@ class MatrixState extends State<Matrix> {
     onNotification[name]?.cancel();
     onNotification.remove(name);
     onReadNotifications.remove(name)?.cancel();
-    unawaited(searchIndexers.remove(name)?.dispose());
   }
 
   Future<void> initMatrix() async {
@@ -604,10 +596,6 @@ class MatrixState extends State<Matrix> {
     for (final sub in onReadNotifications.values) {
       sub.cancel();
     }
-    for (final indexer in searchIndexers.values) {
-      unawaited(indexer.dispose());
-    }
-    searchIndexers.clear();
     for (final sub in onSyncStatus.values) {
       sub.cancel();
     }

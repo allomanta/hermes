@@ -25,6 +25,7 @@ import 'package:hermes/utils/notifications/call_kit_params.dart';
 import 'package:hermes/utils/notifications/notification_avatar_extension.dart';
 import 'package:hermes/utils/notifications/notification_background_handler.dart';
 import 'package:hermes/utils/platform_infos.dart';
+import 'package:hermes/utils/search_index/message_search_indexer.dart';
 import 'package:hermes/utils/start_push_foreground_service.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
@@ -125,6 +126,7 @@ Future<void> pushHelper(
     }
     rethrow;
   } finally {
+    await MessageSearchIndexer.flushAll();
     if (!_pushLock.locked) ForegroundServices.stopService('background_push');
   }
 }
