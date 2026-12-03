@@ -5,7 +5,6 @@
 
 import 'package:file_picker/file_picker.dart';
 import 'package:hermes/l10n/l10n.dart';
-import 'package:hermes/utils/platform_infos.dart';
 import 'package:hermes/utils/size_string.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';

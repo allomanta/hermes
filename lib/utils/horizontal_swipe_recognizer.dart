@@ -24,6 +24,10 @@ class HorizontalSwipeRecognizer extends HorizontalDragGestureRecognizer {
   final Set<PointerDeviceKind>? allowedPointerKinds;
 
   final VoidCallback? onAccepted;
+
+  bool get lastPointerCancelled => _lastPointerCancelled;
+  bool _lastPointerCancelled = false;
+
   double _accumulatedDelta = 0.0;
   bool _resolvedDirection = false;
   PointerDeviceKind? _pointerKind;
@@ -38,6 +42,7 @@ class HorizontalSwipeRecognizer extends HorizontalDragGestureRecognizer {
   void addAllowedPointer(PointerDownEvent event) {
     if (!_supportsKind(event.kind)) return;
     _resetState();
+    _lastPointerCancelled = false;
     _pointerKind = event.kind;
     super.addAllowedPointer(event);
   }
@@ -46,12 +51,14 @@ class HorizontalSwipeRecognizer extends HorizontalDragGestureRecognizer {
   void addAllowedPointerPanZoom(PointerPanZoomStartEvent event) {
     if (!_supportsPanZoomKind(event.kind)) return;
     _resetState();
+    _lastPointerCancelled = false;
     _pointerKind = event.kind;
     super.addAllowedPointerPanZoom(event);
   }
 
   @override
   void handleEvent(PointerEvent event) {
+    if (event is PointerCancelEvent) _lastPointerCancelled = true;
     if (!_resolvedDirection &&
         (event is PointerMoveEvent || event is PointerPanZoomUpdateEvent)) {
       _pointerKind ??= event.kind;

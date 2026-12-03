@@ -5,6 +5,7 @@ Added features on top of upstream that need to be maintained through any merges 
 ## Features
 - Telegram style full page interactive swipe (with setting toggle) [55173656a, 96928db1d, 395de588a, decf4ee07, af3f8af41, af4e45a6d, 60bda3ea3, bf06067d6]
 - Faster/smoother reply swipe interaction that interacts better with the page swipe. Also interacts more with trackpads/mice [f0b8ec437, d99affcf6, decf4ee07, 92d17e7b5, 9e4976f55, 4b57d5f2c, af4e45a6d]
+    - Kept instead of upstream's `SwipeToReply`; adopted its RTL mirroring, growing reply icon on the revealed side, light haptic and `transactionId ?? eventId` key. A cancelled drag never sends a reply
 - Use Alt+j/k/arrows to jump between chats, escape generally acts more like a back button (closes chats, images, pickers, edits etc) [3fb8e1e76, 55173656a, 9c2dd20e3, cf1910a39, ffd9eda27]
 - Hide nested spaces from navigation rail [349c0db97, 42f34548c]
 - Tapping on a message shows a popup instead of selecting it [789fa6efb, 50aa402ef, 304d2bc04, 281cf98b9, e3bab1225, 7f3bb0eca]

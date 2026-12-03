@@ -415,18 +415,8 @@ class Message extends StatelessWidget {
 
     return Center(
       child: ReplySwipe(
-        key: ValueKey(event.eventId),
-        backgroundBuilder: (context, leftToRight, progress) => Padding(
-          padding: const EdgeInsets.only(right: 20.0),
-          child: Align(
-            alignment: Alignment.centerRight,
-            child: Opacity(
-              opacity: progress,
-              child: const Icon(Icons.reply_outlined),
-            ),
-          ),
-        ),
-        leftToRight: AppSettings.swipeRightToLeftToReply.value,
+        key: ValueKey(event.transactionId ?? event.eventId),
+        rightToLeft: AppSettings.swipeRightToLeftToReply.value,
         onReply: onReply,
         child: Container(
           constraints: const BoxConstraints(

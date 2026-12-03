@@ -5,8 +5,8 @@ import 'package:hermes/utils/horizontal_swipe_recognizer.dart';
 typedef ReplyBackgroundBuilder =
     Widget Function(
       BuildContext context,
-      bool leftToRight,
-      double progress, // 0..1
+      bool movesRight,
+      double progress, // 0..1, reaches 1 at the reply threshold
     );
 
 /// Swipe-to-reply that animates the child, fires [onReply] once threshold
@@ -17,7 +17,7 @@ class ReplySwipe extends StatefulWidget {
     super.key,
     required this.child,
     required this.onReply,
-    this.leftToRight = true,
+    this.rightToLeft = false,
     this.thresholdPx = 56.0,
     this.maxDragPx = 96.0,
     this.hapticOnThreshold = true,
@@ -27,10 +27,12 @@ class ReplySwipe extends StatefulWidget {
   final Widget child;
 
   final VoidCallback onReply;
-  final bool leftToRight;
+
+  final bool rightToLeft;
   final double thresholdPx;
   final double maxDragPx;
   final bool hapticOnThreshold;
+
   final ReplyBackgroundBuilder? backgroundBuilder;
 
   @override
@@ -43,19 +45,20 @@ class _ReplySwipeState extends State<ReplySwipe> with TickerProviderStateMixin {
   AnimationController? _snapBackAnimation;
 
   void _setDragX(double v) {
-    final clamped = v.clamp(0.0, widget.maxDragPx).toDouble();
+    final clamped = v.clamp(0.0, widget.maxDragPx);
     if (clamped != _dragX) {
       setState(() => _dragX = clamped);
       final crossed = _dragX >= widget.thresholdPx;
       if (widget.hapticOnThreshold && crossed && !_thresholdBuzzed) {
         _thresholdBuzzed = true;
-        HapticFeedback.vibrate();
+        HapticFeedback.lightImpact();
       }
       if (!crossed) _thresholdBuzzed = false;
     }
   }
 
   Future<void> _snapBack() async {
+    _thresholdBuzzed = false;
     final start = _dragX;
     if (start == 0.0) return;
 
@@ -89,12 +92,45 @@ class _ReplySwipeState extends State<ReplySwipe> with TickerProviderStateMixin {
     super.dispose();
   }
 
+  Widget _defaultBackground(
+    BuildContext context,
+    bool movesRight,
+    double progress,
+  ) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16.0),
+      child: Align(
+        alignment: movesRight ? Alignment.centerLeft : Alignment.centerRight,
+        child: Opacity(
+          opacity: progress,
+          child: Transform.scale(
+            scale: 0.5 + progress / 2,
+            child: Material(
+              color: theme.colorScheme.primaryContainer,
+              shape: const CircleBorder(),
+              child: Padding(
+                padding: const EdgeInsets.all(8.0),
+                child: Icon(
+                  Icons.reply_outlined,
+                  color: theme.colorScheme.onPrimaryContainer,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final allowedSign = widget.leftToRight ? -1 : 1;
+    final ltr = Directionality.of(context) == TextDirection.ltr;
+    final movesRight = ltr != widget.rightToLeft;
+    final allowedSign = movesRight ? 1 : -1;
     final sign = allowedSign.toDouble();
-    final progress = (_dragX / widget.maxDragPx).clamp(0.0, 1.0).toDouble();
-    final backgroundBuilder = widget.backgroundBuilder;
+    final progress = (_dragX / widget.thresholdPx).clamp(0.0, 1.0);
+    final backgroundBuilder = widget.backgroundBuilder ?? _defaultBackground;
 
     return RawGestureDetector(
       gestures: {
@@ -123,19 +159,22 @@ class _ReplySwipeState extends State<ReplySwipe> with TickerProviderStateMixin {
                     }
                   }
                   ..onEnd = (_) async {
-                    final triggered = _dragX >= widget.thresholdPx;
+                    final triggered =
+                        !rec.lastPointerCancelled &&
+                        _dragX >= widget.thresholdPx;
                     if (triggered) widget.onReply();
                     await _snapBack();
-                  };
+                  }
+                  ..onCancel = _snapBack;
               },
             ),
       },
       child: Stack(
         alignment: Alignment.center,
         children: [
-          if (backgroundBuilder != null)
+          if (_dragX > 0)
             Positioned.fill(
-              child: backgroundBuilder(context, widget.leftToRight, progress),
+              child: backgroundBuilder(context, movesRight, progress),
             ),
           Transform.translate(
             offset: Offset(sign * _dragX, 0.0),
