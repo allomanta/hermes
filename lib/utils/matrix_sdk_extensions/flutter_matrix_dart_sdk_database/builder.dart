@@ -10,6 +10,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/utils/client_manager.dart';
 import 'package:hermes/utils/platform_infos.dart';
+import 'package:hermes/utils/search_index/message_search_index.dart';
 import 'package:matrix/matrix.dart';
 import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart';
@@ -109,6 +110,8 @@ Future<MatrixSdkDatabase> _constructDatabase(String clientName) async {
   final secureStorage = cipher == null
       ? null
       : FlutterSecureStorage(iOptions: iosOptions);
+
+  await MessageSearchIndex.open(database, clientName: clientName);
 
   return await MatrixSdkDatabase.init(
     clientName,
