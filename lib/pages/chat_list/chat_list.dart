@@ -17,6 +17,7 @@ import 'package:hermes/utils/android_share_shortcuts.dart';
 import 'package:hermes/utils/error_reporter.dart';
 import 'package:hermes/utils/localized_exception_extension.dart';
 import 'package:hermes/utils/matrix_sdk_extensions/matrix_locals.dart';
+import 'package:hermes/utils/matrix_sdk_extensions/room_decline_invite.dart';
 import 'package:hermes/utils/matrix_sdk_extensions/room_force_read.dart';
 import 'package:hermes/utils/platform_infos.dart';
 import 'package:hermes/utils/push_helper.dart';
@@ -943,7 +944,12 @@ class ChatListController extends State<ChatList>
         if (confirmed == OkCancelResult.cancel) return;
         if (!mounted) return;
 
-        await showFutureLoadingDialog(context: context, future: room.leave);
+        await showFutureLoadingDialog(
+          context: context,
+          future: room.membership == Membership.invite
+              ? room.declineInvite
+              : room.leave,
+        );
 
         return;
       case ChatContextAction.addToSpace:

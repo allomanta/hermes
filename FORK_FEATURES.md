@@ -81,6 +81,7 @@ Added features on top of upstream that need to be maintained through any merges 
 - Sanitize malformed UTF-16 in rail labels and avatars [8cb8dcaa1]
 - Position chat context menus at the tap or click and prevent overflow [5f53eab66]
 - Hide left spaces and remove stale cached spaces [cc7b0bca1, 868925a36]
+- Declining an invite always removes it locally once the server responds, so stale invites the server no longer has (withdrawn, or declined on another device) don't get stuck in the chat list
 
 ## Miscelanous
 - Name/logo changes because I thought it looked/sounded cool [c5bdac807, 937c1e13d, 88d9c9d29, 0a4b1e85b, 079418639]

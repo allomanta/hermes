@@ -2,6 +2,7 @@ import 'package:hermes/config/app_config.dart';
 import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/pages/chat_list/unread_bubble.dart';
 import 'package:hermes/utils/matrix_sdk_extensions/matrix_locals.dart';
+import 'package:hermes/utils/matrix_sdk_extensions/room_decline_invite.dart';
 import 'package:hermes/utils/room_status_extension.dart';
 import 'package:hermes/utils/well_formed_text.dart';
 import 'package:hermes/widgets/adaptive_dialogs/show_ok_cancel_alert_dialog.dart';
@@ -419,7 +420,7 @@ class ChatListItem extends StatelessWidget {
                                 if (!context.mounted) return;
                                 await showFutureLoadingDialog(
                                   context: context,
-                                  future: room.leave,
+                                  future: room.declineInvite,
                                 );
                               },
                             )
