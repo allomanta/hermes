@@ -29,8 +29,11 @@ class StoreRecoveryKeyView extends StatelessWidget {
           decoration: InputDecoration(
             suffixIcon: IconButton(
               icon: Icon(Icons.copy_outlined),
-              onPressed: () =>
-                  PantheonShare.share(viewModel.value.recoveryKey!, context),
+              onPressed: () => PantheonShare.share(
+                viewModel.value.recoveryKey!,
+                context,
+                copyOnly: true,
+              ),
             ),
           ),
         ),

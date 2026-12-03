@@ -5,15 +5,12 @@
 //  Created by Christian Pauly on 26.08.25.
 //
 
-import FMDB
 import Foundation
-import ImageIO
 import UserNotifications
 import os
 
 class NotificationService: UNNotificationServiceExtension {
 
-    private let contentHandlerLock = NSLock()
     var contentHandler: ((UNNotificationContent) -> Void)?
     var bestAttemptContent: UNMutableNotificationContent?
 
@@ -22,20 +19,38 @@ class NotificationService: UNNotificationServiceExtension {
         withContentHandler contentHandler:
             @escaping (UNNotificationContent) -> Void
     ) {
-        contentHandlerLock.lock()
         self.contentHandler = contentHandler
-        contentHandlerLock.unlock()
-        bestAttemptContent = request.content.mutableCopy() as? UNMutableNotificationContent
-        guard let bestAttemptContent = bestAttemptContent else {
-            finish(request.content)
-            return
-        }
-        defer { finish(bestAttemptContent) }
+        bestAttemptContent =
+            (request.content.mutableCopy() as? UNMutableNotificationContent)
 
+        guard let bestAttemptContent = bestAttemptContent else { return }
+
+        // Uncomment to read the push message payload:
+        // os_log("[HermesPushHelper] New message received: %{public}@", log: .default, type: .error, bestAttemptContent.userInfo)
+        os_log("[HermesPushHelper] New message received")
+
+
+        var unread: Int?
+        if let countsJson = bestAttemptContent.userInfo["counts"] as? String,
+            let counts = try? JSONDecoder().decode(
+                NotificationCounts.self,
+                from: countsJson.data(using: .utf8)!
+            )
+        {
+            unread = counts.unread
+        }
+        if let unread = unread {
+            bestAttemptContent.badge = NSNumber(integerLiteral: unread)
+        }
+
+        // Check if notification contains room ID and event ID:
         guard let roomId = bestAttemptContent.userInfo["room_id"] as? String,
-              bestAttemptContent.userInfo["event_id"] is String else {
+            let eventId = bestAttemptContent.userInfo["event_id"] as? String
+        else {
             os_log("[HermesPushHelper] Room ID or Event ID is missing!")
-            finish(UNMutableNotificationContent())
+            let emptyContent = UNMutableNotificationContent()
+            emptyContent.badge = bestAttemptContent.badge
+            contentHandler(emptyContent)
             return
         }
 
@@ -45,63 +60,48 @@ class NotificationService: UNNotificationServiceExtension {
             comment: "Default notification body"
         )
 
-        var unread: Int?
-        if let countsData = (bestAttemptContent.userInfo["counts"] as? String)?.data(using: .utf8)
-            ?? (try? JSONSerialization.data(withJSONObject: bestAttemptContent.userInfo["counts"] as? [String: Any] ?? [:])),
-            let counts = try? JSONDecoder().decode(
-                NotificationCounts.self,
-                from: countsData
-            )
-        {
-            unread = counts.unread
-        }
-
         // Set badge and fallback title:
         bestAttemptContent.title = String(
             localized: "\(unread ?? 1) unread messages",
             comment: "Default notification title"
         )
-        if let unread = unread {
-            bestAttemptContent.badge = NSNumber(integerLiteral: unread)
-        }
 
         // Fetch the client_name:
         guard
-            let devicesData = (bestAttemptContent.userInfo["devices"] as? String)?.data(using: .utf8)
-                ?? (try? JSONSerialization.data(withJSONObject: bestAttemptContent.userInfo["devices"] as? [[String: Any]] ?? [])),
+            let devicesJson = bestAttemptContent.userInfo["devices"] as? String,
             let devices = try? JSONDecoder().decode(
                 [NotificationDevice].self,
-                from: devicesData
+                from: devicesJson.data(using: .utf8)!
             ),
             let clientName = devices.first?.data.client_name
         else {
-            os_log(
-                "[HermesPushHelper] No client_name found in Push Notification!"
-            )
+            bestAttemptContent.userInfo["error"] = "No client_name found in Push Notification!"
+            contentHandler(bestAttemptContent)
             return
         }
 
         bestAttemptContent.threadIdentifier = "\(clientName)_\(roomId)"
 
-        // Open database:
-        guard let key = getDatabaseKey() else {
-            os_log("[HermesPushHelper] Unable to get database key!")
-            return
-        }
+        // Create database path:
         guard let containerPath = FileManager.default.containerURL(
                 forSecurityApplicationGroupIdentifier: "group.im.hermes.app"
             ) else {
                 os_log("[HermesPushHelper] Unable to get container path!")
+                contentHandler(bestAttemptContent)
                 return
         }
         let databasePath = containerPath.appendingPathComponent("\(clientName).sqlite").path
-        guard let database = getDatabase(key: key, path: databasePath) else {
-            // getDatabase already logged the concrete SQLite error
-            os_log("[HermesPushHelper] Unable to open database!")
+        
+        // Open database:
+        let database: SqlCipherDatabase
+        do {
+            database = try getDatabase(path: databasePath)
+        } catch {
+            os_log("[HermesPushHelper] Unable to open database: %{public}@", type: .error, String(describing: error))
+            bestAttemptContent.userInfo["error"] = String(describing: error)
+            contentHandler(bestAttemptContent)
             return
         }
-
-        defer { database.close() }
 
         // Get room name:
         var roomName = getRoomNameFromDatabase(
@@ -125,244 +125,381 @@ class NotificationService: UNNotificationServiceExtension {
                         }.joined(separator: ", ")
                     roomAvatarUrl = roomAvatarUrl ?? heroes.first?.content.avatar_url
                 } else {
-                    roomName = roomName ?? String(localized: "Empty chat")
+                    roomName = roomName ?? String(localized: "emptyChat", defaultValue: "Empty chat")
                 }
             } else {
-                roomName = roomName ?? String(localized: "New chat")
+                roomName = roomName ?? String(localized: "newChat", defaultValue: "New chat")
             }
         }
 
         if let roomName = roomName {
             bestAttemptContent.title = roomName
+            bestAttemptContent.userInfo["room_name"] = roomName
         }
         
         if let roomAvatarUrl = roomAvatarUrl {
+            bestAttemptContent.userInfo["room_avatar"] = roomAvatarUrl
             do {
-                let attachment = try downloadAttachment(url: roomAvatarUrl, containerPath: containerPath, clientName: clientName)
+                let attachment = try downloadAttachment(url: roomAvatarUrl, containerPath: containerPath)
                 bestAttemptContent.attachments = [attachment]
             } catch {
                 os_log("[HermesPushHelper] Unable to download avatar!")
             }
         }
 
+        Task {
+            do {
+                let client = try await getMatrixClient(clientName: clientName)
+                var eventData = try await downloadEvent(client: client, roomId: roomId, eventId: eventId)
+                do {
+                    eventData = try decryptEvent(eventData: eventData, database: database, roomId: roomId, userId: client.userId)
+                } catch {
+                    // Keep the encrypted fallback, e.g. when the megolm session is not in the database yet.
+                    os_log("[HermesPushHelper] Unable to decrypt event: %{public}@", type: .error, String(describing: error))
+                }
+                let event = try JSONDecoder().decode(MatrixEventJson.self, from: eventData)
+
+                // Pass the event to the Dart SDK so it does not download it again.
+                if let json = try JSONSerialization.jsonObject(with: eventData) as? [String: Any],
+                    let content = json["content"]
+                {
+                    bestAttemptContent.userInfo["content"] = String(
+                        decoding: try JSONSerialization.data(withJSONObject: content),
+                        as: UTF8.self
+                    )
+                    bestAttemptContent.userInfo["type"] = event.type
+                    bestAttemptContent.userInfo["sender"] = event.sender
+                }
+
+                let senderName = getUserFromDatabase(database: database, userId: event.sender, roomId: roomId)?
+                    .content.displayname ?? event.sender
+                if let body = eventToString(event: event, senderName: senderName, roomName: roomName) {
+                    bestAttemptContent.body = body
+                }
+            } catch {
+                os_log("[HermesPushHelper] Unable to download event: %{public}@", type: .error, String(describing: error))
+            }
+            contentHandler(bestAttemptContent)
+        }
+    }
+
+    /// Mirrors `_localizedBodyNormalMessage` from the Dart SDK's event_localizations.dart.
+    /// Returns nil if there is no body so the fallback body stays.
+    func eventToString(event: MatrixEventJson, senderName: String, roomName: String?) -> String? {
+        // In direct chats the room name is the sender's name, so no prefix needed:
+        let body = event.content.body.map { senderName == roomName ? $0 : "\(senderName): \($0)" }
+        switch event.type {
+        case "m.room.encrypted":
+            return String(localized: "encryptedMessage", defaultValue: "Encrypted message")
+        case "m.sticker":
+            return String(localized: "sentASticker", defaultValue: "😊 \(senderName) sent a sticker")
+        case "m.room.message":
+            switch event.content.msgtype {
+            case "m.image": return String(localized: "sentAPicture", defaultValue: "🖼️ \(senderName) sent a picture")
+            case "m.file": return String(localized: "sentAFile", defaultValue: "📁 \(senderName) sent a file")
+            case "m.audio" where event.content.voice != nil: return String(localized: "voiceMessage", defaultValue: "Voice message")
+            case "m.audio": return String(localized: "sentAnAudio", defaultValue: "🎤 \(senderName) sent an audio")
+            case "m.video": return String(localized: "sentAVideo", defaultValue: "🎥 \(senderName) sent a video")
+            case "m.location": return String(localized: "sharedTheLocation", defaultValue: "\(senderName) shared their location")
+            case "m.sticker": return String(localized: "sentASticker", defaultValue: "😊 \(senderName) sent a sticker")
+            case "m.emote": return event.content.body.map { "* \($0)" }
+            default: return body
+            }
+        default:
+            return body
+        }
+    }
+
+    /// Loads the pickled inbound group session the Dart SDK stored for this room.
+    func loadMegolmSession(database: SqlCipherDatabase, roomId: String, sessionId: String) throws -> String {
+        guard let json = try database.scalar(
+            query: "SELECT v FROM box_inbound_group_session WHERE k=?",
+            args: [sessionId]
+        ) else {
+            throw DecryptError.sessionNotFound
+        }
+        let session = try JSONDecoder().decode(StoredInboundGroupSessionJson.self, from: Data(json.utf8))
+        guard session.room_id == roomId else { throw DecryptError.roomMismatch }
+        return session.pickle
+    }
+
+    /// Returns the event JSON with decrypted type and content, or unchanged if it is not encrypted.
+    func decryptEvent(eventData: Data, database: SqlCipherDatabase, roomId: String, userId: String) throws -> Data {
+        let event = try JSONDecoder().decode(MatrixEventJson.self, from: eventData)
+        guard event.type == "m.room.encrypted" else { return eventData }
+        guard let ciphertext = event.content.ciphertext, let sessionId = event.content.session_id else {
+            throw DecryptError.invalidEvent
+        }
+        let pickle = try loadMegolmSession(database: database, roomId: roomId, sessionId: sessionId)
+
+        let libURL = Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Frameworks/flutter_vodozemac.framework/flutter_vodozemac")
+        guard let handle = dlopen(libURL.path, RTLD_NOW),
+            let decryptSymbol = dlsym(handle, "ios_decrypt_event"),
+            let freeSymbol = dlsym(handle, "ios_free_result")
+        else {
+            throw DecryptError.libraryNotLoaded(dlerror().map { String(cString: $0) } ?? "unknown dlopen error")
+        }
+        let decrypt = unsafeBitCast(decryptSymbol, to: IOSDecryptEventFn.self)
+        let freeResult = unsafeBitCast(freeSymbol, to: IOSFreeResultFn.self)
+
+        // Same as Dart SDK's String.toPickleKey(): UTF-16 code units as bytes, zero padded to 32.
+        let pickleKey = (userId.utf16.map { UInt8(truncatingIfNeeded: $0) } + Array(repeating: 0, count: 32)).prefix(32)
+        let result = decrypt(pickle, Array(pickleKey), ciphertext)
+        defer { freeResult(result) }
+        guard let plaintext = result.plaintext else {
+            throw DecryptError.failed(result.error.map { String(cString: $0) } ?? "unknown error")
+        }
+
+        let plaintextData = Data(String(cString: plaintext).utf8)
+        guard var json = try JSONSerialization.jsonObject(with: eventData) as? [String: Any],
+            let decrypted = try JSONSerialization.jsonObject(with: plaintextData) as? [String: Any]
+        else { throw DecryptError.invalidEvent }
+        guard decrypted["room_id"] as? String == roomId else { throw DecryptError.roomMismatch }
+        // Plaintext has no sender, event_id etc., so only replace type and content.
+        json["type"] = decrypted["type"]
+        json["content"] = decrypted["content"]
+        return try JSONSerialization.data(withJSONObject: json)
+    }
+
+    func downloadEvent(
+        client: MatrixClient,
+        roomId: String,
+        eventId: String
+    ) async throws -> Data {
+        let url = client.homeserver
+            .appendingPathComponent("_matrix/client/v3/rooms")
+            .appendingPathComponent(roomId)
+            .appendingPathComponent("event")
+            .appendingPathComponent(eventId)
+        return try await httpRequest(url, headers: ["Authorization": "Bearer \(client.accessToken)"])
     }
 
     override func serviceExtensionTimeWillExpire() {
         // Called just before the extension will be terminated by the system.
         // Use this as an opportunity to deliver your "best attempt" at modified content, otherwise the original push payload will be used.
-        if let bestAttemptContent = bestAttemptContent {
-            finish(bestAttemptContent)
+        if let contentHandler = contentHandler,
+            let bestAttemptContent = bestAttemptContent
+        {
+            contentHandler(bestAttemptContent)
         }
     }
 
-    private func finish(_ content: UNNotificationContent) {
-        contentHandlerLock.lock()
-        let handler = contentHandler
-        contentHandler = nil
-        contentHandlerLock.unlock()
-        handler?(content)
+    func getDatabase(path: String) throws -> SqlCipherDatabase {
+        return try SqlCipherDatabase.open(path: path, key: readSecureStorage(key: "database_password"))
     }
 
-    func getDatabaseKey() -> String? {
-        // Fetch database key
-        let query: [String: Any] = [
+    /// Same keychain item flutter_secure_storage uses with `groupId: group.im.hermes.app`.
+    func secureStorageQuery(key: String) -> [String: Any] {
+        return [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: "flutter_secure_storage_service",
-            kSecAttrAccount as String: "database_password",
-            kSecReturnData as String: true,
+            kSecAttrAccount as String: key,
             kSecAttrAccessGroup as String: "group.im.hermes.app",
         ]
+    }
+
+    func readSecureStorage(key: String) throws -> String {
+        var query = secureStorageQuery(key: key)
+        query[kSecReturnData as String] = true
 
         var item: CFTypeRef?
         let status = SecItemCopyMatching(query as CFDictionary, &item)
 
         guard status == errSecSuccess,
             let data = item as? Data,
-            let key = String(data: data, encoding: .utf8)
+            let value = String(data: data, encoding: .utf8)
         else {
-            return nil
+            throw DatabaseKeyError.keychain(status)
         }
-        return key
+        return value
     }
 
-    func getDatabase(key: String, path: String) -> FMDatabase? {
-        guard FileManager.default.fileExists(atPath: path) else { return nil }
+    /// HTTP request which throws on non-2xx responses and returns the body.
+    func httpRequest(
+        _ url: URL,
+        method: String = "GET",
+        headers: [String: String] = [:],
+        body: Data? = nil
+    ) async throws -> Data {
+        var request = URLRequest(url: url)
+        request.httpMethod = method
+        request.httpBody = body
+        request.allHTTPHeaderFields = headers
+        let (data, response) = try await URLSession.shared.data(for: request)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? -1
+        guard (200..<300).contains(status) else {
+            throw HttpRequestError.unexpectedStatus(status)
+        }
+        return data
+    }
 
-        let database = FMDatabase(path: "file:\(path)?immutable=1")
-        // Open Database in read only mode:
-        guard database.open(withFlags: 0x0000_0001) else {
-            os_log(
-                "[HermesPushHelper] sqlite open failed: %{public}@",
-                database.lastErrorMessage()
-            )
-            return nil
+    /// Loads homeserver and access token which the Dart SDK stores in the secure
+    /// storage (`client_data_<clientName>`). With Matrix native OIDC, the token
+    /// gets refreshed if it expires in under 5s (the app itself refreshes 30s+
+    /// before, so we do not race it) and written back for the app.
+    @MainActor func getMatrixClient(clientName: String) async throws -> MatrixClient {
+        // Chain calls of parallel notifications, so they don't refresh with the same refresh token:
+        let task = Task { [previous = Self.lastMatrixClientTask] in
+            _ = try? await previous?.value
+            return try await self.loadMatrixClient(clientName: clientName)
+        }
+        Self.lastMatrixClientTask = task
+        return try await task.value
+    }
+
+    @MainActor private static var lastMatrixClientTask: Task<MatrixClient, Error>?
+
+    private func loadMatrixClient(clientName: String) async throws -> MatrixClient {
+        let storageKey = "client_data_\(clientName)"
+        var client = try JSONDecoder().decode(
+            [String: String].self,
+            from: Data(readSecureStorage(key: storageKey).utf8)
+        )
+        guard let accessToken = client["token"],
+            let userId = client["user_id"],
+            let homeserver = client["homeserver_url"].flatMap(URL.init(string:))
+        else {
+            throw DatabaseKeyError.invalidData
         }
 
-        // Match Flutter / matrix-dart-sdk: PRAGMA KEY='…' (passphrase), not raw key bytes.
-        let escapedKey = key.replacingOccurrences(of: "'", with: "''")
-        guard database.executeStatements("PRAGMA key = '\(escapedKey)';") else {
-            os_log(
-                "[HermesPushHelper] PRAGMA key failed: %{public}@",
-                database.lastErrorMessage()
-            )
-            database.close()
-            return nil
+        guard let oidcClientId = client["oidc_client_id"],
+            let refreshToken = client["refresh_token"],
+            let expiresAtMs = client["token_expires_at"].flatMap(Double.init),
+            Date(timeIntervalSince1970: expiresAtMs / 1000).timeIntervalSinceNow <= 5
+        else {
+            return (homeserver, accessToken, userId)
         }
 
-        guard database.goodConnection else {
-            os_log(
-                "[HermesPushHelper] bad connection after key: %{public}@",
-                database.lastErrorMessage()
-            )
-            database.close()
-            return nil
-        }
+        os_log("[HermesPushHelper] Refreshing access token...")
 
-        return database
+        let authMetadata = try JSONDecoder().decode(
+            AuthMetadataJson.self,
+            from: await httpRequest(homeserver.appendingPathComponent("_matrix/client/v1/auth_metadata"))
+        )
+        // shortcut: URLComponents does not escape "+" (means space in forms), fine for MAS tokens; encode manually if a server issues tokens with "+".
+        var form = URLComponents()
+        form.queryItems = [
+            URLQueryItem(name: "grant_type", value: "refresh_token"),
+            URLQueryItem(name: "refresh_token", value: refreshToken),
+            URLQueryItem(name: "client_id", value: oidcClientId),
+        ]
+        let tokenResponse = try JSONDecoder().decode(
+            OidcTokenResponseJson.self,
+            from: await httpRequest(
+                authMetadata.token_endpoint,
+                method: "POST",
+                headers: ["Content-Type": "application/x-www-form-urlencoded"],
+                body: Data((form.percentEncodedQuery ?? "").utf8)
+            )
+        )
+
+        // Same fields as MatrixSdkDatabase.storeClient(); nil removes the key like the SDK does.
+        client["token"] = tokenResponse.access_token
+        client["refresh_token"] = tokenResponse.refresh_token
+        client["token_expires_at"] = tokenResponse.expires_in.map {
+            String(Int64((Date().timeIntervalSince1970 + $0) * 1000))
+        }
+        let status = SecItemUpdate(
+            secureStorageQuery(key: storageKey) as CFDictionary,
+            [kSecValueData as String: try JSONEncoder().encode(client)] as CFDictionary
+        )
+        guard status == errSecSuccess else { throw DatabaseKeyError.keychain(status) }
+        return (homeserver, tokenResponse.access_token, userId)
     }
 
     func getUserFromDatabase(
-        database: FMDatabase,
+        database: SqlCipherDatabase,
         userId: String,
         roomId: String
     ) -> UserEventJson? {
-        do {
-            let roomMemberDatabaseKey = [roomId, userId].joined(separator: "|")
-            let roomMemberResult = try database.executeQuery(
-                "SELECT * FROM box_room_members WHERE k=?",
-                values: [roomMemberDatabaseKey]
-            )
-            if roomMemberResult.next(),
-                let event = roomMemberResult.string(forColumn: "v")
-            {
-                let userEvent = try JSONDecoder().decode(
-                    UserEventJson.self,
-                    from: event.data(using: .utf8)!
-                )
-                return userEvent
-            }
-        } catch {
-            os_log(
-                "[HermesPushHelper] DB query failed: %{public}@",
-                log: .default,
-                type: .error,
-                error.localizedDescription
-            )
+        let roomMemberDatabaseKey = [roomId, userId].joined(separator: "|")
+        guard let event = try? database.scalar(
+            query: "SELECT v FROM box_room_members WHERE k=?",
+            args: [roomMemberDatabaseKey]
+        ) else {
+            return nil
         }
-        return nil
+        return try? JSONDecoder().decode(
+            UserEventJson.self,
+            from: Data(event.utf8),
+        )
     }
 
-    func getRoomAvatarFromDatabase(database: FMDatabase, roomId: String)
+    func getRoomAvatarFromDatabase(database: SqlCipherDatabase, roomId: String)
         -> String?
     {
-        do {
-            // Database key format: "roomId|eventType|stateKey"
-            let roomAvatarDatabaseKey = [roomId, "m.room.avatar", ""].joined(
-                separator: "|"
-            )
-            let roomAvatarResult = try database.executeQuery(
-                "SELECT * FROM box_preload_room_states WHERE k=?",
-                values: [roomAvatarDatabaseKey]
-            )
-            if roomAvatarResult.next(),
-                let event = roomAvatarResult.string(forColumn: "v")
-            {
-                let roomAvatarEvent = try JSONDecoder().decode(
-                    RoomAvatarEventJson.self,
-                    from: event.data(using: .utf8)!
-                )
-                if let avatarUrl = roomAvatarEvent.content.url, !avatarUrl.isEmpty {
-                    return avatarUrl
-                }
-            }
-        } catch {
-            os_log(
-                "[HermesPushHelper] DB query failed: %{public}@",
-                log: .default,
-                type: .error,
-                error.localizedDescription
-            )
+        // Database key format: "roomId|eventType|stateKey"
+        let roomAvatarDatabaseKey = [roomId, "m.room.avatar", ""].joined(
+            separator: "|"
+        )
+        guard let event = try? database.scalar(
+            query: "SELECT v FROM box_preload_room_states WHERE k=?",
+            args: [roomAvatarDatabaseKey]
+        ) else {
+            return nil
+        }
+        
+        let roomAvatarEvent = try? JSONDecoder().decode(
+            RoomAvatarEventJson.self,
+            from: event.data(using: .utf8)!
+        )
+        if let avatarUrl = roomAvatarEvent?.content.url, !avatarUrl.isEmpty {
+            return avatarUrl
         }
         return nil
     }
     
-    func getRoomNameFromDatabase(database: FMDatabase, roomId: String)
+    func getRoomNameFromDatabase(database: SqlCipherDatabase, roomId: String)
         -> String?
     {
-        do {
-            // Database key format: "roomId|eventType|stateKey"
-            let roomNameDatabaseKey = [roomId, "m.room.name", ""].joined(
-                separator: "|"
-            )
-            let roomNameResult = try database.executeQuery(
-                "SELECT * FROM box_preload_room_states WHERE k=?",
-                values: [roomNameDatabaseKey]
-            )
-            if roomNameResult.next(),
-                let event = roomNameResult.string(forColumn: "v")
-            {
-                let roomNameEvent = try JSONDecoder().decode(
-                    RoomNameEventJson.self,
-                    from: event.data(using: .utf8)!
-                )
-                if let name = roomNameEvent.content.name, !name.isEmpty {
-                    return name
-                }
-            }
-        } catch {
-            os_log(
-                "[HermesPushHelper] DB query failed: %{public}@",
-                log: .default,
-                type: .error,
-                error.localizedDescription
-            )
+        // Database key format: "roomId|eventType|stateKey"
+        let roomNameDatabaseKey = [roomId, "m.room.name", ""].joined(
+            separator: "|"
+        )
+        guard let event = try? database.scalar(
+            query: "SELECT v FROM box_preload_room_states WHERE k=?",
+            args: [roomNameDatabaseKey]
+        ) else {
+            return nil
+        }
+        
+        let roomNameEvent = try? JSONDecoder().decode(
+            RoomNameEventJson.self,
+            from: event.data(using: .utf8)!
+        )
+        if let name = roomNameEvent?.content.name, !name.isEmpty {
+            return name
         }
         return nil
     }
 
-    func getRoomheroesFromDatabase(database: FMDatabase, roomId: String)
+    func getRoomheroesFromDatabase(database: SqlCipherDatabase, roomId: String)
         -> [UserEventJson]?
     {
-        do {
-            let roomResult = try database.executeQuery(
-                "SELECT * FROM box_rooms WHERE k=?",
-                values: [roomId]
-            )
-            if roomResult.next(),
-                let roomJson = roomResult.string(forColumn: "v")
-            {
-                let room = try JSONDecoder().decode(
-                    RoomJson.self,
-                    from: roomJson.data(using: .utf8)!
-                )
-                let heroes = room.summary.heroes.map { hero in
-                    return getUserFromDatabase(
-                        database: database,
-                        userId: hero,
-                        roomId: roomId
-                    )
-                }.compactMap { $0 }
-                return heroes
-            } else {
-                return nil
-            }
-        } catch is DecodingError {
-            return []
-        } catch {
-            os_log(
-                "[HermesPushHelper] DB query failed: %{public}@",
-                log: .default,
-                type: .error,
-                error.localizedDescription
-            )
+        guard let event = try? database.scalar(
+            query: "SELECT v FROM box_rooms WHERE k=?",
+            args: [roomId]
+        ) else {
+            return nil
         }
-        return []
+        
+        let room = try? JSONDecoder().decode(
+            RoomJson.self,
+            from: event.data(using: .utf8)!
+        )
+        let heroes = room?.summary.heroes.map { hero in
+            return getUserFromDatabase(
+                database: database,
+                userId: hero,
+                roomId: roomId
+            )
+        }.compactMap { $0 }
+        return heroes
     }
     
-    func downloadAttachment(url: String, containerPath: URL, clientName: String) throws -> UNNotificationAttachment {
-        let downloadDirectory = containerPath
-            .appendingPathComponent("media", isDirectory: true)
-            .appendingPathComponent(clientName, isDirectory: true)
+    func downloadAttachment(url: String, containerPath: URL) throws -> UNNotificationAttachment {
+        let downloadDirectory = containerPath.appendingPathComponent("hermes_download_cache")
         
         let mxcComponents = url.replacingOccurrences(of: "mxc://", with: "").split(separator: "/")
         guard mxcComponents.count == 2 else {
@@ -371,24 +508,15 @@ class NotificationService: UNNotificationServiceExtension {
         
         let host = String(mxcComponents[0]).replacingOccurrences(of: ".", with: "_")
         let mediaId = String(mxcComponents[1])
-        let fileName = "notification_\(host)_\(mediaId).jpg"
+        let fileName = "notification_\(host)_\(mediaId).png"
         let fileUrl = downloadDirectory.appendingPathComponent(fileName)
-        // Cached rounded avatars may be PNG data despite the legacy .jpg name.
-        var options: [AnyHashable: Any]?
-        if let source = CGImageSourceCreateWithURL(fileUrl as CFURL, nil),
-           let type = CGImageSourceGetType(source) {
-            options = [UNNotificationAttachmentOptionsTypeHintKey: type]
-        }
-        // The system moves attachments after delivery; preserve the cached avatar.
-        let attachmentUrl = FileManager.default.temporaryDirectory
-            .appendingPathComponent("\(UUID().uuidString)-\(fileName)")
-        try FileManager.default.copyItem(at: fileUrl, to: attachmentUrl)
-        do {
-            return try UNNotificationAttachment(identifier: "image", url: attachmentUrl, options: options)
-        } catch {
-            try? FileManager.default.removeItem(at: attachmentUrl)
-            throw error
-        }
+
+        // UNNotificationAttachment moves the file, so attach a copy to keep the cache:
+        let tmpUrl = FileManager.default.temporaryDirectory
+            .appendingPathComponent("\(UUID().uuidString).png")
+        try FileManager.default.copyItem(at: fileUrl, to: tmpUrl)
+
+        return try UNNotificationAttachment(identifier: "image", url: tmpUrl, options: nil)
     }
 }
 
@@ -433,3 +561,42 @@ struct NotificationDevice: Decodable {
 struct NotificationCounts: Decodable {
     let unread: Int?
 }
+
+typealias MatrixClient = (homeserver: URL, accessToken: String, userId: String)
+
+struct MatrixEventJson: Decodable {
+    struct MatrixEventContentJson: Decodable {
+        struct VoiceJson: Decodable {}
+        let body: String?
+        let msgtype: String?
+        let voice: VoiceJson?
+        let ciphertext: String?
+        let session_id: String?
+        enum CodingKeys: String, CodingKey {
+            case body, msgtype, ciphertext, session_id
+            case voice = "org.matrix.msc3245.voice"
+        }
+    }
+    let type: String
+    let sender: String
+    let content: MatrixEventContentJson
+}
+
+struct StoredInboundGroupSessionJson: Decodable {
+    let room_id: String
+    let pickle: String
+}
+
+struct AuthMetadataJson: Decodable {
+    let token_endpoint: URL
+}
+
+struct OidcTokenResponseJson: Decodable {
+    let access_token: String
+    let refresh_token: String?
+    let expires_in: Double?
+}
+
+enum DatabaseKeyError: Error { case keychain(OSStatus), invalidData }
+enum HttpRequestError: Error { case unexpectedStatus(Int) }
+enum DecryptError: Error { case invalidEvent, sessionNotFound, roomMismatch, libraryNotLoaded(String), failed(String) }

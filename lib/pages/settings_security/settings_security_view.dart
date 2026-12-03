@@ -3,6 +3,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:go_router/go_router.dart';
 import 'package:hermes/config/app_config.dart';
 import 'package:hermes/config/setting_keys.dart';
 import 'package:hermes/config/themes.dart';
@@ -13,7 +14,6 @@ import 'package:hermes/widgets/app_lock.dart';
 import 'package:hermes/widgets/layouts/max_width_body.dart';
 import 'package:hermes/widgets/matrix.dart';
 import 'package:hermes/widgets/settings_switch_list_tile.dart';
-import 'package:go_router/go_router.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -246,6 +246,8 @@ extension on ShareKeysWith {
         return l10n.crossVerifiedDevicesIfEnabled;
       case ShareKeysWith.crossVerified:
         return l10n.crossVerifiedDevices;
+      case ShareKeysWith.verifiedOnly:
+      // ignore: deprecated_member_use
       case ShareKeysWith.directlyVerifiedOnly:
         return l10n.verifiedDevicesOnly;
     }

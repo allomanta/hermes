@@ -69,6 +69,9 @@ class _Database extends Fake implements DatabaseApi {
 
 class _Client extends Fake implements Client {
   @override
+  bool isLogged() => true;
+
+  @override
   final rooms = <Room>[
     _Room(),
     _Space('!space:example.org', '😀 ${String.fromCharCode(0xd800)} Space'),

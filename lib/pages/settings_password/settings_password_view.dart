@@ -3,10 +3,10 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:go_router/go_router.dart';
 import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/pages/settings_password/settings_password.dart';
 import 'package:hermes/widgets/layouts/max_width_body.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 class SettingsPasswordView extends StatelessWidget {

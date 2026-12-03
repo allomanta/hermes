@@ -17,6 +17,9 @@ import 'package:provider/provider.dart';
 
 class _Client extends Fake implements Client {
   @override
+  bool isLogged() => true;
+
+  @override
   String get userID => '@me:example.org';
 }
 
@@ -37,6 +40,8 @@ class _Room extends Fake implements Room {
   bool get isSpace => false;
   @override
   bool get isUnread => true;
+  @override
+  bool get isUnreadOrInvited => isUnread || membership == Membership.invite;
   @override
   bool get hasNewMessages => true;
   @override

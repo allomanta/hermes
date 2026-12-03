@@ -6,7 +6,7 @@ To improve the process please make sure that you read the following guidelines c
 ## Contributing Guidelines
 
 1. Always create a Pull Request for any changes.
-2. Usage of LLMs to generate code or documentation is strictly prohibited.
+2. We do not vibe code! You are required to understand and be able to explain every single line of code of your contribution.
 3. Whenever possible please make sure that your Pull Request only contains **one** commit. Cases where multiple commits make sense are very rare.
 4. Do not add merge commits. Use rebases.
 5. Every Pull Request should change only one thing. For bigger changes it is often better to split them up in multiple Pull Requests.
@@ -97,7 +97,7 @@ class EnterNameController extends State<EnterName> {
 }
 ```
 
-So we have a controller for a `EnterName` view which as a `TextEditingController`, a state `name` and an action `void setNameAction()`. Actions must always be methods of a type, that we dont need to pass parameters in the corresponding view class and must have dartdoc comments.
+So we have a controller for a `EnterName` view which as a `TextEditingController`, a state `name` and an action `void setNameAction()`. Actions must always be methods of a type, that we dont need to pass parameters in the corresponding view class.
 
 The view class could look like this:
 

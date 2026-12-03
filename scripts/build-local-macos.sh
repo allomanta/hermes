@@ -31,10 +31,8 @@ if [[ "${BUILD_NUMBER}" == "${VERSION}" ]]; then
 fi
 
 flutter pub get
-(
-  cd macos
-  pod install
-)
+# Swift Package Manager is used; Flutter runs CocoaPods itself during the
+# config build only for plugins that still need it.
 flutter build macos \
   --release \
   --config-only \

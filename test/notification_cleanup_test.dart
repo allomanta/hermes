@@ -8,7 +8,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hermes/l10n/l10n.dart';
-import 'package:hermes/utils/push_helper.dart';
+import 'package:hermes/utils/notifications/push_helper.dart';
 import 'package:matrix/matrix.dart';
 
 class _Room extends Fake implements Room {
@@ -22,6 +22,9 @@ class _Room extends Fake implements Room {
 }
 
 class _Client extends Fake implements Client {
+  @override
+  bool isLogged() => true;
+
   _Client(this.rooms);
 
   @override
@@ -295,7 +298,7 @@ void main() {
     },
   );
 
-  test('summary is removed when only one chat notification remains', () async {
+  test('summary is kept while a chat notification remains', () async {
     const clientName = 'account';
     final notifications = _Notifications()
       ..active.addAll([
@@ -309,8 +312,7 @@ void main() {
       flutterLocalNotificationsPlugin: notifications,
     );
 
-    expect(notifications.cancelled, [clientName.hashCode]);
-    expect(notifications.active.single.id, 1);
-    expect(notifications.shown, isEmpty);
+    expect(notifications.cancelled, isEmpty);
+    expect(notifications.shown, [clientName.hashCode]);
   });
 }

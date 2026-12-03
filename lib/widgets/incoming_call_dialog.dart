@@ -5,11 +5,11 @@
 
 import 'dart:async';
 
+import 'package:go_router/go_router.dart';
 import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/utils/matrix_live_kit_calls/matrix_live_kit_call.dart';
 import 'package:hermes/widgets/avatar.dart';
 import 'package:hermes/widgets/pulsating_widget.dart';
-import 'package:go_router/go_router.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';

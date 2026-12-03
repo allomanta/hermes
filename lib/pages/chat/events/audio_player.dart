@@ -7,14 +7,14 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:async/async.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_linkify/flutter_linkify.dart';
 import 'package:hermes/config/app_config.dart';
 import 'package:hermes/config/themes.dart';
 import 'package:hermes/utils/error_reporter.dart';
 import 'package:hermes/utils/file_description.dart';
 import 'package:hermes/utils/localized_exception_extension.dart';
 import 'package:hermes/utils/url_launcher.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter_linkify/flutter_linkify.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -24,6 +24,7 @@ import 'package:path_provider/path_provider.dart';
 import '../../../utils/matrix_sdk_extensions/event_extension.dart';
 import '../../../widgets/hermes_app.dart';
 import '../../../widgets/matrix.dart';
+import '../../../widgets/play_pause_icon.dart';
 
 class AudioPlayerWidget extends StatefulWidget {
   final Color color;
@@ -81,9 +82,10 @@ class AudioPlayerState extends State<AudioPlayerWidget> {
                       audioPlayer.play();
                     }
                   },
-                  icon: audioPlayer.playing && !audioPlayer.isAtEndPosition
-                      ? const Icon(Icons.pause_outlined)
-                      : const Icon(Icons.play_arrow_outlined),
+                  icon: PlayPauseIcon(
+                    playing:
+                        audioPlayer.playing && !audioPlayer.isAtEndPosition,
+                  ),
                 ),
               ),
               content: StreamBuilder(
@@ -219,9 +221,15 @@ class AudioPlayerState extends State<AudioPlayerWidget> {
     }
     if (!mounted) return;
 
-    audioPlayer.play().onError(
-      ErrorReporter(context, 'Unable to play audio message').onErrorCallback,
+    final errorReporter = ErrorReporter(
+      context,
+      'Unable to play audio message',
     );
+    audioPlayer.play().onError((Object e, s) {
+      // Happens when the user starts another audio message while loading.
+      if (e is PlayerInterruptedException) return;
+      errorReporter.onErrorCallback(e, s);
+    });
   }
 
   Future<void> _toggleSpeed() async {
@@ -367,13 +375,14 @@ class AudioPlayerState extends State<AudioPlayerWidget> {
                                   child: Material(
                                     color: widget.color.withAlpha(64),
                                     borderRadius: BorderRadius.circular(64),
-                                    child: Icon(
-                                      audioPlayer?.playing == true &&
-                                              audioPlayer?.isAtEndPosition ==
-                                                  false
-                                          ? Icons.pause_outlined
-                                          : Icons.play_arrow_outlined,
-                                      color: widget.color,
+                                    child: Center(
+                                      child: PlayPauseIcon(
+                                        playing:
+                                            audioPlayer?.playing == true &&
+                                            audioPlayer?.isAtEndPosition ==
+                                                false,
+                                        color: widget.color,
+                                      ),
                                     ),
                                   ),
                                 ),

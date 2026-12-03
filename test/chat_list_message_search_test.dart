@@ -39,6 +39,9 @@ class _Database extends Fake implements DatabaseApi {
 
 class _Client extends Fake implements Client {
   @override
+  bool isLogged() => true;
+
+  @override
   final _Database database = _Database();
   @override
   final rooms = <Room>[];

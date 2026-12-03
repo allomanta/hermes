@@ -33,10 +33,15 @@ abstract class AppConfig {
   static const String appId = 'im.hermes.Hermes';
   static const String appOpenUrlScheme = 'im.hermes';
   static const String appSsoUrlScheme = 'im.hermes.auth';
+  // Identifies the notification activation callback on Windows. Never change!
+  static const String windowsNotificationGuid =
+      'c871da85-862f-4939-8b90-61f7ecc46ce0';
   static const String sourceCodeUrl = 'https://github.com/allomanta/hermes';
   static const String supportUrl = 'https://github.com/allomanta/hermes/issues';
   static const String changelogUrl =
       'https://github.com/allomanta/hermes/blob/main/CHANGELOG.md';
+  static const String latestReleaseApiUrl =
+      'https://api.github.com/repos/allomanta/hermes/releases/latest';
   static const String helpUrl = supportUrl;
   static const Set<String> defaultReactions = {'👍', '❤️', '😂', '😮', '😢'};
   static final Uri newIssueUrl = Uri(
@@ -59,5 +64,5 @@ abstract class AppConfig {
   static const String pushIsolatePortName = 'push_isolate';
   static const String pushHelperCrashReportKey = 'push_helper_crash_report';
 
-  static const String vodozemacVersion = '0.8.1';
+  static const String vodozemacVersion = '0.10.0';
 }

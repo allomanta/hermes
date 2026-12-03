@@ -8,19 +8,19 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:collection/collection.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_callkit_incoming/flutter_callkit_incoming.dart';
+import 'package:flutter_webrtc/flutter_webrtc.dart' as rtc;
 import 'package:hermes/l10n/l10n.dart';
-import 'package:hermes/utils/call_kit_params.dart';
 import 'package:hermes/utils/error_reporter.dart';
 import 'package:hermes/utils/matrix_live_kit_calls/call_keys_event_content.dart';
 import 'package:hermes/utils/matrix_live_kit_calls/matrix_live_kit_call.dart';
 import 'package:hermes/utils/matrix_live_kit_calls/matrix_live_kit_call_member.dart';
+import 'package:hermes/utils/notifications/call_kit_params.dart';
 import 'package:hermes/utils/platform_infos.dart';
 import 'package:hermes/utils/position_from_build_context.dart';
 import 'package:hermes/widgets/future_loading_dialog.dart';
 import 'package:hermes/widgets/matrix.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter_callkit_incoming/flutter_callkit_incoming.dart';
-import 'package:flutter_webrtc/flutter_webrtc.dart' as rtc;
 import 'package:just_audio/just_audio.dart';
 import 'package:livekit_client/livekit_client.dart' as lk;
 import 'package:material_ui/material_ui.dart';
@@ -74,6 +74,12 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
         null,
         'Received a new key but the keyProvider is not ready yet!',
       ).onErrorCallback(Exception(), StackTrace.current);
+      return;
+    }
+    final knownCallId = room.ownMatrixRtcMembership?.callId;
+    if (callKeys.roomId != room.id ||
+        (knownCallId != null && callKeys.session.callId != knownCallId)) {
+      Logs().d('Received call key for wrong group call.');
       return;
     }
 
@@ -248,7 +254,7 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
     if (room.isDirectChat && room.hasActiveMatrixRtcCall) {
       await connect();
     } else {
-      value.localVideoTrack = await lk.LocalVideoTrack.createCameraTrack();
+      value.localVideoTrack = await _tryCreateCameraTrack();
       if (room.getActiveMatrixRtcMembers().firstOrNull?.callIntent == .voice) {
         value.localVideoTrack?.mute();
       }
@@ -266,7 +272,7 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
     }
     track.removeListener(notifyListeners);
     await track.stop();
-    value.localVideoTrack = await lk.LocalVideoTrack.createCameraTrack();
+    value.localVideoTrack = await _tryCreateCameraTrack();
     value.localVideoTrack?.addListener(notifyListeners);
 
     notifyListeners();
@@ -316,6 +322,16 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
     }
   }
 
+  /// Returns null when no camera is available, so calls still work audio-only.
+  Future<lk.LocalVideoTrack?> _tryCreateCameraTrack() async {
+    try {
+      return await lk.LocalVideoTrack.createCameraTrack();
+    } on lk.TrackCreateException catch (e) {
+      Logs().w('Unable to create camera track', e);
+      return null;
+    }
+  }
+
   Future<void> connect() async {
     try {
       value.isLoading = true;
@@ -336,11 +352,10 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
       final credentials = await room.joinMatrixRtcCall(intent: intent);
       _onCallMembersChanged = room.client.onSync.stream
           .where(
-            (syncUpdate) =>
-                syncUpdate.rooms?.join?[room.id]?.timeline?.events?.any(
-                  (event) => event.type == MatrixRtcCallMember.eventType,
-                ) ??
-                false,
+            (syncUpdate) => [
+              ...?syncUpdate.rooms?.join?[room.id]?.timeline?.events,
+              ...?syncUpdate.rooms?.join?[room.id]?.state,
+            ].any((event) => event.type == MatrixRtcCallMember.eventType),
           )
           .listen((_) {
             notifyListeners();
@@ -354,7 +369,10 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
       await value.localVideoTrack?.stop();
       await value.localVideoTrack?.dispose();
       value.localVideoTrack = null;
-      await value.room!.connect(
+      final liveKitRoom = value.room;
+      // Call was hung up while we were connecting.
+      if (liveKitRoom == null) return;
+      await liveKitRoom.connect(
         credentials.url,
         credentials.jwt,
         fastConnectOptions: lk.FastConnectOptions(
@@ -362,9 +380,7 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
             track: startWithAudio ? await lk.LocalAudioTrack.create() : null,
           ),
           camera: lk.TrackOption(
-            track: startWithVideo
-                ? await lk.LocalVideoTrack.createCameraTrack()
-                : null,
+            track: startWithVideo ? await _tryCreateCameraTrack() : null,
           ),
         ),
       );
@@ -413,6 +429,8 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
     } catch (e, s) {
       Logs().e('Error while connecting', e, s);
       value.error = e;
+      // Camera or microphone permission denied by the user.
+      if (e is String && e.contains('NotAllowedError')) return;
       ErrorReporter(null, 'Unable to connect').onErrorCallback(e, s);
     } finally {
       value.isLoading = false;

@@ -1,7 +1,7 @@
 {
-    "[dart]": {
-        "editor.codeActionsOnSave": [
-            "source.organizeImports"
-        ]
-    }
+  "[dart]": {
+    "editor.codeActionsOnSave": [
+      "source.organizeImports"
+    ]
+  }
 }

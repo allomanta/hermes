@@ -1,15 +1,15 @@
 import 'package:go_router/go_router.dart';
-import 'package:matrix/matrix.dart';
-import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/config/themes.dart';
+import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/pages/chat/chat.dart';
 import 'package:hermes/utils/date_time_extension.dart';
 import 'package:hermes/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:hermes/utils/sync_status_localization.dart';
+import 'package:hermes/utils/verified_room_extension.dart';
 import 'package:hermes/widgets/avatar.dart';
 import 'package:hermes/widgets/presence_builder.dart';
-import 'package:hermes/utils/verified_room_extension.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:matrix/matrix.dart';
 
 class ChatAppBarTitle extends StatelessWidget {
   final ChatController controller;
@@ -30,7 +30,7 @@ class ChatAppBarTitle extends StatelessWidget {
       hoverColor: Colors.transparent,
       splashColor: Colors.transparent,
       highlightColor: Colors.transparent,
-      onTap: controller.isArchived
+      onTap: controller.room.membership != .join
           ? null
           : () => controller.canDisplayChatDetailsColumn
                 ? controller.toggleDisplayChatDetailsColumn()
@@ -119,18 +119,20 @@ class ChatAppBarTitle extends StatelessWidget {
                                   )
                                 : Row(
                                     children: [
-                                      Text(
-                                        L10n.of(context).countParticipants(
-                                          (room.summary.mJoinedMemberCount ??
-                                                  1) +
-                                              (room
-                                                      .summary
-                                                      .mInvitedMemberCount ??
-                                                  0),
+                                      if (room.summary.mJoinedMemberCount !=
+                                          null)
+                                        Text(
+                                          L10n.of(context).countParticipants(
+                                            (room.summary.mJoinedMemberCount ??
+                                                    1) +
+                                                (room
+                                                        .summary
+                                                        .mInvitedMemberCount ??
+                                                    0),
+                                          ),
+                                          maxLines: 1,
+                                          style: style,
                                         ),
-                                        maxLines: 1,
-                                        style: style,
-                                      ),
                                       if (room.topic.isNotEmpty) ...[
                                         Text(' ◦ ', style: style),
                                         Expanded(

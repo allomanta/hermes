@@ -5,18 +5,19 @@
 
 import 'package:collection/collection.dart' show IterableExtension;
 import 'package:go_router/go_router.dart';
-import 'package:matrix/matrix.dart';
-import 'package:punycode/punycode.dart';
-import 'package:url_launcher/url_launcher_string.dart';
-import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/config/app_config.dart';
+import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/widgets/adaptive_dialogs/show_ok_cancel_alert_dialog.dart';
 import 'package:hermes/widgets/adaptive_dialogs/user_dialog.dart';
 import 'package:hermes/widgets/future_loading_dialog.dart';
 import 'package:hermes/widgets/matrix.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:matrix/matrix.dart';
+import 'package:punycode/punycode.dart';
+import 'package:url_launcher/url_launcher_string.dart';
+
 import '../widgets/adaptive_dialogs/public_room_dialog.dart';
 import 'platform_infos.dart';
-import 'package:material_ui/material_ui.dart';
 
 class UrlLauncher {
   /// The url to open.
@@ -64,9 +65,8 @@ class UrlLauncher {
     if (!{'https', 'http'}.contains(uri.scheme)) {
       // just launch non-https / non-http uris directly
 
-      // we need to transmute geo URIs on desktop and on iOS
-      if ((!PlatformInfos.isMobile || PlatformInfos.isIOS) &&
-          uri.scheme == 'geo') {
+      // we need to transmute geo URIs on every platform
+      if (uri.scheme == 'geo') {
         final latlong = uri.path
             .split(';')
             .first
@@ -82,6 +82,13 @@ class UrlLauncher {
             // https://developer.apple.com/library/archive/featuredarticles/iPhoneURLScheme_Reference/MapLinks/MapLinks.html
             final ll = '${latlong.first},${latlong.last}';
             launchUrlString('https://maps.apple.com/?q=$ll&sll=$ll');
+          } else if (PlatformInfos.isAndroid) {
+            // Google Maps ignores the coordinates in the path of geo URIs and
+            // only shows a pin for the q parameter. The label prevents it from
+            // snapping to the nearest place.
+            final ll = '${latlong.first},${latlong.last}';
+            final label = Uri.encodeComponent(l10n.sharedLocation);
+            launchUrlString('geo:$ll?q=$ll($label)');
           } else {
             // transmute geo URIs on desktop to openstreetmap links, as those usually can't handle
             // geo URIs
@@ -170,8 +177,7 @@ class UrlLauncher {
       if (!context.mounted) return;
       if (room != null) {
         if (room.isSpace) {
-          // TODO: Implement navigate to space
-          context.go('/rooms/${room.id}');
+          context.go('/rooms?spaceId=${room.id}');
 
           return;
         }

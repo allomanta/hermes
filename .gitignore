@@ -174,7 +174,6 @@ app.*.symbols
 .agents/skills/personal-*
 /.agent-shell/
 
-
 # +++++++++ Custom +++++++++
 
 /windows/out
@@ -214,3 +213,11 @@ ios/Runner/GoogleServices-Info.plist
 web/e2ee.worker.dart.js
 web/e2ee.worker.dart.js.deps
 web/e2ee.worker.dart.js.map
+
+test/vodozemac
+
+# FVM Version Cache
+.fvm/
+
+# Copied in by scripts/add-firebase-messaging.sh
+android/app/src/main/kotlin/chat/fluffy/fluffychat/FcmPushService.kt

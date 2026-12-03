@@ -3,6 +3,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:go_router/go_router.dart';
 import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/pages/bootstrap/view_model/bootstrap_view_model.dart';
 import 'package:hermes/pages/bootstrap/widgets/new_passphrase_view.dart';
@@ -12,7 +13,6 @@ import 'package:hermes/widgets/adaptive_dialogs/show_ok_cancel_alert_dialog.dart
 import 'package:hermes/widgets/layouts/login_scaffold.dart';
 import 'package:hermes/widgets/matrix.dart';
 import 'package:hermes/widgets/view_model_builder.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 class BootstrapPage extends StatelessWidget {

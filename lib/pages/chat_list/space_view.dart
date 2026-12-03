@@ -7,6 +7,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:collection/collection.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:hermes/config/app_config.dart';
 import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/pages/chat_list/active_call_indicator.dart';
@@ -14,8 +15,9 @@ import 'package:hermes/pages/chat_list/space_actions.dart';
 import 'package:hermes/pages/chat_list/unread_bubble.dart';
 import 'package:hermes/utils/localized_exception_extension.dart';
 import 'package:hermes/utils/matrix_live_kit_calls/matrix_live_kit_call.dart';
+import 'package:hermes/utils/matrix_sdk_extensions/room_decline_invite.dart';
 import 'package:hermes/utils/matrix_sdk_extensions/room_force_read.dart';
-import 'package:hermes/utils/push_helper.dart';
+import 'package:hermes/utils/notifications/push_helper.dart';
 import 'package:hermes/utils/stream_extension.dart';
 import 'package:hermes/utils/string_color.dart';
 import 'package:hermes/widgets/adaptive_dialogs/show_ok_cancel_alert_dialog.dart';
@@ -23,7 +25,6 @@ import 'package:hermes/widgets/avatar.dart';
 import 'package:hermes/widgets/future_loading_dialog.dart';
 import 'package:hermes/widgets/hover_builder.dart';
 import 'package:hermes/widgets/matrix.dart';
-import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart' as sdk;
 import 'package:matrix/matrix.dart';
@@ -347,7 +348,9 @@ class _SpaceViewState extends State<SpaceView> {
       case SpaceChildAction.leave:
         await showFutureLoadingDialog(
           context: context,
-          future: () => room!.leave(),
+          future: room!.membership == Membership.invite
+              ? room.declineInvite
+              : room.leave,
         );
     }
   }

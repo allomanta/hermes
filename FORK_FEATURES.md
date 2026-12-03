@@ -69,6 +69,7 @@ Added features on top of upstream that need to be maintained through any merges 
     - Don't get stuck on read receipt failure [bf2c95d51]
     - Notifications on macos (weren't working for me before) [0a00dacd4, a6d962f9b, 3e05215bb]
     - Deliver fresh notification taps when Android recreates the Activity on a retained Flutter engine
+    - Kept on top of upstream's notification service (`lib/utils/notifications/`): the fork's `clearReadNotifications` replaces upstream's `cancelNotificationsOnSync` call; desktop listeners wait for plugin init and first sync; Linux notifications are tracked for clearing; macOS cold-start taps and time-sensitive presentation
 - Clear pending Android shares after use [cb80b234b]
     - Queue fresh SEND payloads with their Direct Share destination until the UI accepts them
     - Copy granted content URIs to separate cache files and handle read failures before plugin attachment
@@ -81,7 +82,7 @@ Added features on top of upstream that need to be maintained through any merges 
 - Sanitize malformed UTF-16 in rail labels and avatars [8cb8dcaa1]
 - Position chat context menus at the tap or click and prevent overflow [5f53eab66]
 - Hide left spaces and remove stale cached spaces [cc7b0bca1, 868925a36]
-- Declining an invite always removes it locally once the server responds, so stale invites the server no longer has (withdrawn, or declined on another device) don't get stuck in the chat list
+- Declining an invite (in-chat decline and the chat list context menu) always removes it locally once the server responds, so stale invites the server no longer has (withdrawn, or declined on another device) don't get stuck in the chat list
 
 ## Miscelanous
 - Name/logo changes because I thought it looked/sounded cool [c5bdac807, 937c1e13d, 88d9c9d29, 0a4b1e85b, 079418639]

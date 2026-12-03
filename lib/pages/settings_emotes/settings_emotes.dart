@@ -8,6 +8,7 @@ import 'dart:async';
 import 'package:archive/archive.dart'
     if (dart.library.io) 'package:archive/archive_io.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/utils/client_manager.dart';
 import 'package:hermes/utils/file_selector.dart';
@@ -15,10 +16,10 @@ import 'package:hermes/utils/matrix_sdk_extensions/matrix_file_extension.dart';
 import 'package:hermes/widgets/adaptive_dialogs/show_ok_cancel_alert_dialog.dart';
 import 'package:hermes/widgets/adaptive_dialogs/show_text_input_dialog.dart';
 import 'package:hermes/widgets/future_loading_dialog.dart';
-import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' hide Client;
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
+import 'package:mime/mime.dart';
 
 import '../../widgets/matrix.dart';
 import 'import_archive_dialog.dart';
@@ -396,7 +397,11 @@ class EmotesSettingsController extends State<EmotesSettings> {
         final archive = Archive();
         for (final entry in pack.images.entries) {
           final emote = entry.value;
-          final name = entry.key;
+          final mimeType = emote.info?.tryGet<String>('mimetype');
+          final fileType = mimeType == null
+              ? null
+              : extensionFromMime(mimeType);
+          final name = '${entry.key}.${fileType ?? 'png'}';
           final url = await emote.url.getDownloadUri(client);
           final response = await get(
             url,

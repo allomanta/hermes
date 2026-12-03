@@ -12,6 +12,9 @@ import 'package:matrix/matrix.dart';
 import 'package:provider/provider.dart';
 
 class _Client extends Fake implements Client {
+  @override
+  bool isLogged() => true;
+
   late _Room room;
   @override
   String get userID => '@me:example.org';

@@ -8,6 +8,9 @@ import 'package:matrix/matrix.dart';
 
 class _Client extends Fake implements Client {
   @override
+  bool isLogged() => true;
+
+  @override
   String get userID => '@me:example.org';
 }
 

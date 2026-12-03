@@ -79,9 +79,8 @@ class _EditContent extends StatelessWidget {
         Expanded(
           child: Text(
             event
-                .calcLocalizedBodyFallback(
+                .calcLocalizedBody(
                   MatrixLocals(L10n.of(context)),
-                  withSenderNamePrefix: false,
                   hideReply: true,
                 )
                 .trim()

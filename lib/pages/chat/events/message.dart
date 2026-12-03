@@ -6,10 +6,9 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/services.dart';
-
 import 'package:collection/collection.dart';
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
+import 'package:flutter/services.dart';
 import 'package:hermes/config/setting_keys.dart';
 import 'package:hermes/config/themes.dart';
 import 'package:hermes/l10n/l10n.dart';
@@ -17,15 +16,15 @@ import 'package:hermes/utils/adaptive_bottom_sheet.dart';
 import 'package:hermes/utils/date_time_extension.dart';
 import 'package:hermes/utils/file_description.dart';
 import 'package:hermes/utils/matrix_sdk_extensions/matrix_locals.dart';
+import 'package:hermes/utils/platform_infos.dart';
+import 'package:hermes/utils/reply_swipe.dart';
 import 'package:hermes/utils/string_color.dart';
 import 'package:hermes/widgets/avatar.dart';
 import 'package:hermes/widgets/emoji_search_view.dart';
 import 'package:hermes/widgets/matrix.dart';
 import 'package:hermes/widgets/member_actions_popup_menu_button.dart';
-import 'package:hermes/utils/platform_infos.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
-import 'package:hermes/utils/reply_swipe.dart';
 
 import '../../../config/app_config.dart';
 import '../sticker_picker_dialog.dart';
@@ -34,7 +33,6 @@ import 'message_reactions.dart';
 import 'message_timestamp.dart';
 import 'reply_content.dart';
 import 'state_message.dart';
-import 'dart:ui' as ui;
 
 enum _MessageAction { reply, copy, forward, pin, edit, redact }
 
@@ -1139,7 +1137,7 @@ class Message extends StatelessWidget {
                               onPressed: () => enterThread(event.eventId),
                               icon: const Icon(Icons.message),
                               label: Text(
-                                '${L10n.of(context).countReplies(threadChildren.length)} | ${threadChildren.first.calcLocalizedBodyFallback(MatrixLocals(L10n.of(context)), withSenderNamePrefix: true)}',
+                                '${L10n.of(context).countReplies(threadChildren.length)} | ${L10n.of(context).senderMessage(threadChildren.first.senderId == event.room.client.userID ? L10n.of(context).you : threadChildren.first.senderFromMemoryOrFallback.calcDisplayname(), threadChildren.first.calcLocalizedBody(MatrixLocals(L10n.of(context))))}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -1364,6 +1362,7 @@ class __AnimateInState extends State<_AnimateIn> {
     if (!widget.animateIn) return widget.child;
     if (!_animationFinished) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
         setState(() {
           _animationFinished = true;
         });

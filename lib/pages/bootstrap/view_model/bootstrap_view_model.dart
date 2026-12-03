@@ -4,12 +4,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:file_picker/file_picker.dart';
-import 'package:hermes/utils/error_reporter.dart';
-import 'package:hermes/utils/localized_exception_extension.dart';
-import 'package:hermes/utils/platform_infos.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hermes/utils/error_reporter.dart';
+import 'package:hermes/utils/localized_exception_extension.dart';
+import 'package:hermes/utils/platform_infos.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/encryption.dart';
 import 'package:matrix/matrix.dart';
@@ -149,26 +149,20 @@ class BootstrapViewModel extends ValueNotifier<BootstrapViewModelState> {
     value.isLoading = true;
     notifyListeners();
     try {
-      if (reset) {
-        final ssss = client.encryption!.ssss;
-        final newKey = await ssss.createKey(passphrase);
+      final state = await client.getCryptoIdentityState();
+      if (state.connected) {
+        Logs().i('Download the key backup...');
+        await client.encryption!.keyManager.loadAllKeys();
+      }
 
-        for (final type in cacheTypes) {
-          final secret = await ssss.getCached(type);
-          if (secret == null) {
-            throw Exception(
-              'Migration failed! Missing secret in cache "$type"',
-            );
-          }
-          await newKey.store(type, secret, add: true);
-        }
-        await ssss.setDefaultKeyId(newKey.keyId);
-        await client.dehydratedDeviceSetup(newKey);
-        value.recoveryKey = newKey.recoveryKey;
-      } else {
-        value.recoveryKey = await client.initCryptoIdentity(
-          passphrase: passphrase,
-        );
+      Logs().i('Init crypto identity...');
+      value.recoveryKey = await client.initCryptoIdentity(
+        passphrase: passphrase,
+      );
+
+      if (state.connected) {
+        Logs().i('Mark all megolm sessions as needing upload...');
+        await client.database.markInboundGroupSessionsAsNeedingUpload();
       }
     } catch (e, s) {
       if (!context.mounted) return;
@@ -206,7 +200,7 @@ class BootstrapViewModel extends ValueNotifier<BootstrapViewModelState> {
     value.isLoading = true;
     notifyListeners();
     try {
-      await client.restoreCryptoIdentity(key, selfSign: false);
+      await client.restoreCryptoIdentity(key);
       value.isLoading = false;
       value.cryptoIdentityState = await client.getCryptoIdentityState();
       notifyListeners();
@@ -242,7 +236,7 @@ class BootstrapViewModel extends ValueNotifier<BootstrapViewModelState> {
       final senderKey = lastEvent.content.tryGet<String>('sender_key');
       if (sessionId != null && senderKey != null) {
         client.encryption?.keyManager.maybeAutoRequest(
-          room.id,
+          room,
           sessionId,
           senderKey,
         );

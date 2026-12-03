@@ -1,19 +1,20 @@
+import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:go_router/go_router.dart';
-import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/config/setting_keys.dart';
 import 'package:hermes/config/themes.dart';
+import 'package:hermes/l10n/l10n.dart';
+import 'package:hermes/utils/adaptive_bottom_sheet.dart';
+import 'package:hermes/utils/backfill_service.dart';
 import 'package:hermes/utils/platform_infos.dart';
+import 'package:hermes/widgets/adaptive_dialogs/show_ok_cancel_alert_dialog.dart';
+import 'package:hermes/widgets/emoji_search_view.dart';
+import 'package:hermes/widgets/future_loading_dialog.dart';
 import 'package:hermes/widgets/layouts/max_width_body.dart';
 import 'package:hermes/widgets/matrix.dart';
 import 'package:hermes/widgets/settings_switch_list_tile.dart';
-import 'package:hermes/widgets/adaptive_dialogs/show_ok_cancel_alert_dialog.dart';
-import 'package:hermes/widgets/future_loading_dialog.dart';
-import 'package:hermes/widgets/emoji_search_view.dart';
-import 'package:hermes/utils/backfill_service.dart';
-import 'settings_chat.dart';
-import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
-import 'package:hermes/utils/adaptive_bottom_sheet.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'settings_chat.dart';
 
 class SettingsChatView extends StatelessWidget {
   final SettingsChatController controller;
@@ -271,16 +272,6 @@ class SettingsChatView extends StatelessWidget {
                 title: L10n.of(context).openStickersByDefault,
                 subtitle: L10n.of(context).openStickersByDefaultDescription,
                 setting: AppSettings.openStickersByDefault,
-              ),
-              Divider(color: theme.dividerColor),
-              ListTile(
-                title: Text(
-                  L10n.of(context).calls,
-                  style: TextStyle(
-                    color: theme.colorScheme.secondary,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
               ),
             ],
           ),

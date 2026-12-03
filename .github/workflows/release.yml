@@ -71,10 +71,11 @@ jobs:
           restore-keys: |
             gradle-${{ runner.os }}-
 
+      - run: echo "FLUTTER_VERSION=$(jq -r '.flutter' .fvmrc)" >> $GITHUB_ENV
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version-file: .tool_versions.yaml
+          flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
 
       # - name: Enable desktop support

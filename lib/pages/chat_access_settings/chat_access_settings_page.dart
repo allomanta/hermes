@@ -5,8 +5,8 @@
 
 import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/pages/chat_access_settings/chat_access_settings_controller.dart';
-import 'package:hermes/utils/pantheon_share.dart';
 import 'package:hermes/utils/matrix_sdk_extensions/matrix_locals.dart';
+import 'package:hermes/utils/pantheon_share.dart';
 import 'package:hermes/widgets/layouts/max_width_body.dart';
 import 'package:material_ui/material_ui.dart' hide Visibility;
 import 'package:matrix/matrix.dart';

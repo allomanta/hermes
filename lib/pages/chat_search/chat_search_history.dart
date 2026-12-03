@@ -147,7 +147,7 @@ class ChatSearchHistory {
               if (sessionId != null && requestedSessions.add(sessionId)) {
                 await Future<void>.sync(
                   () => encryption.keyManager.maybeAutoRequest(
-                    room.id,
+                    room,
                     sessionId,
                     content.senderKey,
                     tryOnlineBackup: true,

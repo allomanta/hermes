@@ -8,20 +8,22 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:matrix/matrix.dart';
-import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/config/setting_keys.dart';
+import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/utils/client_manager.dart';
 import 'package:hermes/utils/platform_infos.dart';
+import 'package:matrix/matrix.dart';
 
 const _passwordStorageKey = 'database_password';
 
+const iosOptions = IOSOptions(
+  groupId: 'group.im.hermes.app',
+  accessibility: .first_unlock,
+);
+
 Future<String?> getDatabaseCipher() async {
   String? password;
-
-  const iosOptions = IOSOptions(groupId: 'group.im.hermes.app');
 
   try {
     password = await FlutterSecureStorage(

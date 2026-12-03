@@ -6,6 +6,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:go_router/go_router.dart';
 import 'package:hermes/config/app_config.dart';
 import 'package:hermes/config/themes.dart';
 import 'package:hermes/l10n/l10n.dart';
@@ -18,7 +19,6 @@ import 'package:hermes/utils/stream_extension.dart';
 import 'package:hermes/utils/well_formed_text.dart';
 import 'package:hermes/widgets/avatar.dart';
 import 'package:hermes/widgets/matrix.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
@@ -151,9 +151,7 @@ class _SpacesNavigationRailState extends State<SpacesNavigationRail> {
               .rateLimit(const Duration(seconds: 1)),
           builder: (context, _) {
             final allSpaces = client.rooms
-                .where(
-                  (room) => room.isSpace && room.membership == Membership.join,
-                )
+                .where((room) => room.isSpace && room.membership == .join)
                 .toList();
             final rootSpaces = allSpaces
                 .where(

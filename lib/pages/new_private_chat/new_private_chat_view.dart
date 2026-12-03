@@ -1,18 +1,18 @@
 import 'package:go_router/go_router.dart';
-import 'package:matrix/matrix.dart';
-import 'package:pretty_qr_code/pretty_qr_code.dart';
-import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/config/app_config.dart';
 import 'package:hermes/config/themes.dart';
+import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/pages/new_private_chat/new_private_chat.dart';
 import 'package:hermes/utils/localized_exception_extension.dart';
 import 'package:hermes/utils/platform_infos.dart';
-import 'package:hermes/utils/url_launcher.dart';
 import 'package:hermes/widgets/avatar.dart';
 import 'package:hermes/widgets/layouts/max_width_body.dart';
 import 'package:hermes/widgets/matrix.dart';
-import '../../widgets/qr_code_viewer.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:matrix/matrix.dart';
+import 'package:pretty_qr_code/pretty_qr_code.dart';
+
+import '../../widgets/qr_code_viewer.dart';
 
 class NewPrivateChatView extends StatelessWidget {
   final NewPrivateChatController controller;

@@ -6,8 +6,8 @@
 import 'dart:convert';
 
 import 'package:async/async.dart';
-import 'package:hermes/utils/platform_infos.dart';
 import 'package:flutter/foundation.dart';
+import 'package:hermes/utils/platform_infos.dart';
 import 'package:http/http.dart' as http;
 import 'package:managed_configurations/managed_configurations.dart';
 import 'package:matrix/matrix_api_lite/utils/logs.dart';
@@ -23,7 +23,7 @@ enum AppSettings<T> {
   audioRecordingEchoCancel<bool>('audioRecordingEchoCancel', false),
   audioRecordingNoiseSuppress<bool>('audioRecordingNoiseSuppress', true),
   audioRecordingBitRate<int>('audioRecordingBitRate', 64000),
-  audioRecordingSamplingRate<int>('audioRecordingSamplingRate', 44100),
+  audioRecordingSamplingRate<int>('audioRecordingSamplingRate', 48000),
   showNoGoogle<bool>('chat.pantheon.show_no_google', false),
   unifiedPushRegistered<bool>('chat.pantheon.unifiedpush.registered', false),
   unifiedPushEndpoint<String>('chat.pantheon.unifiedpush.endpoint', ''),
@@ -106,11 +106,10 @@ enum AppSettings<T> {
   benchmarksInLogs<bool>('chat.pantheon.benchmarks_in_logs', false),
   autoSendErrorReports<bool?>('chat.pantheon.auto_send_error_reports', null),
   knownErrorHashes<List<String>>('chat.pantheon.known_crash_hashes', []),
+  checkForUpdates<bool>('chat.pantheon.check_for_updates', true),
+  lastUpdateCheckDate<String>('chat.pantheon.last_update_check_date', ''),
   customLiveKitInstance<String>('chat.pantheon.custom_live_kit_instance', ''),
-  fallbackLiveKitInstance<String>(
-    'chat.pantheon.fallback_live_kit_instance',
-    'https://livekit-jwt.fluffy.chat',
-  );
+  fallbackLiveKitInstance<String>('chat.pantheon.fallback_live_kit_instance', '');
 
   final String key;
   final T _defaultValue;
@@ -129,7 +128,9 @@ enum AppSettings<T> {
   }
 
   static Future<void> reset({bool loadWebConfigFile = true}) async {
-    await AppSettings._store!.clear();
+    for (final setting in AppSettings.values) {
+      await AppSettings.store.remove(setting.key);
+    }
     await init(loadWebConfigFile: loadWebConfigFile);
   }
 

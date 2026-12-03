@@ -7,11 +7,11 @@ import 'dart:async';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:device_info_plus/device_info_plus.dart';
+import 'package:flutter/foundation.dart';
 import 'package:hermes/config/setting_keys.dart';
 import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/utils/platform_infos.dart';
 import 'package:hermes/widgets/adaptive_dialogs/show_ok_cancel_alert_dialog.dart';
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 import 'package:path/path.dart' as path_lib;
@@ -65,9 +65,8 @@ class RecordingViewModelState extends State<RecordingViewModel> {
 
     try {
       final codec =
-          !PlatformInfos
-                  .isIOS && // Blocked by https://github.com/llfbandit/record/issues/560
-              await audioRecorder.isEncoderSupported(AudioEncoder.opus)
+          await audioRecorder.isEncoderSupported(AudioEncoder.opus) &&
+              !(PlatformInfos.isMacOS || PlatformInfos.isIOS)
           ? AudioEncoder.opus
           : AudioEncoder.aacLc;
       fileName =

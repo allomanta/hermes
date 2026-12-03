@@ -16,6 +16,9 @@ import 'package:provider/provider.dart';
 
 class _Client extends Fake implements Client {
   @override
+  bool isLogged() => true;
+
+  @override
   String get userID => '@me:example.org';
   @override
   bool get formatLocalpart => false;

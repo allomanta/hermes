@@ -1672,11 +1672,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "youHaveBeenBannedFromThisChat": "Je bent verbannen uit deze chat",
-    "@youHaveBeenBannedFromThisChat": {
-        "type": "String",
-        "placeholders": {}
-    },
     "yourPublicKey": "Je publieke sleutel",
     "@yourPublicKey": {
         "type": "String",
@@ -1977,7 +1972,6 @@
     "blockedUsers": "Geblokkeerde personen",
     "searchChatsRooms": "Zoek #chats, @personen...",
     "swipeRightToLeftToReply": "Veeg van rechts naar links om te reageren",
-    "calls": "Oproepen",
     "customEmojisAndStickers": "Aangepaste emoji's en stickers",
     "accessAndVisibilityDescription": "Wie mag toetreden tot deze chat en hoe de chat ontdekt kan worden.",
     "customEmojisAndStickersBody": "Voeg toe of deel aangepaste emoji's en stickers die in elke chat gebruikt kunnen worden.",
@@ -2826,6 +2820,62 @@
     "@incomingCallFrom": {
         "placeholders": {
             "user": {
+                "type": "String"
+            }
+        }
+    },
+    "serverRespondedWithError": "De server geeft een foutmelding: {error}",
+    "@serverRespondedWithError": {
+        "placeholders": {
+            "error": {
+                "type": "String"
+            }
+        }
+    },
+    "updateAvailable": "Update {version} beschikbaar",
+    "@updateAvailable": {
+        "type": "String",
+        "placeholders": {
+            "version": {
+                "type": "String"
+            }
+        }
+    },
+    "download": "Downloaden",
+    "sharedLocation": "Gedeelde locatie",
+    "pasteImage": "Afbeelding plakken",
+    "noImageInClipboard": "Geen afbeelding op het klembord",
+    "doYouAlsoWantToBlock": "Wil je deze persoon ook blokkeren?",
+    "declineAndBlock": "Afwijzen en blokkeren",
+    "senderHasInvitedYouToTheChat": "{sender} heeft je uitgenodigd voor de chat '{nameOrAlias}'.",
+    "@senderHasInvitedYouToTheChat": {
+        "placeholders": {
+            "sender": {
+                "type": "String"
+            },
+            "nameOrAlias": {
+                "type": "String"
+            }
+        }
+    },
+    "senderHasInvitedYouToTheSpace": "{sender} heeft je uitgenodigd voor de space '{nameOrAlias}'.",
+    "@senderHasInvitedYouToTheSpace": {
+        "placeholders": {
+            "sender": {
+                "type": "String"
+            },
+            "nameOrAlias": {
+                "type": "String"
+            }
+        }
+    },
+    "senderMessage": "{sender}: {message}",
+    "@senderMessage": {
+        "placeholders": {
+            "sender": {
+                "type": "String"
+            },
+            "message": {
                 "type": "String"
             }
         }

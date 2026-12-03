@@ -5,6 +5,7 @@
 
 import 'package:collection/collection.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter_linkify/flutter_linkify.dart';
 import 'package:hermes/config/setting_keys.dart';
 import 'package:hermes/config/themes.dart';
 import 'package:hermes/l10n/l10n.dart';
@@ -13,7 +14,6 @@ import 'package:hermes/utils/event_checkbox_extension.dart';
 import 'package:hermes/widgets/avatar.dart';
 import 'package:hermes/widgets/future_loading_dialog.dart';
 import 'package:hermes/widgets/mxc_image.dart';
-import 'package:flutter_linkify/flutter_linkify.dart';
 import 'package:highlight/highlight.dart' show highlight;
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as parser;
@@ -263,7 +263,7 @@ class HtmlMessage extends StatelessWidget {
 
         return WidgetSpan(
           child: Padding(
-            padding: EdgeInsets.only(left: fontSize),
+            padding: EdgeInsetsDirectional.only(start: fontSize),
             child: Text.rich(
               TextSpan(
                 children: [
@@ -322,9 +322,11 @@ class HtmlMessage extends StatelessWidget {
       case 'blockquote':
         return WidgetSpan(
           child: Container(
-            padding: const EdgeInsets.only(left: 8.0),
+            padding: const EdgeInsetsDirectional.only(start: 8.0),
             decoration: BoxDecoration(
-              border: Border(left: BorderSide(color: textColor, width: 5)),
+              border: BorderDirectional(
+                start: BorderSide(color: textColor, width: 5),
+              ),
             ),
             child: Text.rich(
               TextSpan(
@@ -552,7 +554,7 @@ class HtmlMessage extends StatelessWidget {
           style: switch (node.localName) {
             'body' => TextStyle(fontSize: fontSize, color: textColor),
             'a' => linkStyle,
-            'strong' => const TextStyle(fontWeight: FontWeight.bold),
+            'strong' || 'b' => const TextStyle(fontWeight: FontWeight.bold),
             'em' || 'i' => const TextStyle(fontStyle: FontStyle.italic),
             'del' || 's' || 'strikethrough' => const TextStyle(
               decoration: TextDecoration.lineThrough,
@@ -657,7 +659,7 @@ class _CollapsibleTextState extends State<_CollapsibleText> {
         AnimatedSize(
           duration: PantheonThemes.animationDuration,
           curve: PantheonThemes.animationCurve,
-          alignment: Alignment.topLeft,
+          alignment: AlignmentDirectional.topStart,
           child: Text.rich(
             widget.span,
             style: widget.style,
@@ -707,7 +709,7 @@ class MatrixPill extends StatelessWidget {
           children: [
             WidgetSpan(
               child: Padding(
-                padding: const EdgeInsets.only(right: 4.0),
+                padding: const EdgeInsetsDirectional.only(end: 4.0),
                 child: Avatar(mxContent: avatar, name: name, size: 16),
               ),
             ),

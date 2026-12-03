@@ -6,11 +6,12 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:async/async.dart';
 import 'package:collection/collection.dart';
 import 'package:hermes/config/setting_keys.dart';
 import 'package:hermes/utils/matrix_live_kit_calls/call_keys_event_content.dart';
 import 'package:hermes/utils/matrix_live_kit_calls/matrix_live_kit_call_member.dart';
-import 'package:matrix/matrix.dart';
+import 'package:matrix/matrix.dart' hide Result;
 
 extension MatrixRtcClientExtension on Client {
   Future<List<String>> getLiveKitServiceUrls() async {
@@ -18,6 +19,23 @@ extension MatrixRtcClientExtension on Client {
       return [AppSettings.customLiveKitInstance.value];
     }
     final wellKnown = await getWellknown();
+
+    final rtcTransportsResult = await Result.capture(
+      request(
+        .GET,
+        '/_matrix/client/unstable/org.matrix.msc4143/rtc/transports',
+      ),
+    );
+    final rtcTransports =
+        rtcTransportsResult.asValue?.value
+            .tryGetList<Map<String, Object?>>('transports')
+            ?.where((map) => map.tryGet<String>('type') == 'm.livekit')
+            .map((map) => map.tryGet<String>('url'))
+            .whereType<String>()
+            .toList() ??
+        [];
+    if (rtcTransports.isNotEmpty) return rtcTransports;
+
     final rtcFociMap = wellKnown.additionalProperties
         .tryGetMap<String, Object?>(
           'org.matrix.msc4143.rtc_foci',
@@ -26,8 +44,6 @@ extension MatrixRtcClientExtension on Client {
     if (rtcFociMap != null) {
       return [?rtcFociMap.tryGet<String>('livekit_service_url')];
     }
-
-    // TODO: Also query /_matrix/client/unstable/org.matrix.msc4143/rtc/transports
 
     return wellKnown.additionalProperties
             .tryGetList<Map<String, Object?>>('org.matrix.msc4143.rtc_foci')
@@ -323,7 +339,7 @@ extension MatrixRtcRoomExtension on Room {
       }
     }
     throw Exception(
-      'Unable to authenticate to any of the visible LiveKit instances!',
+      'Unable to authenticate to any of the visible LiveKit instances!\nSFU list: $urls\nActive Call: $hasActiveMatrixRtcCall',
     );
   }
 

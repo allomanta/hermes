@@ -3,11 +3,11 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:flutter_linkify/flutter_linkify.dart';
 import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/utils/url_launcher.dart';
 import 'package:hermes/widgets/adaptive_dialogs/adaptive_dialog_action.dart';
 import 'package:hermes/widgets/adaptive_dialogs/dialog_text_field.dart';
-import 'package:flutter_linkify/flutter_linkify.dart';
 import 'package:material_ui/material_ui.dart';
 
 Future<String?> showTextInputDialog({

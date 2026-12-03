@@ -6,12 +6,12 @@
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/pages/new_group/new_group_view.dart';
 import 'package:hermes/utils/file_selector.dart';
 import 'package:hermes/utils/matrix_live_kit_calls/matrix_live_kit_call_member.dart';
 import 'package:hermes/widgets/matrix.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart' as sdk;
 import 'package:matrix/matrix.dart';

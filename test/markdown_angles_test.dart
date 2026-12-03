@@ -15,6 +15,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class _Client extends Fake implements Client {
   @override
+  bool isLogged() => true;
+
+  @override
   String get userID => '@me:example.org';
   @override
   bool get convertLinebreaksInFormatting => true;

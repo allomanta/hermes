@@ -5,9 +5,9 @@
 
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/widgets/app_lock.dart';
-import 'package:flutter/services.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -174,7 +174,7 @@ class _LockScreenState extends State<LockScreen> {
                 if (_inputBlocked)
                   const Padding(
                     padding: EdgeInsets.all(16.0),
-                    child: CircularProgressIndicator.adaptive(),
+                    child: Center(child: CircularProgressIndicator.adaptive()),
                   ),
               ],
             ),

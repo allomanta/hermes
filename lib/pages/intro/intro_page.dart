@@ -3,13 +3,13 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:go_router/go_router.dart';
 import 'package:hermes/config/setting_keys.dart';
 import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/pages/intro/flows/restore_backup_flow.dart';
 import 'package:hermes/utils/platform_infos.dart';
 import 'package:hermes/widgets/layouts/login_scaffold.dart';
 import 'package:hermes/widgets/matrix.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 

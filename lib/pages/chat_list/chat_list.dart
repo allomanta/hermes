@@ -3,11 +3,19 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+// ignore_for_file: experimental_member_use
+
 import 'dart:async';
 
 import 'package:async/async.dart';
 import 'package:collection/collection.dart';
 import 'package:cross_file/cross_file.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_callkit_incoming/entities/entities.dart';
+import 'package:flutter_callkit_incoming/flutter_callkit_incoming.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter_shortcuts_new/flutter_shortcuts_new.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hermes/config/app_config.dart';
 import 'package:hermes/config/themes.dart';
 import 'package:hermes/l10n/l10n.dart';
@@ -15,12 +23,11 @@ import 'package:hermes/pages/chat_list/chat_list_view.dart';
 import 'package:hermes/utils/android_incoming_shares.dart';
 import 'package:hermes/utils/android_share_shortcuts.dart';
 import 'package:hermes/utils/error_reporter.dart';
-import 'package:hermes/utils/localized_exception_extension.dart';
 import 'package:hermes/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:hermes/utils/matrix_sdk_extensions/room_decline_invite.dart';
 import 'package:hermes/utils/matrix_sdk_extensions/room_force_read.dart';
+import 'package:hermes/utils/notifications/push_helper.dart';
 import 'package:hermes/utils/platform_infos.dart';
-import 'package:hermes/utils/push_helper.dart';
 import 'package:hermes/utils/show_scaffold_dialog.dart';
 import 'package:hermes/utils/show_update_snackbar.dart';
 import 'package:hermes/utils/stream_extension.dart';
@@ -30,12 +37,7 @@ import 'package:hermes/widgets/adaptive_dialogs/show_text_input_dialog.dart';
 import 'package:hermes/widgets/avatar.dart';
 import 'package:hermes/widgets/future_loading_dialog.dart';
 import 'package:hermes/widgets/share_scaffold_dialog.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_callkit_incoming/entities/entities.dart';
-import 'package:flutter_callkit_incoming/flutter_callkit_incoming.dart';
-import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:flutter_shortcuts_new/flutter_shortcuts_new.dart';
-import 'package:go_router/go_router.dart';
+import 'package:livekit_client/livekit_client.dart' as lk;
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart' as sdk;
 import 'package:matrix/matrix.dart';
@@ -126,7 +128,7 @@ class ChatListController extends State<ChatList>
     Matrix.of(context).activeSpaceId = null;
   });
 
-  void _onCallEvent(CallEvent? event) {
+  Future<void> _onCallEvent(CallEvent? event) async {
     switch (event) {
       case CallEventActionCallAccept():
         _joinCallWith(event.callKitParams);
@@ -138,44 +140,29 @@ class ChatListController extends State<ChatList>
           Matrix.of(context).activeCallRoomId.value = null;
         }
         break;
+      case CallEventActionCallIncoming() || CallEventActionCallStart()
+          when PlatformInfos.isIOS:
+        // To have audio session correctly configured on iOS:
+        lk.AudioManager.instance.setEngineAvailability(.none);
+        break;
+      case CallEventActionCallToggleAudioSession() when PlatformInfos.isIOS:
+        // To have audio session correctly configured on iOS:
+        await lk.AudioManager.instance.setEngineAvailability(
+          event.isActive ? .defaultAvailability : .none,
+        );
+        break;
       default:
         break;
     }
   }
 
   Future<void> onChatTap(Room room) async {
-    final l10n = L10n.of(context);
-    final scaffoldMessenger = ScaffoldMessenger.of(context);
-    if (room.membership == Membership.invite) {
-      final joinResult = await showFutureLoadingDialog(
-        context: context,
-        future: () async {
-          final waitForRoom = room.client.waitForRoomInSync(
-            room.id,
-            join: true,
-          );
-          await room.join();
-          await waitForRoom;
-        },
-        exceptionContext: ExceptionContext.joinRoom,
-      );
-      if (joinResult.error != null) return;
-    }
-    if (!mounted) return;
-
-    if (room.membership == Membership.ban) {
-      scaffoldMessenger.showSnackBar(
-        SnackBar(content: Text(l10n.youHaveBeenBannedFromThisChat)),
-      );
-      return;
-    }
-
     if (room.membership == Membership.leave) {
       context.go('/rooms/archive/${room.id}');
       return;
     }
 
-    if (room.isSpace) {
+    if (room.membership == .join && room.isSpace) {
       setActiveSpace(room.id);
       return;
     }
@@ -258,7 +245,11 @@ class ChatListController extends State<ChatList>
   Future<void> _processIncomingSharedMedia(List<SharedMediaFile> files) async {
     if (!mounted) return;
     final sharedFiles = files
-        .where((file) => !file.path.startsWith(AppConfig.deepLinkPrefix))
+        .where(
+          (file) =>
+              !file.path.startsWith(AppConfig.deepLinkPrefix) &&
+              Uri.tryParse(file.path)?.scheme != 'matrix',
+        )
         .toList();
     if (sharedFiles.isEmpty) return;
     try {
@@ -489,6 +480,15 @@ class ChatListController extends State<ChatList>
   }
 
   @override
+  void didUpdateWidget(covariant ChatList oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.activeSpace != null &&
+        widget.activeSpace != oldWidget.activeSpace) {
+      setActiveSpace(widget.activeSpace!);
+    }
+  }
+
+  @override
   void initState() {
     WidgetsBinding.instance.addObserver(this);
     _activeSpaceId = widget.activeSpace;
@@ -499,6 +499,10 @@ class ChatListController extends State<ChatList>
       _callEventSubscription = FlutterCallkitIncoming.onEvent.listen(
         _onCallEvent,
       );
+      // To have audio session correctly configured on iOS:
+      lk.AudioManager.instance.setAudioSessionManagementMode(
+        lk.AudioSessionManagementMode.externalCallSystem,
+      );
       FlutterCallkitIncoming.activeCalls().then((calls) {
         final params = calls.firstOrNull;
         if (params == null) return;
@@ -507,9 +511,13 @@ class ChatListController extends State<ChatList>
     }
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (widget.activeSpace != null) {
+        setActiveSpace(widget.activeSpace!);
+      }
       if (mounted) {
         Matrix.of(context).backgroundPush?.setupPush(context);
         UpdateNotifier.showUpdateDialog(context);
+        UpdateNotifier.showUpdateAvailableBanner(context);
       }
 
       // Workaround for system UI overlay style not applied on app start
@@ -589,6 +597,7 @@ class ChatListController extends State<ChatList>
   }
 
   void _processPushHelperCrashReport() {
+    if (AppSettings.autoSendErrorReports.value != true) return;
     final store = Matrix.of(context).store;
     final report = store.getStringList(AppConfig.pushHelperCrashReportKey);
     if (report == null) return;
@@ -617,6 +626,7 @@ class ChatListController extends State<ChatList>
         .where(
           (space) =>
               space.isSpace &&
+              space.id != room.id &&
               space.canChangeStateEvent(EventTypes.SpaceChild) &&
               !space.spaceChildren.any((c) => c.roomId == room.id),
         )
@@ -924,10 +934,8 @@ class ChatListController extends State<ChatList>
         );
         return;
       case ChatContextAction.block:
-        final inviteEvent = room.getState(
-          EventTypes.RoomMember,
-          room.client.userID!,
-        );
+        final inviteEvent = await room.requestUser(room.client.userID!);
+        if (!mounted) return;
         context.go(
           '/rooms/settings/security/ignorelist',
           extra: inviteEvent?.senderId,
@@ -956,6 +964,7 @@ class ChatListController extends State<ChatList>
         final space = await showModalActionPopup(
           context: context,
           title: L10n.of(context).space,
+          cancelLabel: L10n.of(context).cancel,
           actions: spacesWithPowerLevels
               .map(
                 (space) => AdaptiveModalAction(

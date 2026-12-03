@@ -69,7 +69,9 @@ class MessageReactions extends StatelessWidget {
                 if (evt != null) {
                   showFutureLoadingDialog(
                     context: context,
-                    future: evt.redactEvent,
+                    future: evt.status.isSent
+                        ? evt.redactEvent
+                        : evt.cancelSend,
                   );
                 }
               } else {
@@ -195,7 +197,7 @@ class _AdaptableReactorsDialog extends StatelessWidget {
                 client: client,
                 presenceUserId: reactor.stateKey,
               ),
-              label: Text(reactor.displayName!),
+              label: Text(reactor.calcDisplayname()),
             ),
         ],
       ),

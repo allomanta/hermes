@@ -6,16 +6,17 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:hermes/l10n/l10n.dart';
+import 'package:hermes/utils/client_manager.dart';
+import 'package:hermes/utils/platform_infos.dart';
 import 'package:matrix/matrix.dart';
 import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path_provider_foundation/path_provider_foundation.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:universal_html/html.dart' as html;
-import 'package:hermes/l10n/l10n.dart';
-import 'package:hermes/utils/client_manager.dart';
-import 'package:hermes/utils/platform_infos.dart';
+
 import 'cipher.dart';
 
 Future<DatabaseApi> flutterMatrixSdkDatabaseBuilder(String clientName) async {
@@ -89,15 +90,25 @@ Future<MatrixSdkDatabase> _constructDatabase(String clientName) async {
   // check whether the DB is already encrypted and otherwise do so
   await helper?.ensureDatabaseFileEncrypted();
 
-  final database = await factory.openDatabase(
-    path,
-    options: OpenDatabaseOptions(
-      version: 1,
-      // most important : apply encryption when opening the DB
-      onConfigure: (db) =>
-          helper?.applyPragmaKey(db, ensureIncrementalAutoVacuum: true),
-    ),
+  final openDatabaseOptions = OpenDatabaseOptions(
+    version: 1,
+    // most important : apply encryption when opening the DB
+    onConfigure: (db) =>
+        helper?.applyPragmaKey(db, ensureIncrementalAutoVacuum: true),
   );
+
+  late final Database database;
+  try {
+    database = await factory.openDatabase(path, options: openDatabaseOptions);
+  } catch (e, s) {
+    Logs().wtf('Unable to open database! Delete file and try again...', e, s);
+    await File(path).delete();
+    database = await openDatabase(path, options: openDatabaseOptions);
+  }
+
+  final secureStorage = cipher == null
+      ? null
+      : FlutterSecureStorage(iOptions: iosOptions);
 
   return await MatrixSdkDatabase.init(
     clientName,
@@ -105,6 +116,13 @@ Future<MatrixSdkDatabase> _constructDatabase(String clientName) async {
     maxFileSize: 1000 * 1000 * 4096,
     fileStorageLocation: fileStorageLocation?.uri,
     deleteFilesAfterDuration: null,
+    secureStorage: secureStorage == null
+        ? null
+        : (
+            read: (key) => secureStorage.read(key: key),
+            write: (key, value) => secureStorage.write(key: key, value: value),
+            delete: (key) => secureStorage.delete(key: key),
+          ),
   );
 }
 

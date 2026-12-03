@@ -7,6 +7,9 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:collection/collection.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hermes/config/themes.dart';
 import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/utils/android_share_shortcuts.dart';
@@ -14,16 +17,15 @@ import 'package:hermes/utils/client_manager.dart';
 import 'package:hermes/utils/custom_http_client.dart';
 import 'package:hermes/utils/init_with_restore.dart';
 import 'package:hermes/utils/matrix_sdk_extensions/matrix_file_extension.dart';
-import 'package:hermes/utils/notification_background_handler.dart';
+import 'package:hermes/utils/notifications/background_push.dart';
+import 'package:hermes/utils/notifications/notification_background_handler.dart';
+import 'package:hermes/utils/notifications/push_helper.dart';
+import 'package:hermes/utils/notifications/show_local_notification.dart';
 import 'package:hermes/utils/platform_infos.dart';
-import 'package:hermes/utils/push_helper.dart';
 import 'package:hermes/utils/uia_request_manager.dart';
 import 'package:hermes/widgets/adaptive_dialogs/show_ok_cancel_alert_dialog.dart';
-import 'package:hermes/widgets/hermes_app.dart';
 import 'package:hermes/widgets/future_loading_dialog.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:go_router/go_router.dart';
+import 'package:hermes/widgets/hermes_app.dart';
 import 'package:intl/intl.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:material_ui/material_ui.dart';
@@ -37,8 +39,6 @@ import 'package:url_launcher/url_launcher_string.dart';
 import '../config/setting_keys.dart';
 import '../pages/key_verification/key_verification_dialog.dart';
 import '../utils/account_bundles.dart';
-import '../utils/background_push.dart';
-import 'local_notifications_extension.dart';
 
 class Matrix extends StatefulWidget {
   final Widget? child;
@@ -266,6 +266,7 @@ class MatrixState extends State<Matrix> {
   final onSyncStatus = <String, StreamSubscription<SyncStatusUpdate>>{};
   Future<bool?>? _localNotificationsInitialized;
   static bool _handledMacNotificationLaunch = false;
+  AppLifecycleState? _lifecycleState;
 
   Future<void> handleNotificationResponse(NotificationResponse response) async {
     if (!mounted || widget.clients.isEmpty) return;
@@ -275,6 +276,29 @@ class MatrixState extends State<Matrix> {
       router: HermesApp.router,
       l10n: null,
     );
+  }
+
+  /// Handles a cold-start click on a macOS notification once the router is
+  /// mounted. The plugin does not deliver it via the response callback.
+  Future<void> _handleMacNotificationLaunch() async {
+    if (!mounted || _handledMacNotificationLaunch) return;
+    try {
+      final details = await FlutterLocalNotificationsPlugin()
+          .getNotificationAppLaunchDetails();
+      final response = details?.notificationResponse;
+      if (details?.didNotificationLaunchApp != true || response == null) {
+        return;
+      }
+      // The router must be mounted before handling a cold-start click.
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted || widget.clients.isEmpty || _handledMacNotificationLaunch) {
+        return;
+      }
+      _handledMacNotificationLaunch = true;
+      await handleNotificationResponse(response);
+    } catch (e, s) {
+      Logs().w('Unable to handle notification launch', e, s);
+    }
   }
 
   void _registerSubs(String name) {
@@ -364,59 +388,31 @@ class MatrixState extends State<Matrix> {
             ),
           );
         });
-    if (PlatformInfos.isWeb || PlatformInfos.isLinux || PlatformInfos.isMacOS) {
-      if (_localNotificationsInitialized == null) {
-        _localNotificationsInitialized = FlutterLocalNotificationsPlugin()
-            .initialize(
-              settings: InitializationSettings(
-                linux: LinuxInitializationSettings(
-                  defaultActionName: HermesNotificationActions.open.name,
-                ),
-                macOS: const DarwinInitializationSettings(
-                  defaultPresentAlert: true,
-                  defaultPresentSound: true,
-                  defaultPresentBadge: true,
-                ),
-              ),
-              onDidReceiveNotificationResponse: handleNotificationResponse,
-            );
-        if (PlatformInfos.isMacOS && !_handledMacNotificationLaunch) {
-          unawaited(
-            _localNotificationsInitialized!
-                .then((_) async {
-                  if (!mounted || _handledMacNotificationLaunch) return;
-                  final details = await FlutterLocalNotificationsPlugin()
-                      .getNotificationAppLaunchDetails();
-                  final response = details?.notificationResponse;
-                  if (details?.didNotificationLaunchApp != true ||
-                      response == null) {
-                    return;
-                  }
-                  // The router must be mounted before handling a cold-start click.
-                  await WidgetsBinding.instance.endOfFrame;
-                  if (!mounted ||
-                      widget.clients.isEmpty ||
-                      _handledMacNotificationLaunch) {
-                    return;
-                  }
-                  _handledMacNotificationLaunch = true;
-                  await handleNotificationResponse(response);
-                })
-                .catchError((Object e, StackTrace s) {
-                  Logs().w('Unable to handle notification launch', e, s);
-                }),
-          );
-        }
-      }
-      Future.wait([_localNotificationsInitialized!, c.onSync.stream.first])
+    if (PlatformInfos.isWeb || PlatformInfos.isDesktop) {
+      // Wait for both: the first sync may already be done before the plugin
+      // has been initialized.
+      Future.wait<Object?>([
+            _localNotificationsInitialized ?? Future<bool?>.value(true),
+            c.onSync.stream.first,
+          ])
           .then((_) {
             if (!mounted || !widget.clients.contains(c)) return;
-            if (PlatformInfos.isWeb) html.Notification.requestPermission();
+            if (kIsWeb) {
+              WebFlutterLocalNotificationsPlugin()
+                  .requestNotificationsPermission();
+            }
             onNotification[name] ??= c.onNotification.stream.listen((
               event,
             ) async {
               try {
-                await showLocalNotification(event);
+                await showLocalNotification(
+                  event,
+                  // ignore: use_build_context_synchronously
+                  context: context,
+                  // Only the active client's open room is visible.
+                  activeRoomId: c == client ? activeRoomId : null,
+                  setActiveClient: setActiveClient,
+                );
               } catch (e, s) {
                 Logs().w('Unable to display local notification', e, s);
               }
@@ -443,11 +439,7 @@ class MatrixState extends State<Matrix> {
     onReadNotifications.remove(name)?.cancel();
   }
 
-  void initMatrix() {
-    for (final c in widget.clients) {
-      _registerSubs(c.clientName);
-    }
-
+  Future<void> initMatrix() async {
     if (PlatformInfos.isMobile) {
       backgroundPush = BackgroundPush(
         this,
@@ -477,12 +469,46 @@ class MatrixState extends State<Matrix> {
         },
       );
     }
+    if (backgroundPush == null) {
+      final initialized = _localNotificationsInitialized =
+          FlutterLocalNotificationsPlugin().initialize(
+            settings: InitializationSettings(
+              linux: LinuxInitializationSettings(
+                defaultActionName: HermesNotificationActions.open.name,
+              ),
+              windows: ClientManager.windowsNotificationSettings,
+              macOS: const DarwinInitializationSettings(),
+              iOS: const DarwinInitializationSettings(),
+              android: const AndroidInitializationSettings(
+                'notifications_icon',
+              ),
+            ),
+            onDidReceiveNotificationResponse: handleNotificationResponse,
+          );
+      if (PlatformInfos.isMacOS) {
+        unawaited(
+          initialized.then((_) => _handleMacNotificationLaunch()).catchError((
+            Object e,
+            StackTrace s,
+          ) {
+            Logs().w('Unable to initialize local notifications', e, s);
+          }),
+        );
+      }
+    }
+
+    for (final c in widget.clients) {
+      _registerSubs(c.clientName);
+    }
   }
 
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    final foreground =
-        state != AppLifecycleState.inactive &&
-        state != AppLifecycleState.paused;
+    final wasDetached = _lifecycleState == AppLifecycleState.detached;
+    _lifecycleState = state;
+    if (wasDetached) {
+      backgroundPush?.openRoomFromNotification(newActivity: true);
+    }
+    final foreground = state == AppLifecycleState.resumed;
     for (final client in widget.clients) {
       client.syncPresence = state == AppLifecycleState.resumed
           ? null

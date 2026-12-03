@@ -3,7 +3,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -36,6 +35,9 @@ class _Database extends Fake implements DatabaseApi {
 }
 
 class _Client extends Fake implements Client {
+  @override
+  bool isLogged() => true;
+
   @override
   final _Database database = _Database();
   @override

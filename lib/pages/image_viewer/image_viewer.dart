@@ -3,15 +3,16 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:flutter/services.dart';
 import 'package:hermes/config/themes.dart';
 import 'package:hermes/pages/image_viewer/image_viewer_view.dart';
 import 'package:hermes/utils/platform_infos.dart';
 import 'package:hermes/utils/show_scaffold_dialog.dart';
 import 'package:hermes/widgets/share_scaffold_dialog.dart';
-import '../../utils/matrix_sdk_extensions/event_extension.dart';
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
+
+import '../../utils/matrix_sdk_extensions/event_extension.dart';
 
 class ImageViewer extends StatefulWidget {
   final Event event;
@@ -109,16 +110,15 @@ class ImageViewerController extends State<ImageViewer> {
   /// Forward this image to another room.
   void forwardAction() => showScaffoldDialog(
     context: context,
-    builder: (context) =>
-        ShareScaffoldDialog(items: [ContentShareItem(currentEvent.content)]),
+    builder: (context) => ShareScaffoldDialog(
+      items: [
+        ContentShareItem(currentEvent.content.copy()..remove('m.relates_to')),
+      ],
+    ),
   );
 
   /// Save this file with a system call.
   void saveFileAction(BuildContext context) => currentEvent.saveFile(context);
-
-  /// Copy the image to the system clipboard.
-  void copyToClipboardAction(BuildContext context) =>
-      currentEvent.copyImageToClipboard(context);
 
   /// Save this file with a system call.
   void shareFileAction(BuildContext context) => currentEvent.shareFile(context);

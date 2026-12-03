@@ -36,6 +36,8 @@ class _Room extends Fake implements Room {
   @override
   bool get isUnread => false;
   @override
+  bool get isUnreadOrInvited => isUnread || membership == Membership.invite;
+  @override
   bool get hasNewMessages => false;
   @override
   bool get markedUnread => false;
@@ -70,6 +72,9 @@ class _Room extends Fake implements Room {
 }
 
 class _Client extends Fake implements Client {
+  @override
+  bool isLogged() => true;
+
   @override
   late final rooms = <Room>[
     _Room('!pinned:example.org', 'Pinned', this),

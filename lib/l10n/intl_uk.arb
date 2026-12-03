@@ -1088,11 +1088,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "youHaveBeenBannedFromThisChat": "Ви були заблоковані у цій бесіді",
-    "@youHaveBeenBannedFromThisChat": {
-        "type": "String",
-        "placeholders": {}
-    },
     "notifications": "Сповіщення",
     "@notifications": {
         "type": "String",
@@ -2107,7 +2102,6 @@
     "globalChatId": "Глобальний ID бесіди",
     "accessAndVisibility": "Доступ і видимість",
     "accessAndVisibilityDescription": "Хто може приєднатися до цієї бесіди і як її можна знайти.",
-    "calls": "Виклики",
     "customEmojisAndStickers": "Власні емодзі та наліпки",
     "customEmojisAndStickersBody": "Додавайте або діліться власними емодзі або наліпками, які можна використовувати в будь-якій бесіді.",
     "createNewAddress": "Створити нову адресу",

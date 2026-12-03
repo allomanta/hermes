@@ -4,9 +4,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:async/async.dart' as async;
+import 'package:flutter/foundation.dart';
 import 'package:hermes/utils/size_string.dart';
 import 'package:hermes/widgets/future_loading_dialog.dart';
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
@@ -27,13 +27,6 @@ extension LocalizedBody on Event {
           );
         },
       );
-
-  Future<void> copyImageToClipboard(BuildContext context) async {
-    final matrixFile = await _getFile(context);
-    if (!context.mounted) return;
-
-    matrixFile.result?.copyImageToClipboard(context);
-  }
 
   Future<void> saveFile(BuildContext context) async {
     final matrixFile = await _getFile(context);

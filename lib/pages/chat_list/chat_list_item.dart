@@ -2,11 +2,8 @@ import 'package:hermes/config/app_config.dart';
 import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/pages/chat_list/unread_bubble.dart';
 import 'package:hermes/utils/matrix_sdk_extensions/matrix_locals.dart';
-import 'package:hermes/utils/matrix_sdk_extensions/room_decline_invite.dart';
 import 'package:hermes/utils/room_status_extension.dart';
 import 'package:hermes/utils/well_formed_text.dart';
-import 'package:hermes/widgets/adaptive_dialogs/show_ok_cancel_alert_dialog.dart';
-import 'package:hermes/widgets/future_loading_dialog.dart';
 import 'package:hermes/widgets/hover_builder.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -324,62 +321,69 @@ class ChatListItem extends StatelessWidget {
                                   '${lastEvent?.eventId}_${lastEvent?.type}_${lastEvent?.redacted}',
                                 ),
                                 future: needLastEventSender
-                                    ? lastEvent.calcLocalizedBody(
-                                        MatrixLocals(L10n.of(context)),
-                                        hideReply: true,
-                                        hideEdit: true,
-                                        plaintextBody: true,
-                                        removeMarkdown: true,
-                                        withSenderNamePrefix:
-                                            (!isDirectChat ||
-                                            directChatMatrixId !=
-                                                room.lastEvent?.senderId),
-                                      )
+                                    ? lastEvent.fetchSenderUser()
                                     : null,
-                                initialData: lastEvent
-                                    ?.calcLocalizedBodyFallback(
-                                      MatrixLocals(L10n.of(context)),
-                                      hideReply: true,
-                                      hideEdit: true,
-                                      plaintextBody: true,
-                                      removeMarkdown: true,
-                                      withSenderNamePrefix:
-                                          (!isDirectChat ||
+                                builder: (context, snapshot) {
+                                  var body = lastEvent?.calcLocalizedBody(
+                                    MatrixLocals(L10n.of(context)),
+                                    hideReply: true,
+                                    hideEdit: true,
+                                    plaintextBody: true,
+                                    removeMarkdown: true,
+                                  );
+                                  if (lastEvent != null &&
+                                      body != null &&
+                                      (!isDirectChat ||
                                           directChatMatrixId !=
-                                              room.lastEvent?.senderId),
+                                              room.lastEvent?.senderId)) {
+                                    body = L10n.of(context).senderMessage(
+                                      lastEvent.senderId == room.client.userID
+                                          ? L10n.of(context).you
+                                          : snapshot.data?.calcDisplayname() ??
+                                                lastEvent
+                                                    .senderFromMemoryOrFallback
+                                                    .calcDisplayname(),
+                                      body,
+                                    );
+                                  }
+                                  return Text(
+                                    wellFormedText(
+                                      room.membership == Membership.invite
+                                          ? room
+                                                    .getState(
+                                                      EventTypes.RoomMember,
+                                                      room.client.userID!,
+                                                    )
+                                                    ?.content
+                                                    .tryGet<String>(
+                                                      'reason',
+                                                    ) ??
+                                                (isDirectChat
+                                                    ? L10n.of(
+                                                        context,
+                                                      ).newChatRequest
+                                                    : L10n.of(
+                                                        context,
+                                                      ).inviteGroupChat)
+                                          : body ??
+                                                L10n.of(context).noMessagesYet,
                                     ),
-                                builder: (context, snapshot) => Text(
-                                  wellFormedText(
-                                    room.membership == Membership.invite
-                                        ? room
-                                                  .getState(
-                                                    EventTypes.RoomMember,
-                                                    room.client.userID!,
-                                                  )
-                                                  ?.content
-                                                  .tryGet<String>('reason') ??
-                                              (isDirectChat
-                                                  ? L10n.of(
-                                                      context,
-                                                    ).newChatRequest
-                                                  : L10n.of(
-                                                      context,
-                                                    ).inviteGroupChat)
-                                        : snapshot.data ??
-                                              L10n.of(context).noMessagesYet,
-                                  ),
-                                  softWrap: false,
-                                  maxLines: room.notificationCount >= 1 ? 2 : 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: room.hasNewMessages
-                                        ? theme.colorScheme.onSurface
-                                        : theme.colorScheme.outline,
-                                    decoration: room.lastEvent?.redacted == true
-                                        ? TextDecoration.lineThrough
-                                        : null,
-                                  ),
-                                ),
+                                    softWrap: false,
+                                    maxLines: room.notificationCount >= 1
+                                        ? 2
+                                        : 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: room.hasNewMessages
+                                          ? theme.colorScheme.onSurface
+                                          : theme.colorScheme.outline,
+                                      decoration:
+                                          room.lastEvent?.redacted == true
+                                          ? TextDecoration.lineThrough
+                                          : null,
+                                    ),
+                                  );
+                                },
                               ),
                       ),
                       SizedBox(width: constraints.maxWidth >= 16 ? 8 : 0),
@@ -403,28 +407,7 @@ class ChatListItem extends StatelessWidget {
                 ),
                 onTap: onTap,
                 trailing: onForget == null
-                    ? room.membership == Membership.invite
-                          ? IconButton(
-                              tooltip: L10n.of(context).declineInvitation,
-                              icon: const Icon(Icons.delete_forever_outlined),
-                              color: theme.colorScheme.error,
-                              onPressed: () async {
-                                final consent = await showOkCancelAlertDialog(
-                                  context: context,
-                                  title: L10n.of(context).declineInvitation,
-                                  message: L10n.of(context).areYouSure,
-                                  okLabel: L10n.of(context).yes,
-                                  isDestructive: true,
-                                );
-                                if (consent != OkCancelResult.ok) return;
-                                if (!context.mounted) return;
-                                await showFutureLoadingDialog(
-                                  context: context,
-                                  future: room.declineInvite,
-                                );
-                              },
-                            )
-                          : null
+                    ? null
                     : IconButton(
                         icon: const Icon(Icons.delete_outlined),
                         onPressed: onForget,

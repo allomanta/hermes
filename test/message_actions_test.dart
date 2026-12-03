@@ -16,6 +16,9 @@ import 'package:provider/provider.dart';
 
 class _Client extends Fake implements Client {
   @override
+  bool isLogged() => true;
+
+  @override
   final onSync = CachedStreamController<SyncUpdate>();
   _Client(this.userID);
   @override

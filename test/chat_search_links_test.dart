@@ -22,6 +22,9 @@ import 'package:matrix/src/utils/cached_stream_controller.dart';
 import 'package:provider/provider.dart';
 
 class _Client extends Fake implements Client {
+  @override
+  bool isLogged() => true;
+
   late _Room room;
   @override
   Room? getRoomById(String id) => room.id == id ? room : null;
@@ -159,6 +162,7 @@ class _Encryption extends Fake implements Encryption {
     Event event, {
     bool store = false,
     EventUpdateType updateType = EventUpdateType.timeline,
+    bool waitForKeyBackupAndRetry = false,
   }) {
     calls++;
     return pending.future;

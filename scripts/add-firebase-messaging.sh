@@ -5,13 +5,9 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-flutter pub add fcm_shared_isolate:0.2.0
-flutter pub get
+set -e
+cd "$(dirname "$0")/.."
 
-if [[ "$OSTYPE" == "darwin"* ]]; then
-  sed -i '' 's,//<GOOGLE_SERVICES>,,g' lib/utils/background_push.dart
-  sed -i '' -e 's,^/\*,,' -e 's,\*/$,,' android/app/src/main/kotlin/chat/pantheon/hermes/FcmPushService.kt
-else
-  sed -i 's,//<GOOGLE_SERVICES>,,g' lib/utils/background_push.dart
-  sed -i -e 's,^/\*,,' -e 's,\*/$,,' android/app/src/main/kotlin/chat/pantheon/hermes/FcmPushService.kt
-fi
+flutter pub add fcm_shared_isolate:4.0.0
+cp scripts/firebase/fcm.dart lib/utils/notifications/fcm.dart
+cp scripts/firebase/FcmPushService.kt android/app/src/main/kotlin/chat/pantheon/hermes/FcmPushService.kt

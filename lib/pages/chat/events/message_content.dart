@@ -5,17 +5,14 @@
 
 import 'dart:math';
 
-import 'package:matrix/matrix.dart';
-
 import 'package:hermes/config/setting_keys.dart';
 import 'package:hermes/l10n/l10n.dart';
-import 'package:hermes/pages/chat/events/video_player.dart';
-import 'package:hermes/utils/adaptive_bottom_sheet.dart';
-import 'package:hermes/utils/date_time_extension.dart';
-import 'package:hermes/utils/matrix_sdk_extensions/matrix_locals.dart';
-import 'package:hermes/widgets/avatar.dart';
-import 'package:hermes/widgets/matrix.dart';
 import 'package:hermes/pages/chat/events/poll.dart';
+import 'package:hermes/pages/chat/events/video_player.dart';
+import 'package:hermes/pages/image_viewer/image_viewer.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:matrix/matrix.dart';
+
 import '../../../config/app_config.dart';
 import '../../../utils/event_checkbox_extension.dart';
 import '../../../utils/platform_infos.dart';
@@ -26,8 +23,6 @@ import 'html_message.dart';
 import 'image_bubble.dart';
 import 'map_bubble.dart';
 import 'message_download_content.dart';
-import 'package:hermes/pages/image_viewer/image_viewer.dart';
-import 'package:material_ui/material_ui.dart';
 
 class MessageContent extends StatelessWidget {
   final Event event;
@@ -175,7 +170,10 @@ class MessageContent extends StatelessWidget {
             }
             var html = AppSettings.renderHtml.value && event.isRichMessage
                 ? event.formattedText
-                : event.body.replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+                : event
+                      .calcUnlocalizedBody(hideReply: true)
+                      .replaceAll('<', '&lt;')
+                      .replaceAll('>', '&gt;');
             if (event.messageType == MessageTypes.Emote) {
               html = '* $html';
             }

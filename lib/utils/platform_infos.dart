@@ -5,10 +5,10 @@
 
 import 'dart:io';
 
-import 'package:hermes/config/setting_keys.dart';
-import 'package:hermes/l10n/l10n.dart';
 import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hermes/config/setting_keys.dart';
+import 'package:hermes/l10n/l10n.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher_string.dart';
@@ -43,8 +43,6 @@ abstract class PlatformInfos {
   static bool get platformCanRecord => (isMobile || isMacOS);
 
   static bool get supportsAppLock => (isMobile || isMacOS);
-
-  static bool get supportsCopyImageToClipboard => (isDesktop || isWeb);
 
   static String get appDisplayName =>
       '${AppSettings.applicationName.value} ${isWeb ? 'web' : Platform.operatingSystem}${kReleaseMode ? '' : 'Debug'}';

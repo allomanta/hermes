@@ -4,15 +4,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
+import 'package:flutter/services.dart';
 import 'package:hermes/config/app_config.dart';
 import 'package:hermes/config/setting_keys.dart';
 import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/pages/chat/trust_user_key_dialog.dart';
 import 'package:hermes/utils/markdown_context_builder.dart';
+import 'package:hermes/utils/platform_infos.dart';
 import 'package:hermes/widgets/mxc_image.dart';
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
+import 'package:pasteboard/pasteboard.dart';
 import 'package:slugify/slugify.dart';
 
 import '../../widgets/avatar.dart';
@@ -320,14 +322,15 @@ class InputBar extends StatelessWidget {
   }
 
   String insertSuggestion(Map<String, String?> suggestion) {
-    final replaceText = controller!.text.substring(
-      0,
-      controller!.selection.baseOffset,
-    );
+    // baseOffset is -1 when there is no valid selection.
+    final cursor = controller!.selection.baseOffset < 0
+        ? controller!.text.length
+        : controller!.selection.baseOffset;
+    final replaceText = controller!.text.substring(0, cursor);
     var startText = '';
     final afterText = replaceText == controller!.text
         ? ''
-        : controller!.text.substring(controller!.selection.baseOffset + 1);
+        : controller!.text.substring(cursor + 1);
     var insertText = '';
     if (suggestion['type'] == 'command') {
       insertText = '${suggestion['name']!} ';
@@ -409,6 +412,20 @@ class InputBar extends StatelessWidget {
           contextMenuBuilder: (c, e) => MarkdownContextBuilder(
             editableTextState: e,
             controller: controller,
+            onPasteImage: PlatformInfos.isIOS && onSubmitImage != null
+                ? () async {
+                    final scaffoldMessenger = ScaffoldMessenger.of(context);
+                    final l10n = L10n.of(context);
+                    final image = await Pasteboard.image;
+                    if (image == null) {
+                      scaffoldMessenger.showSnackBar(
+                        SnackBar(content: Text(l10n.noImageInClipboard)),
+                      );
+                      return;
+                    }
+                    onSubmitImage!(image);
+                  }
+                : null,
           ),
           contentInsertionConfiguration: ContentInsertionConfiguration(
             onContentInserted: (KeyboardInsertedContent content) async {

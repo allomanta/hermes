@@ -1,8 +1,7 @@
 import 'dart:async';
 
-import 'package:matrix/matrix.dart';
-
 import 'package:hermes/utils/matrix_sdk_extensions/event_extension.dart';
+import 'package:matrix/matrix.dart';
 
 class BackfillService {
   /// Backfill message history for a single [room].

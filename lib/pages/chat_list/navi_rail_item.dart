@@ -4,12 +4,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:badges/badges.dart';
-import 'package:matrix/matrix.dart';
-
 import 'package:hermes/widgets/hover_builder.dart';
 import 'package:hermes/widgets/unread_rooms_badge.dart';
-import '../../config/themes.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:matrix/matrix.dart';
+
+import '../../config/themes.dart';
 
 class NaviRailItem extends StatelessWidget {
   final String toolTip;

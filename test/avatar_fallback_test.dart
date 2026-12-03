@@ -7,7 +7,10 @@ import 'package:hermes/widgets/avatar.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
-class _Client extends Fake implements Client {}
+class _Client extends Fake implements Client {
+  @override
+  bool isLogged() => true;
+}
 
 void main() {
   testWidgets('avatar initials keep an emoji grapheme intact', (tester) async {
