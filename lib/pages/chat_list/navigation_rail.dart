@@ -47,6 +47,8 @@ class _SpacesNavigationRailState extends State<SpacesNavigationRail> {
   String? _spaceOrderKey;
   List<String> _spaceOrder = [];
   Client? _checkedClient;
+  Client? _syncStreamClient;
+  Stream<bool>? _syncStream;
   String? _pressedSpaceId;
   Offset? _pressedPosition;
   bool _reordered = false;
@@ -146,21 +148,27 @@ class _SpacesNavigationRailState extends State<SpacesNavigationRail> {
       child: SafeArea(
         child: StreamBuilder(
           key: ValueKey(client.userID.toString()),
-          stream: client.onSync.stream
-              .where((s) => s.hasRoomUpdate)
-              .rateLimit(const Duration(seconds: 1)),
+          stream: _syncStreamClient == client
+              ? _syncStream
+              : _syncStream = (_syncStreamClient = client).onSync.stream
+                    .where((s) => s.hasRoomUpdate)
+                    .rateLimit(const Duration(seconds: 1)),
           builder: (context, _) {
             final allSpaces = client.rooms
                 .where((room) => room.isSpace && room.membership == .join)
                 .toList();
+            final childIdsBySpace = {
+              for (final space in allSpaces)
+                space.id: {
+                  for (final child in space.spaceChildren)
+                    if (child.roomId != null) child.roomId!,
+                },
+            };
+            final nestedSpaceIds = {
+              for (final childIds in childIdsBySpace.values) ...childIds,
+            };
             final rootSpaces = allSpaces
-                .where(
-                  (space) => !allSpaces.any(
-                    (parentSpace) => parentSpace.spaceChildren.any(
-                      (child) => child.roomId == space.id,
-                    ),
-                  ),
-                )
+                .where((space) => !nestedSpaceIds.contains(space.id))
                 .toList();
             final savedPositions = {
               for (var i = 0; i < _spaceOrder.length; i++) _spaceOrder[i]: i,
@@ -283,9 +291,8 @@ class _SpacesNavigationRailState extends State<SpacesNavigationRail> {
                               MatrixLocals(L10n.of(context)),
                             ),
                           );
-                          final spaceChildrenIds = space.spaceChildren
-                              .map((c) => c.roomId)
-                              .toSet();
+                          final spaceChildrenIds =
+                              childIdsBySpace[space.id] ?? const <String>{};
                           final item = NaviRailItem(
                             toolTip: displayname,
                             tooltipTriggerMode: useLongPressDrag
