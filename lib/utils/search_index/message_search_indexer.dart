@@ -1,0 +1,126 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:hermes/utils/search_index/message_search_index.dart';
+import 'package:matrix/matrix.dart';
+
+class MessageSearchIndexer {
+  MessageSearchIndexer(this.client, this.index) {
+    _subscriptions = [
+      client.onTimelineEvent.stream.listen(add),
+      client.onHistoryEvent.stream.listen(add),
+      client.onDecryptedTimelineEvent.stream.listen(add),
+    ];
+  }
+
+  static const flushDelay = Duration(milliseconds: 200);
+
+  final Client client;
+  final MessageSearchIndex index;
+  late final List<StreamSubscription<Event>> _subscriptions;
+  final _pending = <MessageSearchChange>[];
+  Timer? _flushTimer;
+  Future<void> _writing = Future.value();
+
+  void add(Event event) {
+    final change = changeFor(event);
+    if (change == null) return;
+    _pending.add(change);
+    _flushTimer ??= Timer(flushDelay, flush);
+  }
+
+  Future<void> flush() {
+    _flushTimer?.cancel();
+    _flushTimer = null;
+    if (_pending.isEmpty) return _writing;
+    final changes = List.of(_pending);
+    _pending.clear();
+    return _writing = _writing.then((_) => index.apply(changes)).catchError((
+      Object e,
+      StackTrace s,
+    ) {
+      Logs().w('Unable to update the message search index', e, s);
+    });
+  }
+
+  Future<void> dispose({bool discardPending = false}) async {
+    for (final subscription in _subscriptions) {
+      await subscription.cancel();
+    }
+    if (discardPending) {
+      _flushTimer?.cancel();
+      _flushTimer = null;
+      _pending.clear();
+    }
+    await flush();
+  }
+
+  static const _skippedMsgtypes = {
+    MessageTypes.BadEncrypted,
+    'm.key.verification.request',
+  };
+
+  @visibleForTesting
+  static MessageSearchChange? changeFor(Event event) {
+    if (!event.status.isSynced) return null;
+
+    if (event.type == EventTypes.Redaction) {
+      final redacts = event.redacts ?? event.content.tryGet<String>('redacts');
+      return redacts == null ? null : RemoveMessage(redacts);
+    }
+    if (event.type != EventTypes.Message) return null;
+    if (event.redacted) return RemoveMessage(event.eventId);
+
+    if (event.relationshipType == RelationshipTypes.edit) {
+      final originalEventId = event.relationshipEventId;
+      final newContent = event.content.tryGetMap<String, Object?>(
+        'm.new_content',
+      );
+      if (originalEventId == null || newContent == null) return null;
+      final edited = Event.fromJson({
+        ...event.toJson(),
+        'content': newContent,
+      }, event.room);
+      final body = searchText(edited);
+      if (body == null) return null;
+      return IndexEdit(
+        originalEventId: originalEventId,
+        roomId: event.room.id,
+        sender: event.senderId,
+        editTs: event.originServerTs.millisecondsSinceEpoch,
+        msgtype: edited.messageType,
+        body: body,
+      );
+    }
+
+    final body = searchText(event);
+    if (body == null) return null;
+    return IndexMessage(
+      eventId: event.eventId,
+      roomId: event.room.id,
+      sender: event.senderId,
+      originServerTs: event.originServerTs.millisecondsSinceEpoch,
+      msgtype: event.messageType,
+      body: body,
+    );
+  }
+
+  @visibleForTesting
+  static String? searchText(Event event) {
+    if (_skippedMsgtypes.contains(event.messageType)) return null;
+    // plaintextBody strips the HTML reply fallback; strip the plain one too.
+    var text = event.plaintextBody;
+    final isReply =
+        event.content
+            .tryGetMap<String, Object?>('m.relates_to')
+            ?.tryGetMap<String, Object?>('m.in_reply_to') !=
+        null;
+    if (isReply && event.content['format'] == null) {
+      final lines = text.split('\n');
+      final quoted = lines.takeWhile((line) => line.startsWith('>')).length;
+      if (quoted > 0) text = lines.skip(quoted).join('\n');
+    }
+    text = text.trim();
+    return text.isEmpty ? null : text;
+  }
+}

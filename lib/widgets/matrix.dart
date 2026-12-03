@@ -22,6 +22,8 @@ import 'package:hermes/utils/notifications/notification_background_handler.dart'
 import 'package:hermes/utils/notifications/push_helper.dart';
 import 'package:hermes/utils/notifications/show_local_notification.dart';
 import 'package:hermes/utils/platform_infos.dart';
+import 'package:hermes/utils/search_index/message_search_index.dart';
+import 'package:hermes/utils/search_index/message_search_indexer.dart';
 import 'package:hermes/utils/uia_request_manager.dart';
 import 'package:hermes/widgets/adaptive_dialogs/show_ok_cancel_alert_dialog.dart';
 import 'package:hermes/widgets/future_loading_dialog.dart';
@@ -213,6 +215,7 @@ class MatrixState extends State<Matrix> {
   final onKeyVerificationRequestSub = <String, StreamSubscription>{};
   final onNotification = <String, StreamSubscription>{};
   final onReadNotifications = <String, StreamSubscription<SyncUpdate>>{};
+  final searchIndexers = <String, MessageSearchIndexer>{};
   final onLogoutSub = <String, StreamSubscription<LoginState>>{};
   final onUiaRequest = <String, StreamSubscription<UiaRequest>>{};
 
@@ -355,6 +358,10 @@ class MatrixState extends State<Matrix> {
         .where((state) => state == LoginState.loggedOut)
         .listen((_) {
           unawaited(AndroidShareShortcuts.clear(clientName: c.clientName));
+          unawaited(
+            searchIndexers.remove(c.clientName)?.dispose(discardPending: true),
+          );
+          MessageSearchIndex.unregister(c.clientName);
           final loggedInWithMultipleClients = widget.clients.length > 1;
 
           _cancelSubs(c.clientName);
@@ -377,6 +384,10 @@ class MatrixState extends State<Matrix> {
           HermesApp.router.go('/');
         });
     onUiaRequest[name] ??= c.onUiaRequest.stream.listen(uiaRequestHandler);
+    final searchIndex = MessageSearchIndex.forClient(name);
+    if (searchIndex != null) {
+      searchIndexers[name] ??= MessageSearchIndexer(c, searchIndex);
+    }
     onReadNotifications[name] ??= c.onSync.stream
         .where((sync) => sync.hasRoomUpdate)
         .listen((_) {
@@ -437,6 +448,7 @@ class MatrixState extends State<Matrix> {
     onNotification[name]?.cancel();
     onNotification.remove(name);
     onReadNotifications.remove(name)?.cancel();
+    unawaited(searchIndexers.remove(name)?.dispose());
   }
 
   Future<void> initMatrix() async {
@@ -591,6 +603,10 @@ class MatrixState extends State<Matrix> {
     for (final sub in onReadNotifications.values) {
       sub.cancel();
     }
+    for (final indexer in searchIndexers.values) {
+      unawaited(indexer.dispose());
+    }
+    searchIndexers.clear();
     for (final sub in onSyncStatus.values) {
       sub.cancel();
     }
