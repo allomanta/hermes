@@ -386,7 +386,8 @@ class MatrixState extends State<Matrix> {
     onUiaRequest[name] ??= c.onUiaRequest.stream.listen(uiaRequestHandler);
     final searchIndex = MessageSearchIndex.forClient(name);
     if (searchIndex != null) {
-      searchIndexers[name] ??= MessageSearchIndexer(c, searchIndex);
+      searchIndexers[name] ??= MessageSearchIndexer(c, searchIndex)
+        ..indexStoredEvents();
     }
     onReadNotifications[name] ??= c.onSync.stream
         .where((sync) => sync.hasRoomUpdate)

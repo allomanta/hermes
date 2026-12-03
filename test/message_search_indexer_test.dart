@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hermes/utils/search_index/message_search_index.dart';
 import 'package:hermes/utils/search_index/message_search_indexer.dart';
@@ -12,6 +14,11 @@ class _Client extends Fake implements Client {
   final onHistoryEvent = CachedStreamController<Event>();
   @override
   final onDecryptedTimelineEvent = CachedStreamController<Event>();
+  @override
+  Future<void>? roomsLoading;
+  final roomsById = <String, Room>{};
+  @override
+  Room? getRoomById(String id) => roomsById[id];
 }
 
 final _client = _Client();
@@ -181,5 +188,82 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     await indexer.dispose();
     expect(await index.search('live'), isEmpty);
+  });
+
+  group('indexStoredEvents', () {
+    late Database db;
+    late MessageSearchIndex index;
+    late _Client client;
+
+    Future<void> store(Event event) => db.insert('box_events', {
+      'k': '${event.room.id}|${event.eventId}',
+      'v': jsonEncode(event.toJson()),
+    });
+
+    Future<List<String>> ids(String query) async => [
+      for (final hit in await index.search(query, limit: 1000)) hit.eventId,
+    ];
+
+    setUp(() async {
+      db = await createDatabaseFactoryFfi().openDatabase(inMemoryDatabasePath);
+      await db.execute(
+        'CREATE TABLE box_events (k TEXT PRIMARY KEY NOT NULL, v TEXT)',
+      );
+      index = (await MessageSearchIndex.open(db))!;
+      client = _Client()..roomsById[_room.id] = _room;
+    });
+    tearDown(() => db.close());
+
+    test('indexes stored messages, edits and redactions in batches', () async {
+      for (var i = 0; i < MessageSearchIndexer.storedEventsBatchSize + 5; i++) {
+        await store(
+          _event({'msgtype': 'm.text', 'body': 'old $i'}, id: '\$m$i', ts: i),
+        );
+      }
+      await store(
+        _event(
+          {
+            'msgtype': 'm.text',
+            'body': '* changed',
+            'm.new_content': {'msgtype': 'm.text', 'body': 'changed'},
+            'm.relates_to': {'rel_type': 'm.replace', 'event_id': r'$m0'},
+          },
+          id: r'$edit',
+          ts: 9000,
+        ),
+      );
+      await store(
+        _event({}, id: r'$red', type: EventTypes.Redaction, redacts: r'$m1'),
+      );
+      await db.insert('box_events', {
+        'k': '!gone:x|\$x',
+        'v': jsonEncode(
+          _event({'msgtype': 'm.text', 'body': 'old gone'}, id: r'$x').toJson(),
+        ),
+      });
+
+      await MessageSearchIndexer(client, index).indexStoredEvents();
+
+      final hits = await ids('old');
+      expect(hits, hasLength(MessageSearchIndexer.storedEventsBatchSize + 3));
+      expect(hits, isNot(contains(r'$m1')));
+      expect(hits, isNot(contains(r'$x')));
+      expect(await ids('changed'), [r'$m0']);
+    });
+
+    test('runs once and resumes after the last stored batch', () async {
+      await store(_event({'msgtype': 'm.text', 'body': 'first'}, id: r'$a'));
+      await index.setMeta('stored_events_cursor', '${_room.id}|\$a');
+      await store(_event({'msgtype': 'm.text', 'body': 'second'}, id: r'$b'));
+
+      final indexer = MessageSearchIndexer(client, index);
+      await indexer.indexStoredEvents();
+      expect(await ids('first'), isEmpty);
+      expect(await ids('second'), [r'$b']);
+
+      await store(_event({'msgtype': 'm.text', 'body': 'third'}, id: r'$c'));
+      await indexer.indexStoredEvents();
+      expect(await ids('third'), isEmpty);
+    });
   });
 }

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:hermes/utils/search_index/message_search_index.dart';
@@ -14,6 +15,10 @@ class MessageSearchIndexer {
   }
 
   static const flushDelay = Duration(milliseconds: 200);
+  static const storedEventsBatchSize = 250;
+  static const storedEventsPause = Duration(milliseconds: 20);
+  static const _storedEventsCursor = 'stored_events_cursor';
+  static const _storedEventsDone = 'stored_events_done';
 
   final Client client;
   final MessageSearchIndex index;
@@ -21,6 +26,7 @@ class MessageSearchIndexer {
   final _pending = <MessageSearchChange>[];
   Timer? _flushTimer;
   Future<void> _writing = Future.value();
+  bool _disposed = false;
 
   void add(Event event) {
     final change = changeFor(event);
@@ -43,7 +49,50 @@ class MessageSearchIndexer {
     });
   }
 
+  Future<void> indexStoredEvents() async {
+    try {
+      if (await index.getMeta(_storedEventsDone) != null) return;
+      await client.roomsLoading;
+      var cursor = await index.getMeta(_storedEventsCursor);
+      while (!_disposed) {
+        final rows = await index.storedEvents(
+          after: cursor,
+          limit: storedEventsBatchSize,
+        );
+        if (rows.isEmpty) {
+          await index.setMeta(_storedEventsDone, '1');
+          return;
+        }
+        for (final row in rows) {
+          final change = _storedEventChange(row.key, row.json);
+          if (change != null) _pending.add(change);
+        }
+        await flush();
+        cursor = rows.last.key;
+        await index.setMeta(_storedEventsCursor, cursor);
+        await Future<void>.delayed(storedEventsPause);
+      }
+    } catch (e, s) {
+      Logs().w('Unable to index stored messages for search', e, s);
+    }
+  }
+
+  MessageSearchChange? _storedEventChange(String key, String json) {
+    final separator = key.indexOf('|');
+    if (separator < 0) return null;
+    final room = client.getRoomById(key.substring(0, separator));
+    if (room == null) return null;
+    try {
+      return changeFor(
+        Event.fromJson(jsonDecode(json) as Map<String, Object?>, room),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> dispose({bool discardPending = false}) async {
+    _disposed = true;
     for (final subscription in _subscriptions) {
       await subscription.cancel();
     }

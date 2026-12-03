@@ -61,6 +61,7 @@ class MessageSearchIndex {
   static const messagesTable = 'hermes_search_messages';
   static const ftsTable = 'hermes_search_messages_fts';
   static const _metaTable = 'hermes_search_meta';
+  static const storedEventsTable = 'box_events';
 
   static final _instances = <String, MessageSearchIndex>{};
 
@@ -103,6 +104,7 @@ class MessageSearchIndex {
     }
     await txn.execute('DROP TABLE IF EXISTS $ftsTable');
     await txn.execute('DROP TABLE IF EXISTS $messagesTable');
+    await txn.delete(_metaTable);
 
     await txn.execute('''
       CREATE TABLE $messagesTable (
@@ -255,6 +257,49 @@ class MessageSearchIndex {
           msgtype: row['msgtype'] as String,
           body: row['body'] as String,
         ),
+    ];
+  }
+
+  Future<String?> getMeta(String key) async {
+    final rows = await _db.query(
+      _metaTable,
+      columns: ['value'],
+      where: 'key = ?',
+      whereArgs: [key],
+    );
+    return rows.firstOrNull?['value'] as String?;
+  }
+
+  Future<void> setMeta(String key, String value) async {
+    await _db.insert(_metaTable, {
+      'key': key,
+      'value': value,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  Future<List<({String key, String json})>> storedEvents({
+    String? after,
+    required int limit,
+  }) async {
+    final tables = await _db.query(
+      'sqlite_master',
+      columns: ['name'],
+      where: 'type = ? AND name = ?',
+      whereArgs: ['table', storedEventsTable],
+    );
+    if (tables.isEmpty) return [];
+    final rows = await _db.query(
+      storedEventsTable,
+      columns: ['k', 'v'],
+      where: after == null ? null : 'k > ?',
+      whereArgs: after == null ? null : [after],
+      orderBy: 'k',
+      limit: limit,
+    );
+    return [
+      for (final row in rows)
+        if (row['v'] case final String json)
+          (key: row['k'] as String, json: json),
     ];
   }
 
