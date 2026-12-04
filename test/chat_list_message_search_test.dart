@@ -5,15 +5,18 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/pages/chat_list/chat_list_message_search.dart';
 import 'package:hermes/pages/chat_search/chat_search_message_tab.dart';
+import 'package:hermes/utils/search_index/message_search_index.dart';
 import 'package:hermes/widgets/matrix.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 import 'package:provider/provider.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 class _Database extends Fake implements DatabaseApi {
   final events = <String, List<Event>>{};
@@ -38,8 +41,14 @@ class _Database extends Fake implements DatabaseApi {
 }
 
 class _Client extends Fake implements Client {
+  _Client([this.clientName = 'scan']);
+
+  @override
+  final String clientName;
   @override
   bool isLogged() => true;
+  @override
+  Room? getRoomById(String id) => rooms.firstWhereOrNull((r) => r.id == id);
 
   @override
   final _Database database = _Database();
@@ -338,4 +347,103 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  group('with the search index', () {
+    late Database db;
+    late MessageSearchIndex index;
+    late _Client client;
+
+    setUp(() async {
+      db = await databaseFactoryFfiNoIsolate.openDatabase(inMemoryDatabasePath);
+      index = (await MessageSearchIndex.open(db, clientName: 'indexed'))!;
+      client = _Client('indexed');
+    });
+    tearDown(() async {
+      MessageSearchIndex.unregister('indexed');
+      await db.close();
+    });
+
+    IndexMessage message(Room room, String id, String body, int minute) =>
+        IndexMessage(
+          eventId: id,
+          roomId: room.id,
+          sender: '@alice:example.org',
+          originServerTs: DateTime(
+            2026,
+            10,
+            3,
+            12,
+            minute,
+          ).millisecondsSinceEpoch,
+          msgtype: MessageTypes.Text,
+          body: body,
+        );
+
+    testWidgets('shows index results newest first in joined chats', (
+      tester,
+    ) async {
+      final first = _Room(client, '!first:example.org', 'First chat');
+      final second = _Room(client, '!second:example.org', 'Second chat');
+      final space = _Room(client, '!space:x', 'Space', isSpace: true);
+      final left = _Room(client, '!left:x', 'Left', membership: .leave);
+      await index.apply([
+        message(first, r'$older', 'Project PHOENIX', 0),
+        message(second, r'$newer', 'Phoenix update', 5),
+        message(space, r'$space', 'Phoenix space', 6),
+        message(left, r'$left', 'Phoenix left', 7),
+        IndexMessage(
+          eventId: r'$unknown',
+          roomId: '!unknown:x',
+          sender: '@alice:example.org',
+          originServerTs: 0,
+          msgtype: MessageTypes.Text,
+          body: 'Phoenix elsewhere',
+        ),
+        IndexEdit(
+          originalEventId: r'$older',
+          roomId: first.id,
+          sender: '@alice:example.org',
+          editTs: DateTime(2026, 10, 3, 13).millisecondsSinceEpoch,
+          msgtype: MessageTypes.Text,
+          body: 'Project Phoenix final',
+        ),
+      ]);
+
+      final matrix = await _mount(tester, client, 'phoe');
+      await tester.pump(const Duration(milliseconds: 150));
+      await tester.pumpAndSettle();
+
+      final tiles = tester.widgetList<MessageSearchResultListTile>(
+        find.byType(MessageSearchResultListTile),
+      );
+      expect(tiles.map((tile) => tile.event.eventId), [r'$newer', r'$older']);
+      expect(find.text('Project Phoenix final'), findsOneWidget);
+      expect(client.database.requests, isEmpty);
+      await tester.tap(find.text('Project Phoenix final'));
+      expect((matrix.openedRoom, matrix.openedEvent), (first.id, r'$older'));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('search more queries the next page from the index', (
+      tester,
+    ) async {
+      final room = _Room(client, '!room:example.org', 'Chat');
+      await index.apply([
+        for (var i = 0; i < 60; i++) message(room, '\$m$i', 'Match $i', i),
+      ]);
+
+      await _mount(tester, client, 'match');
+      await tester.pump(const Duration(milliseconds: 150));
+      await tester.pumpAndSettle();
+      expect(find.byType(MessageSearchResultListTile), findsWidgets);
+      await tester.scrollUntilVisible(find.text('Search more...'), 200);
+      await tester.tap(find.text('Search more...'));
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(find.text('Match 0'), 200);
+      expect(find.text('Match 0'), findsOneWidget);
+      expect(find.text('Search more...'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  });
 }

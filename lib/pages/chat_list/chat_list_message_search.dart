@@ -7,6 +7,7 @@ import 'dart:async';
 import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/pages/chat_search/chat_search_message_tab.dart';
 import 'package:hermes/utils/matrix_sdk_extensions/matrix_locals.dart';
+import 'package:hermes/utils/search_index/message_search_index.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
@@ -25,30 +26,89 @@ class ChatListMessageSearch extends StatefulWidget {
 }
 
 class _ChatListMessageSearchState extends State<ChatListMessageSearch> {
+  static const _pageSize = 50;
+
   Timer? _debounce;
   int _generation = 0;
-  int _visibleCount = 50;
+  int _visibleCount = _pageSize;
   List<Event> _events = [];
+  bool _hasMore = false;
   bool _isLoading = false;
   bool _failed = false;
+
+  MessageSearchIndex? get _index =>
+      MessageSearchIndex.forClient(widget.client.clientName);
 
   void _restartSearch() {
     _debounce?.cancel();
     final generation = ++_generation;
     setState(() {
       _events = [];
-      _visibleCount = 50;
+      _hasMore = false;
+      _visibleCount = _pageSize;
       _failed = false;
       _isLoading = widget.query.trim().isNotEmpty;
     });
     if (!_isLoading) return;
     _debounce = Timer(
-      const Duration(milliseconds: 300),
+      Duration(milliseconds: _index == null ? 300 : 150),
       () => _search(generation),
     );
   }
 
   Future<void> _search(int generation) async {
+    final index = _index;
+    if (index == null) return _scanStoredEvents(generation);
+    final client = widget.client;
+    try {
+      final hits = await index.search(widget.query, limit: _visibleCount + 1);
+      if (!mounted || generation != _generation) return;
+      final events = <Event>[
+        for (final hit in hits.take(_visibleCount))
+          if (client.getRoomById(hit.roomId) case final room?
+              when !room.isSpace && room.membership == Membership.join)
+            Event(
+              content: {'msgtype': hit.msgtype, 'body': hit.body},
+              type: EventTypes.Message,
+              eventId: hit.eventId,
+              senderId: hit.sender,
+              originServerTs: DateTime.fromMillisecondsSinceEpoch(
+                hit.originServerTs,
+              ),
+              room: room,
+            ),
+      ];
+      setState(() {
+        _events = events;
+        _hasMore = hits.length > _visibleCount;
+        _isLoading = false;
+      });
+    } catch (e, s) {
+      if (!mounted || generation != _generation) return;
+      Logs().w('Unable to search the message index', e, s);
+      setState(() {
+        _isLoading = false;
+        _failed = true;
+      });
+    }
+  }
+
+  void _showMore() {
+    if (_index == null) {
+      setState(() {
+        _visibleCount += _pageSize;
+        _hasMore = _events.length > _visibleCount;
+      });
+      return;
+    }
+    setState(() {
+      _visibleCount += _pageSize;
+      _isLoading = true;
+    });
+    _search(_generation);
+  }
+
+  Future<void> _scanStoredEvents(int generation) async {
     final client = widget.client;
     final query = widget.query.trim().toLowerCase();
     final events = <Event>[];
@@ -84,6 +144,7 @@ class _ChatListMessageSearchState extends State<ChatListMessageSearch> {
       if (!mounted || generation != _generation) return;
       setState(() {
         _events = events;
+        _hasMore = events.length > _visibleCount;
         _isLoading = false;
       });
     } catch (e, s) {
@@ -166,9 +227,9 @@ class _ChatListMessageSearchState extends State<ChatListMessageSearch> {
                     )
                   : _events.isEmpty
                   ? Text(l10n.nothingFound)
-                  : count < _events.length
+                  : _hasMore
                   ? TextButton(
-                      onPressed: () => setState(() => _visibleCount += 50),
+                      onPressed: _showMore,
                       child: Text(l10n.searchMore),
                     )
                   : const SizedBox.shrink(),
