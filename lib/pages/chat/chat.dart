@@ -33,6 +33,7 @@ import 'package:hermes/utils/matrix_sdk_extensions/filtered_timeline_extension.d
 import 'package:hermes/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:hermes/utils/matrix_sdk_extensions/room_decline_invite.dart';
 import 'package:hermes/utils/matrix_sdk_extensions/room_send_text_extension.dart';
+import 'package:hermes/utils/matrix_sdk_extensions/space_rooms_extension.dart';
 import 'package:hermes/utils/notifications/push_helper.dart';
 import 'package:hermes/utils/ogg_opus_remuxer.dart';
 import 'package:hermes/utils/other_party_can_receive.dart';
@@ -1712,16 +1713,7 @@ class ChatController extends State<ChatPageWithRoom>
           )
           .toList();
     } else {
-      final hierarchy = await room.client.getSpaceHierarchy(
-        spaceId,
-        suggestedOnly: false,
-        maxDepth: 2,
-      );
-      rooms = hierarchy.rooms
-          .map((c) => room.client.getRoomById(c.roomId))
-          .nonNulls
-          .where((room) => !room.isSpace)
-          .toList();
+      rooms = room.client.getRoomById(spaceId)?.joinedSpaceRooms() ?? [];
     }
     if (rooms.isEmpty) return;
 
