@@ -388,6 +388,26 @@ void main() {
       );
     });
 
+    test('a publish requested mid-publish waits for the newer one', () async {
+      final client = _Client('account');
+      final room = _Room(client, '!room:example.org')
+        ..avatar = Uri.parse('mxc://example.org/avatar');
+      await AndroidShareShortcuts.schedulePublish([client], locals);
+      client.database.pending = Completer<Uint8List>();
+      final share = AndroidShareShortcuts.recordShare(room);
+      await client.database.started.future;
+      room.membership = Membership.leave;
+      var latestDone = false;
+      final latest = AndroidShareShortcuts.schedulePublish([
+        client,
+      ], locals).then((_) => latestDone = true);
+      await Future<void>.delayed(Duration.zero);
+      expect(latestDone, isFalse);
+      client.database.pending!.complete(Uint8List.fromList([1]));
+      await Future.wait([share, latest]);
+      expect(published(), isEmpty);
+    });
+
     test('an unchanged avatar is not published again', () async {
       final client = _Client('account');
       final room = _Room(client, '!room:example.org')
