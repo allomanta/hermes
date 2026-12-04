@@ -11,6 +11,7 @@ permissions:
 
 jobs:
   update:
+    if: ${{ vars.ENABLE_FLUTTER_UPDATE == 'true' }}
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.latest }}
