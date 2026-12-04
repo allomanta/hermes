@@ -18,6 +18,8 @@ class _Client extends Fake implements Client {
   Future<void>? roomsLoading;
   @override
   String clientName = 'account';
+  @override
+  String? userID = '@me:x';
   final roomsById = <String, Room>{};
   @override
   Room? getRoomById(String id) => roomsById[id];
@@ -357,6 +359,19 @@ void main() {
       await store(_event({'msgtype': 'm.text', 'body': 'third'}, id: r'$c'));
       await MessageSearchIndexer(client, index).indexStoredEvents();
       expect(await ids('third'), isEmpty);
+    });
+
+    test('another account starts from an empty index', () async {
+      await store(_event({'msgtype': 'm.text', 'body': 'mine'}, id: r'$a'));
+      await MessageSearchIndexer(client, index).indexStoredEvents();
+      expect(await ids('mine'), [r'$a']);
+
+      await db.delete('box_events');
+      await store(_event({'msgtype': 'm.text', 'body': 'theirs'}, id: r'$b'));
+      client.userID = '@other:x';
+      await MessageSearchIndexer(client, index).indexStoredEvents();
+      expect(await ids('mine'), isEmpty);
+      expect(await ids('theirs'), [r'$b']);
     });
   });
 

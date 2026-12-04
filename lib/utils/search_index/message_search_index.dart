@@ -95,6 +95,7 @@ class MessageSearchIndex {
   static const linksTable = 'hermes_search_links';
   static const _metaTable = 'hermes_search_meta';
   static const storedEventsTable = 'box_events';
+  static const _ownerKey = 'owner';
 
   static final _instances = <String, MessageSearchIndex>{};
 
@@ -117,6 +118,18 @@ class MessageSearchIndex {
   }
 
   static void unregister(String clientName) => _instances.remove(clientName);
+
+  Future<void> clear() async {
+    await _db.delete(_metaTable);
+    await _migrate(_db);
+  }
+
+  Future<void> claim(String userId) async {
+    final owner = await getMeta(_ownerKey);
+    if (owner == userId) return;
+    if (owner != null) await clear();
+    await setMeta(_ownerKey, userId);
+  }
 
   static Future<void> _migrate(Database db) => db.transaction((txn) async {
     await txn.execute(

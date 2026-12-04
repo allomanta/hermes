@@ -404,4 +404,37 @@ void main() {
     expect(await named('image'), isEmpty);
     expect(await named('  '), ['voice', 'audio', 'file']);
   });
+
+  test('clear removes messages, links and progress', () async {
+    await index.apply([
+      IndexMessage(
+        eventId: r'$1',
+        roomId: '!a:x',
+        sender: '@alice:x',
+        originServerTs: 1000,
+        msgtype: 'm.text',
+        body: 'secret https://a.org',
+        links: jsonEncode([
+          {'url': 'https://a.org', 'name': 'a'},
+        ]),
+      ),
+    ]);
+    await index.setMeta('stored_events_done', '1');
+    await index.clear();
+    expect(await ids('secret'), isEmpty);
+    expect(await index.links(), isEmpty);
+    expect(await index.getMeta('stored_events_done'), isNull);
+    await index.apply([_message(r'$2', 'after')]);
+    expect(await ids('after'), [r'$2']);
+  });
+
+  test('claiming for another account clears the index', () async {
+    await index.claim('@me:x');
+    await index.apply([_message(r'$1', 'mine')]);
+    await index.claim('@me:x');
+    expect(await ids('mine'), [r'$1']);
+    await index.claim('@other:x');
+    expect(await ids('mine'), isEmpty);
+    expect(await index.getMeta('owner'), '@other:x');
+  });
 }

@@ -357,8 +357,17 @@ class MatrixState extends State<Matrix> {
         .where((state) => state == LoginState.loggedOut)
         .listen((_) {
           unawaited(AndroidShareShortcuts.clear(clientName: c.clientName));
-          unawaited(MessageSearchIndexer.of(c)?.dispose(discardPending: true));
+          final indexer = MessageSearchIndexer.of(c);
+          final searchIndex = MessageSearchIndex.forClient(c.clientName);
           MessageSearchIndex.unregister(c.clientName);
+          unawaited(() async {
+            await indexer?.dispose(discardPending: true);
+            try {
+              await searchIndex?.clear();
+            } catch (e, s) {
+              Logs().w('Unable to clear the message search index', e, s);
+            }
+          }());
           final loggedInWithMultipleClients = widget.clients.length > 1;
 
           _cancelSubs(c.clientName);

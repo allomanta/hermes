@@ -70,8 +70,11 @@ class MessageSearchIndexer {
 
   Future<void> _indexStoredEvents() async {
     try {
-      if (await index.getMeta(_storedEventsDone) != null) return;
       await client.roomsLoading;
+      final userId = client.userID;
+      if (_disposed || userId == null) return;
+      await index.claim(userId);
+      if (await index.getMeta(_storedEventsDone) != null) return;
       var cursor = await index.getMeta(_storedEventsCursor);
       while (!_disposed) {
         final rows = await index.storedEvents(
@@ -116,6 +119,7 @@ class MessageSearchIndexer {
     for (final subscription in _subscriptions) {
       await subscription.cancel();
     }
+    await _storedEvents;
     if (discardPending) {
       _flushTimer?.cancel();
       _flushTimer = null;
