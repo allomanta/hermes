@@ -66,11 +66,11 @@ Added features on top of upstream that need to be maintained through any merges 
 - Correct end-of-timeline detection and jump-to-bottom [3b1d369e0, 3c7ebffe5, b1fd9a3cb, fc5fb315b]
 - Notification behavior: [335a8760a, bf2c95d51, 3e05215bb]
     - Clear notifications when a chat is opened/read [335a8760a]
-    - Sync updates clear notifications for rooms whose normal unread state is clear, supporting reads on other devices [335a8760a]
+    - Sync updates clear notifications for rooms whose normal unread state is clear, supporting reads on other devices [335a8760a]. Only the rooms in each sync are checked, batched per second, with a full sweep after the first sync and on resume (`ReadNotificationClearer`)
     - Don't get stuck on read receipt failure [bf2c95d51]
     - Notifications on macos (weren't working for me before) [0a00dacd4, a6d962f9b, 3e05215bb]
     - Deliver fresh notification taps when Android recreates the Activity on a retained Flutter engine
-    - Kept on top of upstream's notification service (`lib/utils/notifications/`): the fork's `clearReadNotifications` replaces upstream's `cancelNotificationsOnSync` call; desktop listeners wait for plugin init and first sync; Linux notifications are tracked for clearing; macOS cold-start taps and time-sensitive presentation
+    - Kept on top of upstream's notification service (`lib/utils/notifications/`): the fork's `clearReadNotifications` replaces upstream's `cancelNotificationsOnSync` (removed); desktop listeners wait for plugin init and first sync; Linux notifications are tracked for clearing; macOS cold-start taps and time-sensitive presentation
 - Clear pending Android shares after use [cb80b234b]
     - Queue fresh SEND payloads with their Direct Share destination until the UI accepts them
     - Copy granted content URIs to separate cache files and handle read failures before plugin attachment
