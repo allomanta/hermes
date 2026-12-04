@@ -52,6 +52,8 @@ class _Client extends Fake implements Client {
   bool loggedIn = true;
   @override
   bool isLogged() => loggedIn;
+  @override
+  Room? getRoomById(String id) => rooms.where((r) => r.id == id).firstOrNull;
 }
 
 class _Room extends Fake implements Room {
@@ -344,6 +346,64 @@ void main() {
         expect(usages, 8);
       },
     );
+
+    test('only syncs touching a shared chat refresh the shortcuts', () async {
+      final client = _Client('account');
+      final other = _Client('other');
+      final room = _Room(client, '!room:example.org');
+      _Room(client, '!unrelated:example.org');
+      await AndroidShareShortcuts.schedulePublish([client, other], locals);
+      await AndroidShareShortcuts.recordShare(room);
+      SyncUpdate sync(String roomId, {bool leave = false}) => SyncUpdate(
+        nextBatch: 'next',
+        rooms: leave
+            ? RoomsUpdate(leave: {roomId: LeftRoomUpdate()})
+            : RoomsUpdate(join: {roomId: JoinedRoomUpdate()}),
+      );
+      expect(
+        AndroidShareShortcuts.affectsShortcuts(client, sync(room.id)),
+        isTrue,
+      );
+      expect(
+        AndroidShareShortcuts.affectsShortcuts(
+          client,
+          sync(room.id, leave: true),
+        ),
+        isTrue,
+      );
+      expect(
+        AndroidShareShortcuts.affectsShortcuts(
+          client,
+          sync('!unrelated:example.org'),
+        ),
+        isFalse,
+      );
+      expect(
+        AndroidShareShortcuts.affectsShortcuts(other, sync(room.id)),
+        isFalse,
+      );
+      expect(
+        AndroidShareShortcuts.affectsShortcuts(
+          client,
+          SyncUpdate(nextBatch: 'next'),
+        ),
+        isFalse,
+      );
+    });
+
+    test('an unchanged avatar is not published again', () async {
+      final client = _Client('account');
+      final room = _Room(client, '!room:example.org')
+        ..avatar = Uri.parse('mxc://example.org/avatar');
+      await AndroidShareShortcuts.schedulePublish([client], locals);
+      await AndroidShareShortcuts.recordShare(room);
+      calls.clear();
+      await AndroidShareShortcuts.schedulePublish([client], locals);
+      expect(calls, isEmpty);
+      room.avatar = Uri.parse('mxc://example.org/changed');
+      await AndroidShareShortcuts.schedulePublish([client], locals);
+      expect(published().single['icon'], isNotNull);
+    });
 
     test(
       'restores saved order and republishes an empty selection after leaving',

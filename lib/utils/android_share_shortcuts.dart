@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:hermes/config/app_config.dart';
@@ -26,12 +27,24 @@ class AndroidShareShortcuts {
   static Completer<void> _invalidated = Completer<void>();
   static String? _lastPublishedSignature;
   static final Set<String> _pendingUsage = {};
+  static Set<String> _watchedIds = {};
 
   static bool get _supported =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
-  static String _shortcutId(Room room) =>
-      '$_idPrefix${jsonEncode([room.client.clientName, room.id])}';
+  static String _shortcutId(Room room) => _idFor(room.client, room.id);
+
+  static String _idFor(Client client, String roomId) =>
+      '$_idPrefix${jsonEncode([client.clientName, roomId])}';
+
+  static bool affectsShortcuts(Client client, SyncUpdate update) {
+    final rooms = update.rooms;
+    if (rooms == null || _watchedIds.isEmpty) return false;
+    return [
+      ...?rooms.join?.keys,
+      ...?rooms.leave?.keys,
+    ].any((roomId) => _watchedIds.contains(_idFor(client, roomId)));
+  }
 
   static int _invalidatePublication() {
     _invalidated.complete();
@@ -109,19 +122,27 @@ class AndroidShareShortcuts {
       invalidated,
     ]);
     if (generation != _generation) return;
-    final rooms = {
-      for (final client in clients)
-        if (client.isLogged())
-          for (final room in client.rooms)
-            if (room.membership == Membership.join &&
-                !room.isSpace &&
-                room.canSendDefaultMessages)
-              _shortcutId(room): room,
-    };
-    final selected = (store.getStringList(_historyKey) ?? [])
-        .where(rooms.containsKey)
-        .take(_maxShortcuts)
-        .toList();
+    final history = store.getStringList(_historyKey) ?? [];
+    _watchedIds = history.toSet();
+    final rooms = <String, Room>{};
+    for (final id in history) {
+      final target = parseShortcut(id);
+      if (target == null) continue;
+      final room = clients
+          .firstWhereOrNull(
+            (client) =>
+                client.clientName == target.clientName && client.isLogged(),
+          )
+          ?.getRoomById(target.roomId);
+      if (room != null &&
+          room.membership == Membership.join &&
+          !room.isSpace &&
+          room.canSendDefaultMessages) {
+        rooms[id] = room;
+      }
+      if (rooms.length == _maxShortcuts) break;
+    }
+    final selected = rooms.keys.toList();
     final shortcuts = await Future.wait(
       selected.map((id) async {
         final room = rooms[id]!;
@@ -139,7 +160,15 @@ class AndroidShareShortcuts {
     );
     if (generation != _generation) return;
 
-    final signature = jsonEncode(shortcuts);
+    final signature = jsonEncode([
+      for (final shortcut in shortcuts)
+        {
+          ...shortcut,
+          'icon': shortcut['icon'] == null
+              ? null
+              : rooms[shortcut['id']]!.avatar.toString(),
+        },
+    ]);
     if (signature != _lastPublishedSignature) {
       // Send empty selections too: native shortcuts survive process restarts.
       final published = await _channel.invokeMethod<bool>(
@@ -205,6 +234,7 @@ class AndroidShareShortcuts {
     _avatarCache.clear();
     _lastPublishedSignature = null;
     _pendingUsage.clear();
+    _watchedIds = {};
     try {
       await _channel.invokeMethod('clearShareShortcuts');
       if (clientName != null) {

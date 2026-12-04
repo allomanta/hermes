@@ -453,7 +453,12 @@ class ChatListController extends State<ChatList>
     );
     _directShareShortcutSubscription =
         StreamGroup.merge(
-          clients.map((client) => client.onSync.stream),
+          clients.map(
+            (client) => client.onSync.stream.where(
+              (update) =>
+                  AndroidShareShortcuts.affectsShortcuts(client, update),
+            ),
+          ),
         ).rateLimit(const Duration(seconds: 10)).listen((_) {
           if (!mounted) return;
           unawaited(
