@@ -75,6 +75,15 @@ class _MxcImageState extends State<MxcImage> {
   Uint8List? _imageDataNoCache;
   Object? _memoryKey;
   MxcImageData? _memoryImageData;
+  MxcImageData? _preparedImageData;
+
+  MxcImageData _prepared(Uint8List data) {
+    final cached = _cachedImageData;
+    if (cached != null) return cached;
+    final prepared = _preparedImageData;
+    if (prepared != null && identical(prepared.bytes, data)) return prepared;
+    return _preparedImageData = MxcImageData(data);
+  }
 
   Object get _memoryCacheKey => (
     (widget.client ?? widget.event?.room.client ?? Matrix.of(context).client)
@@ -219,7 +228,7 @@ class _MxcImageState extends State<MxcImage> {
     final hasData = data != null && data.isNotEmpty;
     final ungzippedLottieData = data == null
         ? null
-        : (_cachedImageData ?? MxcImageData(data)).lottieBytes;
+        : _prepared(data).lottieBytes;
     final pixelRatio = widget.decodeAtDisplaySize
         ? MediaQuery.devicePixelRatioOf(context)
         : 1.0;

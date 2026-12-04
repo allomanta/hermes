@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
@@ -13,10 +12,8 @@ class MxcImageData {
     // Cache the entire animation for Lottie
     try {
       final decompressed = GZipDecoder().decodeBytes(bytes);
-      final jsonString = utf8.decode(decompressed);
-      final json = jsonDecode(jsonString);
-      if (json is Map && json.containsKey('v')) {
-        _lottieBytes = Uint8List.fromList(utf8.encode(jsonString));
+      if (decompressed.isNotEmpty && decompressed.first == 0x7b) {
+        _lottieBytes = decompressed;
       }
     } catch (_) {
       // Only Lottie has extra caching

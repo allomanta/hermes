@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hermes/utils/mxc_image_cache.dart';
 import 'package:hermes/widgets/mxc_image.dart';
 import 'package:image/image.dart' as img;
+import 'package:lottie/lottie.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
@@ -197,5 +198,36 @@ void main() {
     expect(client.database.reads, 2);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Lottie data is prepared once per loaded image', (tester) async {
+    final client = _Client();
+    Future<void> mount() => tester.pumpWidget(
+      MaterialApp(
+        home: MxcImage(
+          client: client,
+          uri: Uri.parse('mxc://example.org/animation'),
+          isThumbnail: false,
+          width: 64,
+          height: 64,
+        ),
+      ),
+    );
+    await mount();
+    const json = '{"v":"5.5.7","layers":[]}';
+    client.database.result.complete(
+      Uint8List.fromList(GZipEncoder().encode(utf8.encode(json))),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    Uint8List lottieBytes() =>
+        (tester.widget<LottieBuilder>(find.byType(LottieBuilder)).lottie
+                as MemoryLottie)
+            .bytes;
+    final first = lottieBytes();
+    expect(utf8.decode(first), json);
+    await mount();
+    expect(lottieBytes(), same(first));
   });
 }
