@@ -8,6 +8,7 @@ import 'dart:math' as math;
 
 import 'package:collection/collection.dart';
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:hermes/config/setting_keys.dart';
 import 'package:hermes/config/themes.dart';
@@ -16,7 +17,6 @@ import 'package:hermes/utils/adaptive_bottom_sheet.dart';
 import 'package:hermes/utils/date_time_extension.dart';
 import 'package:hermes/utils/file_description.dart';
 import 'package:hermes/utils/matrix_sdk_extensions/matrix_locals.dart';
-import 'package:hermes/utils/platform_infos.dart';
 import 'package:hermes/utils/reply_swipe.dart';
 import 'package:hermes/utils/string_color.dart';
 import 'package:hermes/widgets/avatar.dart';
@@ -152,7 +152,9 @@ class Message extends StatelessWidget {
     final keyboardHeight = view.viewInsets.bottom / view.devicePixelRatio;
 
     _MessageAction? result;
-    if (PlatformInfos.isAndroid && keyboardHeight > 0) {
+    if (!kIsWeb &&
+        defaultTargetPlatform == TargetPlatform.android &&
+        keyboardHeight > 0) {
       result = await _showContextMenuOverlay(
         context: context,
         overlay: overlay,
@@ -267,6 +269,7 @@ class Message extends StatelessWidget {
     );
 
     Overlay.of(context, rootOverlay: true).insert(entry);
+    ModalRoute.of(context)?.popped.whenComplete(dismiss);
     return completer.future;
   }
 
