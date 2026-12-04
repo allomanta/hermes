@@ -19,7 +19,7 @@ import 'package:hermes/utils/init_with_restore.dart';
 import 'package:hermes/utils/matrix_sdk_extensions/matrix_file_extension.dart';
 import 'package:hermes/utils/notifications/background_push.dart';
 import 'package:hermes/utils/notifications/notification_background_handler.dart';
-import 'package:hermes/utils/notifications/push_helper.dart';
+import 'package:hermes/utils/notifications/read_notification_clearer.dart';
 import 'package:hermes/utils/notifications/show_local_notification.dart';
 import 'package:hermes/utils/platform_infos.dart';
 import 'package:hermes/utils/search_index/message_search_index.dart';
@@ -214,7 +214,7 @@ class MatrixState extends State<Matrix> {
   final onRoomKeyRequestSub = <String, StreamSubscription>{};
   final onKeyVerificationRequestSub = <String, StreamSubscription>{};
   final onNotification = <String, StreamSubscription>{};
-  final onReadNotifications = <String, StreamSubscription<SyncUpdate>>{};
+  final readNotificationClearers = <String, ReadNotificationClearer>{};
   final onLogoutSub = <String, StreamSubscription<LoginState>>{};
   final onUiaRequest = <String, StreamSubscription<UiaRequest>>{};
 
@@ -382,17 +382,7 @@ class MatrixState extends State<Matrix> {
         });
     onUiaRequest[name] ??= c.onUiaRequest.stream.listen(uiaRequestHandler);
     unawaited(MessageSearchIndexer.attach(c)?.indexStoredEvents());
-    onReadNotifications[name] ??= c.onSync.stream
-        .where((sync) => sync.hasRoomUpdate)
-        .listen((_) {
-          unawaited(
-            clearReadNotifications(
-              client: c,
-              flutterLocalNotificationsPlugin:
-                  FlutterLocalNotificationsPlugin(),
-            ),
-          );
-        });
+    readNotificationClearers[name] ??= ReadNotificationClearer(c);
     if (PlatformInfos.isWeb || PlatformInfos.isDesktop) {
       // Wait for both: the first sync may already be done before the plugin
       // has been initialized.
@@ -441,7 +431,7 @@ class MatrixState extends State<Matrix> {
     onLogoutSub.remove(name);
     onNotification[name]?.cancel();
     onNotification.remove(name);
-    onReadNotifications.remove(name)?.cancel();
+    readNotificationClearers.remove(name)?.dispose();
   }
 
   Future<void> initMatrix() async {
@@ -593,8 +583,8 @@ class MatrixState extends State<Matrix> {
     for (final sub in onNotification.values) {
       sub.cancel();
     }
-    for (final sub in onReadNotifications.values) {
-      sub.cancel();
+    for (final clearer in readNotificationClearers.values) {
+      clearer.dispose();
     }
     for (final sub in onSyncStatus.values) {
       sub.cancel();
@@ -606,7 +596,7 @@ class MatrixState extends State<Matrix> {
     onKeyVerificationRequestSub.clear();
     onLogoutSub.clear();
     onNotification.clear();
-    onReadNotifications.clear();
+    readNotificationClearers.clear();
     onSyncStatus.clear();
     onUiaRequest.clear();
 
