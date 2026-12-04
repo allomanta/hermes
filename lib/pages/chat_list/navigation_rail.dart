@@ -220,131 +220,136 @@ class _SpacesNavigationRailState extends State<SpacesNavigationRail> {
                           ),
                         ],
                       ),
-                      child: ReorderableListView.builder(
-                        scrollController: _scrollController,
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        scrollDirection: Axis.vertical,
-                        buildDefaultDragHandles: false,
-                        itemCount: rootSpaces.length,
-                        onReorderStart: (index) {
-                          _dragStartIndex = index;
-                          _reordered = false;
-                        },
-                        onReorderItem: (oldIndex, newIndex) {
-                          _reordered = true;
-                          if (oldIndex == newIndex) return;
-                          setState(() {
-                            final moved = rootSpaces.removeAt(oldIndex);
-                            rootSpaces.insert(newIndex, moved);
-                            _spaceOrder = rootSpaces
-                                .map((space) => space.id)
-                                .toList();
-                          });
-                          unawaited(
-                            matrix.store.setStringList(
-                              spaceOrderKey,
-                              _spaceOrder,
-                            ),
-                          );
-                        },
-                        onReorderEnd: (index) {
-                          final pressedSpaceId = _pressedSpaceId;
-                          final pressedPosition = _pressedPosition;
-                          final startIndex = _dragStartIndex;
-                          _pressedSpaceId = null;
-                          _pressedPosition = null;
-                          _dragStartIndex = null;
-                          if (!useLongPressDrag ||
-                              _reordered ||
-                              index != startIndex ||
-                              pressedSpaceId == null ||
-                              pressedPosition == null) {
-                            return;
-                          }
-                          final space = client.getRoomById(pressedSpaceId);
-                          if (space != null) {
-                            unawaited(_showSpaceMenu(space, pressedPosition));
-                          }
-                        },
-                        header: ChatFilterToggle(
-                          unreadChatCount: unreadChatCount,
-                          selection: isSettings || activeSpaceId != null
-                              ? ChatFilterSelection.none
-                              : unreadSelected && hasUnreadChats
-                              ? ChatFilterSelection.unread
-                              : ChatFilterSelection.all,
-                          onAllTap: onGoToChats,
-                          onUnreadTap: onGoToUnread,
-                        ),
-                        footer: NaviRailItem(
-                          isSelected: false,
-                          onTap: () => context.go('/rooms/newspace'),
-                          icon: const Padding(
-                            padding: EdgeInsets.all(12.0),
-                            child: Icon(Icons.add),
+                      child: ScrollbarTheme(
+                        data: ScrollbarTheme.of(
+                          context,
+                        ).copyWith(interactive: false),
+                        child: ReorderableListView.builder(
+                          scrollController: _scrollController,
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          scrollDirection: Axis.vertical,
+                          buildDefaultDragHandles: false,
+                          itemCount: rootSpaces.length,
+                          onReorderStart: (index) {
+                            _dragStartIndex = index;
+                            _reordered = false;
+                          },
+                          onReorderItem: (oldIndex, newIndex) {
+                            _reordered = true;
+                            if (oldIndex == newIndex) return;
+                            setState(() {
+                              final moved = rootSpaces.removeAt(oldIndex);
+                              rootSpaces.insert(newIndex, moved);
+                              _spaceOrder = rootSpaces
+                                  .map((space) => space.id)
+                                  .toList();
+                            });
+                            unawaited(
+                              matrix.store.setStringList(
+                                spaceOrderKey,
+                                _spaceOrder,
+                              ),
+                            );
+                          },
+                          onReorderEnd: (index) {
+                            final pressedSpaceId = _pressedSpaceId;
+                            final pressedPosition = _pressedPosition;
+                            final startIndex = _dragStartIndex;
+                            _pressedSpaceId = null;
+                            _pressedPosition = null;
+                            _dragStartIndex = null;
+                            if (!useLongPressDrag ||
+                                _reordered ||
+                                index != startIndex ||
+                                pressedSpaceId == null ||
+                                pressedPosition == null) {
+                              return;
+                            }
+                            final space = client.getRoomById(pressedSpaceId);
+                            if (space != null) {
+                              unawaited(_showSpaceMenu(space, pressedPosition));
+                            }
+                          },
+                          header: ChatFilterToggle(
+                            unreadChatCount: unreadChatCount,
+                            selection: isSettings || activeSpaceId != null
+                                ? ChatFilterSelection.none
+                                : unreadSelected && hasUnreadChats
+                                ? ChatFilterSelection.unread
+                                : ChatFilterSelection.all,
+                            onAllTap: onGoToChats,
+                            onUnreadTap: onGoToUnread,
                           ),
-                          toolTip: L10n.of(context).createNewSpace,
-                        ),
-                        itemBuilder: (context, i) {
-                          final space = rootSpaces[i];
-                          final displayname = wellFormedText(
-                            space.getLocalizedDisplayname(
-                              MatrixLocals(L10n.of(context)),
+                          footer: NaviRailItem(
+                            isSelected: false,
+                            onTap: () => context.go('/rooms/newspace'),
+                            icon: const Padding(
+                              padding: EdgeInsets.all(12.0),
+                              child: Icon(Icons.add),
                             ),
-                          );
-                          final spaceChildrenIds =
-                              childIdsBySpace[space.id] ?? const <String>{};
-                          final item = NaviRailItem(
-                            toolTip: displayname,
-                            tooltipTriggerMode: useLongPressDrag
-                                ? TooltipTriggerMode.manual
-                                : null,
-                            isSelected:
-                                activeSpaceId == space.id && !isSettings,
-                            showSelectionIndicator: false,
-                            onTap: () => onGoToSpaceId(space.id),
-                            unreadBadgeFilter: (room) =>
-                                spaceChildrenIds.contains(room.id),
-                            icon: Avatar(
-                              mxContent: space.avatar,
-                              name: displayname,
-                              //size: 36,
-                              shapeBorder: RoundedSuperellipseBorder(
-                                side: BorderSide(
-                                  width: 1,
-                                  color: Theme.of(context).dividerColor,
+                            toolTip: L10n.of(context).createNewSpace,
+                          ),
+                          itemBuilder: (context, i) {
+                            final space = rootSpaces[i];
+                            final displayname = wellFormedText(
+                              space.getLocalizedDisplayname(
+                                MatrixLocals(L10n.of(context)),
+                              ),
+                            );
+                            final spaceChildrenIds =
+                                childIdsBySpace[space.id] ?? const <String>{};
+                            final item = NaviRailItem(
+                              toolTip: displayname,
+                              tooltipTriggerMode: useLongPressDrag
+                                  ? TooltipTriggerMode.manual
+                                  : null,
+                              isSelected:
+                                  activeSpaceId == space.id && !isSettings,
+                              showSelectionIndicator: false,
+                              onTap: () => onGoToSpaceId(space.id),
+                              unreadBadgeFilter: (room) =>
+                                  spaceChildrenIds.contains(room.id),
+                              icon: Avatar(
+                                mxContent: space.avatar,
+                                name: displayname,
+                                //size: 36,
+                                shapeBorder: RoundedSuperellipseBorder(
+                                  side: BorderSide(
+                                    width: 1,
+                                    color: Theme.of(context).dividerColor,
+                                  ),
+                                  borderRadius: BorderRadius.circular(
+                                    AppConfig.spaceBorderRadius,
+                                  ),
                                 ),
                                 borderRadius: BorderRadius.circular(
                                   AppConfig.spaceBorderRadius,
                                 ),
                               ),
-                              borderRadius: BorderRadius.circular(
-                                AppConfig.spaceBorderRadius,
+                            );
+                            return GestureDetector(
+                              key: ValueKey(space.id),
+                              onSecondaryTapUp: (details) => unawaited(
+                                _showSpaceMenu(space, details.globalPosition),
                               ),
-                            ),
-                          );
-                          return GestureDetector(
-                            key: ValueKey(space.id),
-                            onSecondaryTapUp: (details) => unawaited(
-                              _showSpaceMenu(space, details.globalPosition),
-                            ),
-                            child: Listener(
-                              onPointerDown: (event) {
-                                _pressedSpaceId = space.id;
-                                _pressedPosition = event.position;
-                              },
-                              child: useLongPressDrag
-                                  ? ReorderableDelayedDragStartListener(
-                                      index: i,
-                                      child: item,
-                                    )
-                                  : ReorderableDragStartListener(
-                                      index: i,
-                                      child: item,
-                                    ),
-                            ),
-                          );
-                        },
+                              child: Listener(
+                                onPointerDown: (event) {
+                                  _pressedSpaceId = space.id;
+                                  _pressedPosition = event.position;
+                                },
+                                child: useLongPressDrag
+                                    ? ReorderableDelayedDragStartListener(
+                                        index: i,
+                                        child: item,
+                                      )
+                                    : ReorderableDragStartListener(
+                                        index: i,
+                                        child: item,
+                                      ),
+                              ),
+                            );
+                          },
+                        ),
                       ),
                     ),
                   ),

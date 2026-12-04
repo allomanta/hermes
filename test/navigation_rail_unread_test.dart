@@ -293,6 +293,12 @@ void main() {
     expect(find.byKey(const ValueKey('!second:example.org')), findsOneWidget);
     expect(find.byKey(const ValueKey('!space:example.org')), findsOneWidget);
     expect(find.byKey(const ValueKey('!nested:example.org')), findsNothing);
+    expect(
+      ScrollbarTheme.of(
+        tester.element(find.byType(ReorderableListView)),
+      ).interactive,
+      isFalse,
+    );
     expect(tester.takeException(), isNull);
   });
 
