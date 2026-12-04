@@ -68,6 +68,7 @@ Future<Result<T>> showFutureLoadingDialog<T>({
       onCancel: onCancel,
     ),
   );
+  if (result == null) onCancel?.call();
   return result ??
       Result.error(Exception('FutureDialog canceled'), StackTrace.current);
 }

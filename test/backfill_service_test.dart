@@ -131,4 +131,15 @@ void main() {
     expect(progress.where((p) => p != null && p > 1), isEmpty);
     expect(progress.last, 1.0);
   });
+
+  test('a second backfill waits for the first one to stop', () async {
+    final order = <String>[];
+    final first = _Room('!a', pages: 3)..onRequest = () => order.add('a');
+    final second = _Room('!b', pages: 3)..onRequest = () => order.add('b');
+    await Future.wait([
+      BackfillService.backfillRoom(first, perRequest: 10, maxEvents: 0),
+      BackfillService.backfillRoom(second, perRequest: 10, maxEvents: 0),
+    ]);
+    expect(order, ['a', 'a', 'a', 'b', 'b', 'b']);
+  });
 }

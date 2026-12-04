@@ -11,11 +11,37 @@ class BackfillService {
   ///
   /// [perRequest] controls how many events to request per pagination call,
   /// [maxEvents] caps the total number of events pulled to avoid unbounded work.
+  static Future<void> _running = Future.value();
+
+  static Future<void> _exclusive(Future<void> Function() run) {
+    final next = _running.then((_) => run());
+    _running = next.catchError((_) {});
+    return next;
+  }
+
   static Future<void> backfillRoom(
     Room room, {
     void Function(double?)? setProgress,
     int perRequest = 200,
     int maxEvents = 2000,
+    bool includeMedia = false,
+    bool Function()? isCancelled,
+  }) => _exclusive(
+    () => _backfillRoom(
+      room,
+      setProgress: setProgress,
+      perRequest: perRequest,
+      maxEvents: maxEvents,
+      includeMedia: includeMedia,
+      isCancelled: isCancelled,
+    ),
+  );
+
+  static Future<void> _backfillRoom(
+    Room room, {
+    void Function(double?)? setProgress,
+    required int perRequest,
+    required int maxEvents,
     bool includeMedia = false,
     bool Function()? isCancelled,
   }) async {
@@ -39,7 +65,10 @@ class BackfillService {
         if (diff <= 0) break;
 
         if (includeMedia) {
-          await _prefetchMedia(timeline.events.sublist(before, after));
+          await _prefetchMedia(
+            timeline.events.sublist(before, after),
+            isCancelled,
+          );
         }
 
         fetched += diff;
@@ -63,7 +92,7 @@ class BackfillService {
     int perRequest = 200,
     int maxPerRoom = 2000,
     bool Function()? isCancelled,
-  }) async {
+  }) => _exclusive(() async {
     await client.roomsLoading;
 
     final rooms = client.rooms
@@ -72,7 +101,7 @@ class BackfillService {
 
     for (final (index, room) in rooms.indexed) {
       if (isCancelled?.call() == true) break;
-      await backfillRoom(
+      await _backfillRoom(
         room,
         perRequest: perRequest,
         maxEvents: maxPerRoom,
@@ -83,10 +112,14 @@ class BackfillService {
     }
 
     setProgress?.call(1.0);
-  }
+  });
 
-  static Future<void> _prefetchMedia(Iterable<Event> events) async {
+  static Future<void> _prefetchMedia(
+    Iterable<Event> events,
+    bool Function()? isCancelled,
+  ) async {
     for (final event in events) {
+      if (isCancelled?.call() == true) return;
       if (!event.hasAttachment) continue;
       try {
         if (event.hasThumbnail && event.isThumbnailSmallEnough) {
