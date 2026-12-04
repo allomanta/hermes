@@ -93,6 +93,59 @@ void main() {
     });
   }
 
+  for (final (input, visible) in [
+    ('>:(', '>:('),
+    ('>.<', '>.<'),
+    ('hi\n>_>', '>_>'),
+    ('  >:3', '>:3'),
+  ]) {
+    test('a leading > without a space stays literal in $input', () async {
+      final room = _Room();
+      await room.sendTextEventWithFormatting(input, parseCommands: false);
+      expect(room.sent!['body'], input);
+      final formatted = room.sent!['formatted_body'] as String?;
+      if (formatted == null) return;
+      final document = parser.parseFragment(formatted);
+      expect(document.querySelector('blockquote'), isNull);
+      expect(document.text, contains(visible));
+    });
+  }
+
+  for (final (input, quoted, literal) in [
+    ('> quoted', 'quoted', null),
+    ('>', '', null),
+    ('>> nested', 'nested', null),
+    ('> >:(', '>:(', null),
+    ('**bold**\n>:(', null, '>:('),
+  ]) {
+    test('quotes still need a space after > in $input', () async {
+      final room = _Room();
+      await room.sendTextEventWithFormatting(input, parseCommands: false);
+      final document = parser.parseFragment(
+        room.sent!['formatted_body'] as String,
+      );
+      final quote = document.querySelectorAll('blockquote').lastOrNull;
+      if (quoted == null) {
+        expect(quote, isNull);
+        expect(document.text, contains(literal));
+      } else {
+        expect(quote?.text.trim(), quoted);
+      }
+    });
+  }
+
+  test('code blocks keep lines that start with >', () async {
+    final room = _Room();
+    await room.sendTextEventWithFormatting(
+      '```\n>:(\n```',
+      parseCommands: false,
+    );
+    final document = parser.parseFragment(
+      room.sent!['formatted_body'] as String,
+    );
+    expect(document.querySelector('code')!.text, '>:(\n');
+  });
+
   test(
     'keeps actual angles and literal entity text distinct in one message',
     () async {

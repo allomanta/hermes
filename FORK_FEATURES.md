@@ -38,6 +38,7 @@ Added features on top of upstream that need to be maintained through any merges 
 - Bridged GIF videos (mautrix `fi.mau.gif`/`fi.mau.autoplay`) play inline, muted and looping when autoplay and timeline thumbnails are on; the viewer respects `fi.mau.loop` and `fi.mau.hide_controls` [8296c07e3]
 - Markdown tweaks [4caf7c224, 2eb0c4658, d6c5c6196]
     - Preserve literal angle brackets in outgoing inline and fenced code without double escaping
+    - A `>` at the start of a line only starts a quote when followed by a space, so `>:(` stays literal (code blocks untouched)
 - Sticker pack picker at the top of the sticker picker to quickly scroll to the right pack [68041b72a, 8f46b38e9, 186828702]
 - Force mark a chat as read to clear stale unread counts [9c356f9bc, 425bf17b6, 82ec9503e]
 - Unread chats filter in the navigation rail [306cfb829]

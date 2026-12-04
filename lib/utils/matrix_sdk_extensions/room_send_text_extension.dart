@@ -8,6 +8,32 @@ import 'package:matrix/matrix.dart';
 // ignore: implementation_imports
 import 'package:matrix/src/utils/markdown.dart' as sdk;
 
+final _fence = RegExp(r'^ {0,3}(`{3,}|~{3,})');
+final _looseQuote = RegExp(r'^((?: {0,3}> )* {0,3})>(?![ \t>]|$)');
+
+String _escapeLooseQuotes(String message) {
+  String? fence;
+  return message
+      .split('\n')
+      .map((line) {
+        final marker = _fence.firstMatch(line)?[1];
+        if (marker != null) {
+          if (fence == null) {
+            fence = marker[0];
+          } else if (marker[0] == fence) {
+            fence = null;
+          }
+          return line;
+        }
+        if (fence != null) return line;
+        return line.replaceFirstMapped(
+          _looseQuote,
+          (match) => '${match[1]}\\>',
+        );
+      })
+      .join('\n');
+}
+
 extension RoomSendTextExtension on Room {
   Future<String?> sendTextEventWithFormatting(
     String message, {
@@ -69,7 +95,7 @@ extension RoomSendTextExtension on Room {
       leftAngle = '\uE000$leftAngle';
       rightAngle = '\uE001$rightAngle';
     }
-    final protectedMessage = message.replaceAllMapped(
+    final protectedMessage = _escapeLooseQuotes(message).replaceAllMapped(
       RegExp(r'<([^>]*)>'),
       (match) =>
           match[0]!.replaceAll('<', leftAngle).replaceAll('>', rightAngle),
