@@ -13,17 +13,23 @@ class NotificationService: UNNotificationServiceExtension {
 
     var contentHandler: ((UNNotificationContent) -> Void)?
     var bestAttemptContent: UNMutableNotificationContent?
+    private let contentHandlerLock = NSLock()
 
     override func didReceive(
         _ request: UNNotificationRequest,
         withContentHandler contentHandler:
             @escaping (UNNotificationContent) -> Void
     ) {
+        contentHandlerLock.lock()
         self.contentHandler = contentHandler
+        contentHandlerLock.unlock()
         bestAttemptContent =
             (request.content.mutableCopy() as? UNMutableNotificationContent)
 
-        guard let bestAttemptContent = bestAttemptContent else { return }
+        guard let bestAttemptContent = bestAttemptContent else {
+            finish(request.content)
+            return
+        }
 
         // Uncomment to read the push message payload:
         // os_log("[HermesPushHelper] New message received: %{public}@", log: .default, type: .error, bestAttemptContent.userInfo)
@@ -31,10 +37,10 @@ class NotificationService: UNNotificationServiceExtension {
 
 
         var unread: Int?
-        if let countsJson = bestAttemptContent.userInfo["counts"] as? String,
+        if let countsData = jsonData(bestAttemptContent.userInfo["counts"]),
             let counts = try? JSONDecoder().decode(
                 NotificationCounts.self,
-                from: countsJson.data(using: .utf8)!
+                from: countsData
             )
         {
             unread = counts.unread
@@ -50,7 +56,7 @@ class NotificationService: UNNotificationServiceExtension {
             os_log("[HermesPushHelper] Room ID or Event ID is missing!")
             let emptyContent = UNMutableNotificationContent()
             emptyContent.badge = bestAttemptContent.badge
-            contentHandler(emptyContent)
+            finish(emptyContent)
             return
         }
 
@@ -68,15 +74,15 @@ class NotificationService: UNNotificationServiceExtension {
 
         // Fetch the client_name:
         guard
-            let devicesJson = bestAttemptContent.userInfo["devices"] as? String,
+            let devicesData = jsonData(bestAttemptContent.userInfo["devices"]),
             let devices = try? JSONDecoder().decode(
                 [NotificationDevice].self,
-                from: devicesJson.data(using: .utf8)!
+                from: devicesData
             ),
             let clientName = devices.first?.data.client_name
         else {
             bestAttemptContent.userInfo["error"] = "No client_name found in Push Notification!"
-            contentHandler(bestAttemptContent)
+            finish(bestAttemptContent)
             return
         }
 
@@ -87,7 +93,7 @@ class NotificationService: UNNotificationServiceExtension {
                 forSecurityApplicationGroupIdentifier: "group.im.hermes.app"
             ) else {
                 os_log("[HermesPushHelper] Unable to get container path!")
-                contentHandler(bestAttemptContent)
+                finish(bestAttemptContent)
                 return
         }
         let databasePath = containerPath.appendingPathComponent("\(clientName).sqlite").path
@@ -99,7 +105,7 @@ class NotificationService: UNNotificationServiceExtension {
         } catch {
             os_log("[HermesPushHelper] Unable to open database: %{public}@", type: .error, String(describing: error))
             bestAttemptContent.userInfo["error"] = String(describing: error)
-            contentHandler(bestAttemptContent)
+            finish(bestAttemptContent)
             return
         }
 
@@ -179,7 +185,7 @@ class NotificationService: UNNotificationServiceExtension {
             } catch {
                 os_log("[HermesPushHelper] Unable to download event: %{public}@", type: .error, String(describing: error))
             }
-            contentHandler(bestAttemptContent)
+            finish(bestAttemptContent)
         }
     }
 
@@ -278,11 +284,23 @@ class NotificationService: UNNotificationServiceExtension {
     override func serviceExtensionTimeWillExpire() {
         // Called just before the extension will be terminated by the system.
         // Use this as an opportunity to deliver your "best attempt" at modified content, otherwise the original push payload will be used.
-        if let contentHandler = contentHandler,
-            let bestAttemptContent = bestAttemptContent
-        {
-            contentHandler(bestAttemptContent)
+        if let bestAttemptContent = bestAttemptContent {
+            finish(bestAttemptContent)
         }
+    }
+
+    private func finish(_ content: UNNotificationContent) {
+        contentHandlerLock.lock()
+        let handler = contentHandler
+        contentHandler = nil
+        contentHandlerLock.unlock()
+        handler?(content)
+    }
+
+    private func jsonData(_ value: Any?) -> Data? {
+        if let string = value as? String { return Data(string.utf8) }
+        guard let value = value, JSONSerialization.isValidJSONObject(value) else { return nil }
+        return try? JSONSerialization.data(withJSONObject: value)
     }
 
     func getDatabase(path: String) throws -> SqlCipherDatabase {
