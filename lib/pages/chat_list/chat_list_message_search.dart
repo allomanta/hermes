@@ -6,6 +6,7 @@ import 'dart:async';
 
 import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/pages/chat_search/chat_search_message_tab.dart';
+import 'package:hermes/pages/chat_search/search_footer.dart';
 import 'package:hermes/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:hermes/utils/search_index/message_search_index.dart';
 import 'package:material_ui/material_ui.dart';
@@ -31,6 +32,7 @@ class _ChatListMessageSearchState extends State<ChatListMessageSearch> {
   Timer? _debounce;
   int _generation = 0;
   int _visibleCount = _pageSize;
+  int _indexOffset = 0;
   List<Event> _events = [];
   bool _hasMore = false;
   bool _isLoading = false;
@@ -46,6 +48,7 @@ class _ChatListMessageSearchState extends State<ChatListMessageSearch> {
       _events = [];
       _hasMore = false;
       _visibleCount = _pageSize;
+      _indexOffset = 0;
       _failed = false;
       _isLoading = widget.query.trim().isNotEmpty;
     });
@@ -61,17 +64,23 @@ class _ChatListMessageSearchState extends State<ChatListMessageSearch> {
     if (index == null) return _scanStoredEvents(generation);
     final client = widget.client;
     try {
-      final hits = await index.search(widget.query, limit: _visibleCount + 1);
+      final hits = await index.search(
+        widget.query,
+        limit: _pageSize + 1,
+        offset: _indexOffset,
+      );
       if (!mounted || generation != _generation) return;
+      final page = hits.take(_pageSize).toList();
       final events = <Event>[
-        for (final hit in hits.take(_visibleCount))
+        for (final hit in page)
           if (client.getRoomById(hit.roomId) case final room?
               when !room.isSpace && room.membership == Membership.join)
             hit.toEvent(room),
       ];
       setState(() {
-        _events = events;
-        _hasMore = hits.length > _visibleCount;
+        _indexOffset += page.length;
+        _events = [..._events, ...events];
+        _hasMore = hits.length > _pageSize;
         _isLoading = false;
       });
     } catch (e, s) {
@@ -92,10 +101,7 @@ class _ChatListMessageSearchState extends State<ChatListMessageSearch> {
       });
       return;
     }
-    setState(() {
-      _visibleCount += _pageSize;
-      _isLoading = true;
-    });
+    setState(() => _isLoading = true);
     _search(_generation);
   }
 
@@ -174,7 +180,7 @@ class _ChatListMessageSearchState extends State<ChatListMessageSearch> {
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
     final theme = Theme.of(context);
-    final count = _events.length < _visibleCount
+    final count = _index != null || _events.length < _visibleCount
         ? _events.length
         : _visibleCount;
     return SliverMainAxisGroup(
@@ -186,8 +192,37 @@ class _ChatListMessageSearchState extends State<ChatListMessageSearch> {
           ),
         ),
         SliverList.builder(
-          itemCount: count,
+          itemCount: count + 1,
           itemBuilder: (context, i) {
+            if (i == count) {
+              if (_hasMore && !_failed) {
+                return LoadMoreTrigger(
+                  key: ValueKey(count),
+                  onLoadMore: _isLoading ? null : _showMore,
+                );
+              }
+              return Padding(
+                padding: const EdgeInsets.all(16),
+                child: Center(
+                  child: _isLoading
+                      ? const CircularProgressIndicator.adaptive()
+                      : _failed
+                      ? Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(l10n.oopsSomethingWentWrong),
+                            TextButton(
+                              onPressed: _restartSearch,
+                              child: Text(l10n.tryAgain),
+                            ),
+                          ],
+                        )
+                      : _events.isEmpty
+                      ? Text(l10n.nothingFound)
+                      : const SizedBox.shrink(),
+                ),
+              );
+            }
             final event = _events[i];
             final sender = event.senderFromMemoryOrFallback;
             return MessageSearchResultListTile(
@@ -198,34 +233,6 @@ class _ChatListMessageSearchState extends State<ChatListMessageSearch> {
               showRoomName: true,
             );
           },
-        ),
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Center(
-              child: _isLoading
-                  ? const CircularProgressIndicator.adaptive()
-                  : _failed
-                  ? Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(l10n.oopsSomethingWentWrong),
-                        TextButton(
-                          onPressed: _restartSearch,
-                          child: Text(l10n.tryAgain),
-                        ),
-                      ],
-                    )
-                  : _events.isEmpty
-                  ? Text(l10n.nothingFound)
-                  : _hasMore
-                  ? TextButton(
-                      onPressed: _showMore,
-                      child: Text(l10n.searchMore),
-                    )
-                  : const SizedBox.shrink(),
-            ),
-          ),
         ),
       ],
     );

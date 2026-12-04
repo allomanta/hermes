@@ -291,7 +291,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('more results are revealed without rereading local history', (
+  testWidgets('scrolling reveals more results without rereading history', (
     tester,
   ) async {
     final client = _Client();
@@ -308,19 +308,17 @@ void main() {
           .widget<SliverList>(find.byType(SliverList))
           .delegate
           .estimatedChildCount,
-      50,
+      51,
     );
     final requestCount = client.database.requests.length;
-    await tester.scrollUntilVisible(find.text('Search more...'), 500);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Search more...'));
+    await tester.scrollUntilVisible(find.text('Match 0'), 500);
     await tester.pumpAndSettle();
     expect(
       tester
           .widget<SliverList>(find.byType(SliverList))
           .delegate
           .estimatedChildCount,
-      52,
+      53,
     );
     expect(client.database.requests.length, requestCount);
     expect(find.text('Search more...'), findsNothing);
@@ -424,7 +422,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('search more queries the next page from the index', (
+    testWidgets('scrolling loads the next page from the index', (
       tester,
     ) async {
       final room = _Room(client, '!room:example.org', 'Chat');
@@ -435,12 +433,23 @@ void main() {
       await _mount(tester, client, 'match');
       await tester.pump(const Duration(milliseconds: 150));
       await tester.pumpAndSettle();
-      expect(find.byType(MessageSearchResultListTile), findsWidgets);
-      await tester.scrollUntilVisible(find.text('Search more...'), 200);
-      await tester.tap(find.text('Search more...'));
-      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<SliverList>(find.byType(SliverList))
+            .delegate
+            .estimatedChildCount,
+        51,
+      );
 
       await tester.scrollUntilVisible(find.text('Match 0'), 200);
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<SliverList>(find.byType(SliverList))
+            .delegate
+            .estimatedChildCount,
+        61,
+      );
       expect(find.text('Match 0'), findsOneWidget);
       expect(find.text('Search more...'), findsNothing);
       expect(tester.takeException(), isNull);
