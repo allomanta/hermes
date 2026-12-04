@@ -9,7 +9,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hermes/l10n/l10n.dart';
-import 'package:hermes/pages/chat/events/video_player.dart';
 import 'package:hermes/pages/chat_search/chat_search_history.dart';
 import 'package:hermes/pages/chat_search/chat_search_images_tab.dart';
 import 'package:hermes/pages/chat_search/chat_search_links_tab.dart';
@@ -1013,13 +1012,19 @@ void main() {
               .estimatedChildCount,
           200,
         );
-        expect(find.byType(EventVideoPlayer).evaluate().length, lessThan(30));
-        expect(find.byType(EventVideoPlayer), findsWidgets);
+        expect(
+          find.byIcon(Icons.chevron_right_outlined).evaluate().length,
+          lessThan(30),
+        );
+        expect(find.byIcon(Icons.chevron_right_outlined), findsWidgets);
         await tester.tap(find.byIcon(Icons.chevron_right_outlined).first);
         expect(matrix.openedEvent, '0');
         await tester.drag(find.byType(CustomScrollView), const Offset(0, -500));
         await tester.pumpAndSettle();
-        expect(find.byType(EventVideoPlayer).evaluate().length, lessThan(30));
+        expect(
+          find.byIcon(Icons.chevron_right_outlined).evaluate().length,
+          lessThan(30),
+        );
         expect(tester.takeException(), isNull);
       },
     );

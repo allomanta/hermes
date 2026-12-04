@@ -6,6 +6,7 @@ import 'package:hermes/config/app_config.dart';
 import 'package:hermes/pages/chat/events/video_player.dart';
 import 'package:hermes/pages/chat_search/search_footer.dart';
 import 'package:hermes/pages/image_viewer/image_viewer.dart';
+import 'package:hermes/widgets/blur_hash.dart';
 import 'package:hermes/widgets/matrix.dart';
 import 'package:hermes/widgets/mxc_image.dart';
 import 'package:intl/intl.dart';
@@ -35,7 +36,7 @@ class ChatSearchImagesTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final borderRadius = BorderRadius.circular(AppConfig.borderRadius / 2);
+    final borderRadius = BorderRadius.circular(AppConfig.borderRadius / 4);
     final theme = Theme.of(context);
     final eventsByMonth = <DateTime, List<Event>>{};
     for (final event in events) {
@@ -45,7 +46,7 @@ class ChatSearchImagesTab extends StatelessWidget {
       );
       eventsByMonth.putIfAbsent(month, () => []).add(event);
     }
-    const padding = 8.0;
+    const padding = 2.0;
     return CustomScrollView(
       key: const PageStorageKey('chat_search_gallery'),
       slivers: [
@@ -86,57 +87,72 @@ class ChatSearchImagesTab extends StatelessWidget {
               itemCount: month.value.length,
               itemBuilder: (context, index) {
                 final event = month.value[index];
-                final mediaTile = event.messageType == MessageTypes.Video
-                    ? Material(
-                        clipBehavior: Clip.hardEdge,
-                        borderRadius: borderRadius,
-                        child: LayoutBuilder(
-                          builder: (context, constraints) => EventVideoPlayer(
-                            event,
-                            maxDimension: constraints.maxWidth,
-                            autoplay: false,
-                          ),
-                        ),
-                      )
-                    : InkWell(
-                        onTap: () => showDialog(
-                          context: context,
-                          builder: (_) =>
-                              ImageViewer(event, outerContext: context),
-                        ),
-                        borderRadius: borderRadius,
-                        child: Material(
-                          clipBehavior: Clip.hardEdge,
-                          borderRadius: borderRadius,
-                          child: MxcImage(
-                            event: event,
-                            width: 128,
-                            height: 128,
+                final isVideo = event.messageType == MessageTypes.Video;
+                return ClipRRect(
+                  borderRadius: borderRadius,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          final blurHash = BlurHash(
+                            blurhash:
+                                event.infoMap.tryGet<String>(
+                                  'xyz.amorgan.blurhash',
+                                ) ??
+                                EventVideoPlayer.fallbackBlurHash,
+                            width: constraints.maxWidth,
+                            height: constraints.maxHeight,
                             fit: BoxFit.cover,
-                            animated: true,
+                          );
+                          if (isVideo && !event.hasThumbnail) return blurHash;
+                          return MxcImage(
+                            event: event,
+                            width: constraints.maxWidth,
+                            height: constraints.maxHeight,
+                            fit: BoxFit.cover,
+                            animated: !isVideo,
                             isThumbnail: true,
+                            placeholder: (_) => blurHash,
+                          );
+                        },
+                      ),
+                      if (isVideo)
+                        const Center(
+                          child: Icon(
+                            Icons.play_circle_outline,
+                            color: Colors.white,
+                            size: 32,
+                            shadows: [Shadow(blurRadius: 4)],
                           ),
                         ),
-                      );
-                return Stack(
-                  children: [
-                    Positioned.fill(child: mediaTile),
-                    Positioned(
-                      top: 0,
-                      right: 0,
-                      child: IconButton.filledTonal(
-                        iconSize: 20,
-                        constraints: const BoxConstraints(),
-                        padding: EdgeInsets.zero,
-                        icon: const Icon(Icons.chevron_right_outlined),
-                        onPressed: () => Matrix.of(context).openEventInChat(
-                          context,
-                          roomId: room.id,
-                          eventId: event.eventId,
+                      Material(
+                        type: MaterialType.transparency,
+                        child: InkWell(
+                          onTap: () => showDialog(
+                            context: context,
+                            builder: (_) =>
+                                ImageViewer(event, outerContext: context),
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                      Positioned(
+                        top: 4,
+                        right: 4,
+                        child: IconButton.filledTonal(
+                          iconSize: 20,
+                          constraints: const BoxConstraints(),
+                          padding: EdgeInsets.zero,
+                          icon: const Icon(Icons.chevron_right_outlined),
+                          onPressed: () => Matrix.of(context).openEventInChat(
+                            context,
+                            roomId: room.id,
+                            eventId: event.eventId,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 );
               },
             ),
