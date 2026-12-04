@@ -35,11 +35,12 @@ class _Room extends Fake implements Room {
 }
 
 class _Space extends Fake implements Room {
-  _Space(this.id, this.displayName);
+  _Space(this.id, this.displayName, {this.childIds = const []});
 
   @override
   final String id;
   final String displayName;
+  final List<String> childIds;
   @override
   bool get isSpace => true;
   @override
@@ -47,7 +48,19 @@ class _Space extends Fake implements Room {
   @override
   Membership membership = Membership.join;
   @override
-  List<SpaceChild> get spaceChildren => [];
+  List<SpaceChild> get spaceChildren => [
+    for (final childId in childIds)
+      SpaceChild.fromState(
+        StrippedStateEvent(
+          type: EventTypes.SpaceChild,
+          stateKey: childId,
+          senderId: '@me:example.org',
+          content: {
+            'via': ['example.org'],
+          },
+        ),
+      ),
+  ];
   @override
   bool canChangeStateEvent(String action) => false;
   @override
@@ -86,10 +99,13 @@ class _Client extends Fake implements Client {
   @override
   Future<void>? get roomsLoading => Future.value();
   @override
+  final extraJoinedRooms = <String>[];
+  @override
   Future<List<String>> getJoinedRooms() async => [
     '!room:example.org',
     '!space:example.org',
     '!second:example.org',
+    ...extraJoinedRooms,
   ];
   @override
   Room? getRoomById(String id) {
@@ -223,6 +239,60 @@ void main() {
     await hold.up();
     await tester.pumpAndSettle();
     expect(find.byType(PopupMenuItem<SpaceActions>), findsNWidgets(2));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('spaces nested in another space are hidden from the rail', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final store = await SharedPreferences.getInstance();
+    final client = _Client();
+    client.rooms
+      ..removeWhere((room) => room.id == '!second:example.org')
+      ..add(
+        _Space(
+          '!second:example.org',
+          'Second Space',
+          childIds: ['!nested:example.org'],
+        ),
+      )
+      ..add(_Space('!nested:example.org', 'Nested Space'));
+    client.extraJoinedRooms.add('!nested:example.org');
+    addTearDown(client.onSync.close);
+    final router = GoRouter(
+      initialLocation: '/rooms',
+      routes: [
+        GoRoute(
+          path: '/rooms',
+          builder: (context, state) => Scaffold(
+            body: SpacesNavigationRail(
+              activeSpaceId: null,
+              unreadSelected: false,
+              onGoToChats: () {},
+              onGoToUnread: () {},
+              onGoToSpaceId: (_) {},
+            ),
+          ),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      Provider<MatrixState>.value(
+        value: _Matrix(client, store),
+        child: MaterialApp.router(
+          routerConfig: router,
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(client.database.forgottenRooms, isEmpty);
+    expect(find.byKey(const ValueKey('!second:example.org')), findsOneWidget);
+    expect(find.byKey(const ValueKey('!space:example.org')), findsOneWidget);
+    expect(find.byKey(const ValueKey('!nested:example.org')), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
