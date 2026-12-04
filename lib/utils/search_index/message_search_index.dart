@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:matrix/matrix.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -7,6 +9,7 @@ sealed class MessageSearchChange {
 
 class IndexMessage extends MessageSearchChange {
   final String eventId, roomId, sender, msgtype, body;
+  final String? content;
   final int originServerTs;
 
   const IndexMessage({
@@ -16,11 +19,13 @@ class IndexMessage extends MessageSearchChange {
     required this.originServerTs,
     required this.msgtype,
     required this.body,
+    this.content,
   });
 }
 
 class IndexEdit extends MessageSearchChange {
   final String originalEventId, roomId, sender, msgtype, body;
+  final String? content;
   final int editTs;
 
   const IndexEdit({
@@ -30,6 +35,7 @@ class IndexEdit extends MessageSearchChange {
     required this.editTs,
     required this.msgtype,
     required this.body,
+    this.content,
   });
 }
 
@@ -50,11 +56,15 @@ typedef MessageSearchHit = ({
   int originServerTs,
   String msgtype,
   String body,
+  String? content,
 });
 
 extension MessageSearchHitEvent on MessageSearchHit {
   Event toEvent(Room room) => Event(
-    content: {'msgtype': msgtype, 'body': body},
+    content: switch (content) {
+      final String json => jsonDecode(json) as Map<String, Object?>,
+      null => {'msgtype': msgtype, 'body': body},
+    },
     type: EventTypes.Message,
     eventId: eventId,
     senderId: sender,
@@ -68,7 +78,7 @@ class MessageSearchIndex {
 
   final Database _db;
 
-  static const schemaVersion = 1;
+  static const schemaVersion = 2;
   static const messagesTable = 'hermes_search_messages';
   static const ftsTable = 'hermes_search_messages_fts';
   static const _metaTable = 'hermes_search_meta';
@@ -126,6 +136,7 @@ class MessageSearchIndex {
         origin_server_ts INTEGER NOT NULL,
         msgtype TEXT NOT NULL,
         body TEXT NOT NULL,
+        content TEXT,
         body_ts INTEGER NOT NULL,
         original_known INTEGER NOT NULL
       )''');
@@ -172,8 +183,9 @@ class MessageSearchIndex {
           batch.rawInsert(
             '''
             INSERT INTO $messagesTable (event_id, room_id, sender,
-              origin_server_ts, msgtype, body, body_ts, original_known)
-            VALUES (?, ?, ?, ?, ?, ?, ?, 1)
+              origin_server_ts, msgtype, body, content, body_ts,
+              original_known)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
             ON CONFLICT (event_id) DO UPDATE SET
               room_id = excluded.room_id,
               origin_server_ts = excluded.origin_server_ts,
@@ -182,6 +194,8 @@ class MessageSearchIndex {
                 ELSE excluded.msgtype END,
               body = CASE WHEN $_keepEdit THEN $messagesTable.body
                 ELSE excluded.body END,
+              content = CASE WHEN $_keepEdit THEN $messagesTable.content
+                ELSE excluded.content END,
               body_ts = CASE WHEN $_keepEdit THEN $messagesTable.body_ts
                 ELSE excluded.body_ts END,
               sender = excluded.sender''',
@@ -192,6 +206,7 @@ class MessageSearchIndex {
               change.originServerTs,
               change.msgtype,
               change.body,
+              change.content,
               change.originServerTs,
             ],
           );
@@ -199,11 +214,13 @@ class MessageSearchIndex {
           batch.rawInsert(
             '''
             INSERT INTO $messagesTable (event_id, room_id, sender,
-              origin_server_ts, msgtype, body, body_ts, original_known)
-            VALUES (?, ?, ?, ?, ?, ?, ?, 0)
+              origin_server_ts, msgtype, body, content, body_ts,
+              original_known)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)
             ON CONFLICT (event_id) DO UPDATE SET
               msgtype = excluded.msgtype,
               body = excluded.body,
+              content = excluded.content,
               body_ts = excluded.body_ts
             WHERE excluded.body_ts >= $messagesTable.body_ts
               AND excluded.sender = $messagesTable.sender''',
@@ -214,6 +231,7 @@ class MessageSearchIndex {
               change.editTs,
               change.msgtype,
               change.body,
+              change.content,
               change.editTs,
             ],
           );
@@ -250,7 +268,7 @@ class MessageSearchIndex {
     final rows = await _db.rawQuery(
       '''
       SELECT m.event_id, m.room_id, m.sender, m.origin_server_ts, m.msgtype,
-        m.body
+        m.body, m.content
       FROM $ftsTable f JOIN $messagesTable m ON m.id = f.rowid
       WHERE $ftsTable MATCH ? AND m.original_known = 1
         ${roomId != null ? 'AND m.room_id = ?' : ''}
@@ -268,6 +286,7 @@ class MessageSearchIndex {
           originServerTs: row['origin_server_ts'] as int,
           msgtype: row['msgtype'] as String,
           body: row['body'] as String,
+          content: row['content'] as String?,
         ),
     ];
   }

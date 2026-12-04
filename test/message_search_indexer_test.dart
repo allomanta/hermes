@@ -144,6 +144,51 @@ void main() {
       expect(v11.eventId, r'$2');
     });
 
+    test('keeps the content of media and file messages only', () {
+      final image =
+          MessageSearchIndexer.changeFor(
+                _event({
+                  'msgtype': 'm.image',
+                  'body': 'cat.png',
+                  'url': 'mxc://x/1',
+                }),
+              )
+              as IndexMessage;
+      expect(jsonDecode(image.content!), {
+        'msgtype': 'm.image',
+        'body': 'cat.png',
+        'url': 'mxc://x/1',
+      });
+      final text =
+          MessageSearchIndexer.changeFor(
+                _event({'msgtype': 'm.text', 'body': 'hi'}),
+              )
+              as IndexMessage;
+      expect(text.content, isNull);
+      final edit =
+          MessageSearchIndexer.changeFor(
+                _event({
+                  'msgtype': 'm.file',
+                  'body': '* b.pdf',
+                  'm.new_content': {
+                    'msgtype': 'm.file',
+                    'body': 'b.pdf',
+                    'url': 'mxc://x/2',
+                  },
+                  'm.relates_to': {
+                    'rel_type': RelationshipTypes.edit,
+                    'event_id': r'$1',
+                  },
+                }, id: r'$2'),
+              )
+              as IndexEdit;
+      expect(jsonDecode(edit.content!), {
+        'msgtype': 'm.file',
+        'body': 'b.pdf',
+        'url': 'mxc://x/2',
+      });
+    });
+
     test('skips unsent, undecryptable, empty and non-message events', () {
       for (final event in [
         _event({'msgtype': 'm.text', 'body': 'x'}, status: EventStatus.sending),

@@ -123,6 +123,18 @@ class MessageSearchIndexer {
     await flush();
   }
 
+  static const contentMsgtypes = {
+    MessageTypes.Image,
+    MessageTypes.Video,
+    MessageTypes.File,
+    MessageTypes.Audio,
+  };
+
+  static String? _content(Event event) =>
+      contentMsgtypes.contains(event.messageType)
+      ? jsonEncode(event.content)
+      : null;
+
   static const _skippedMsgtypes = {
     MessageTypes.BadEncrypted,
     'm.key.verification.request',
@@ -158,6 +170,7 @@ class MessageSearchIndexer {
         editTs: event.originServerTs.millisecondsSinceEpoch,
         msgtype: edited.messageType,
         body: body,
+        content: _content(edited),
       );
     }
 
@@ -170,6 +183,7 @@ class MessageSearchIndexer {
       originServerTs: event.originServerTs.millisecondsSinceEpoch,
       msgtype: event.messageType,
       body: body,
+      content: _content(event),
     );
   }
 

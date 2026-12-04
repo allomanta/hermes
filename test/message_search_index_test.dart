@@ -1,6 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hermes/utils/search_index/message_search_index.dart';
+import 'package:matrix/matrix.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+class _Client extends Fake implements Client {}
 
 IndexMessage _message(
   String id,
@@ -134,5 +137,73 @@ void main() {
     await index.apply([_message(r'$1', 'kept')]);
     final reopened = (await MessageSearchIndex.open(db))!;
     expect((await reopened.search('kept')).single.eventId, r'$1');
+  });
+
+  test('keeps the full content of media and file messages', () async {
+    const image = '{"msgtype":"m.image","body":"cat.png","url":"mxc://x/1"}';
+    const edited = '{"msgtype":"m.image","body":"dog.png","url":"mxc://x/2"}';
+    await index.apply([
+      IndexMessage(
+        eventId: r'$1',
+        roomId: '!a:x',
+        sender: '@alice:x',
+        originServerTs: 1000,
+        msgtype: 'm.image',
+        body: 'cat.png',
+        content: image,
+      ),
+      _message(r'$2', 'cat text'),
+    ]);
+    final hits = await index.search('cat');
+    expect(
+      {for (final hit in hits) hit.eventId: hit.content},
+      {r'$1': image, r'$2': null},
+    );
+
+    await index.apply([
+      IndexEdit(
+        originalEventId: r'$1',
+        roomId: '!a:x',
+        sender: '@alice:x',
+        editTs: 2000,
+        msgtype: 'm.image',
+        body: 'dog.png',
+        content: edited,
+      ),
+    ]);
+    expect((await index.search('dog')).single.content, edited);
+    await index.apply([
+      IndexMessage(
+        eventId: r'$1',
+        roomId: '!a:x',
+        sender: '@alice:x',
+        originServerTs: 1000,
+        msgtype: 'm.image',
+        body: 'cat.png',
+        content: image,
+      ),
+    ]);
+    final hit = (await index.search('dog')).single;
+    expect(hit.content, edited);
+    final event = hit.toEvent(Room(id: '!a:x', client: _Client()));
+    expect((event.messageType, event.body), ('m.image', 'dog.png'));
+    expect(event.content['url'], 'mxc://x/2');
+    final text = (await index.search(
+      'text',
+    )).single.toEvent(Room(id: '!a:x', client: _Client()));
+    expect(text.content, {'msgtype': 'm.text', 'body': 'cat text'});
+  });
+
+  test('upgrading from an older schema rebuilds the index', () async {
+    await index.apply([_message(r'$1', 'old')]);
+    await index.setMeta('stored_events_done', '1');
+    await index.setMeta('schema_version', '1');
+    final upgraded = (await MessageSearchIndex.open(db))!;
+    expect(await upgraded.search('old'), isEmpty);
+    expect(await upgraded.getMeta('stored_events_done'), isNull);
+    expect(
+      await upgraded.getMeta('schema_version'),
+      '${MessageSearchIndex.schemaVersion}',
+    );
   });
 }
