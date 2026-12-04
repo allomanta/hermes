@@ -1,3 +1,6 @@
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hermes/config/setting_keys.dart';
 import 'package:hermes/pages/chat/events/video_player.dart';
@@ -84,5 +87,23 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.play_arrow_outlined), findsOneWidget);
+  });
+
+  test('video files appear only when completely written', () async {
+    final dir = Directory.systemTemp.createTempSync('hermes_video');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final path = '${dir.path}/clip.mp4';
+    final bytes = Uint8List.fromList(List.filled(1 << 20, 7));
+
+    final first = writeVideoFile(path, bytes);
+    final second = writeVideoFile(path, bytes);
+    expect(File(path).existsSync(), isFalse);
+    expect(identical(first, second), isTrue);
+    final file = await first;
+    expect(file.lengthSync(), bytes.length);
+    expect(dir.listSync().map((entry) => entry.path), [path]);
+
+    await writeVideoFile(path, Uint8List(1));
+    expect(File(path).lengthSync(), bytes.length);
   });
 }

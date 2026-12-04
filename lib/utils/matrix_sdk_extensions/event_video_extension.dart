@@ -32,10 +32,30 @@ extension EventVideoExtension on Event {
     final fileName = Uri.encodeComponent(
       attachmentMxcUrl?.pathSegments.last ?? body,
     );
-    final file = File('${tempDir.path}/${fileName}_${videoFile.name}');
-    if (await file.exists() == false) {
-      await file.writeAsBytes(videoFile.bytes);
-    }
-    return VideoPlayerController.file(file);
+    return VideoPlayerController.file(
+      await writeVideoFile(
+        '${tempDir.path}/${fileName}_${videoFile.name}',
+        videoFile.bytes,
+      ),
+    );
   }
 }
+
+final _videoFileWrites = <String, Future<File>>{};
+
+@visibleForTesting
+Future<File> writeVideoFile(String path, Uint8List bytes) =>
+    _videoFileWrites[path] ??=
+        () async {
+          final file = File(path);
+          if (!await file.exists()) {
+            final part = File(
+              '$path.${DateTime.now().microsecondsSinceEpoch}.part',
+            );
+            await part.writeAsBytes(bytes, flush: true);
+            await part.rename(path);
+          }
+          return file;
+        }().whenComplete(() {
+          _videoFileWrites.remove(path);
+        });
