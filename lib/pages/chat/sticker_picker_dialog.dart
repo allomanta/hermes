@@ -39,7 +39,7 @@ class StickerPickerDialogState extends State<StickerPickerDialog> {
   late final FocusNode _searchFocusNode = FocusNode();
   final _searchController = TextEditingController();
   final _scrollController = ScrollController();
-  final _imageCache = MxcImageCache();
+  static final _imageCache = MxcImageCache(maxEntries: 1024);
   final _packKeys = <String, GlobalKey>{};
 
   @override

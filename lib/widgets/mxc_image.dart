@@ -77,7 +77,8 @@ class _MxcImageState extends State<MxcImage> {
   MxcImageData? _memoryImageData;
 
   Object get _memoryCacheKey => (
-    widget.client ?? widget.event?.room.client ?? Matrix.of(context).client,
+    (widget.client ?? widget.event?.room.client ?? Matrix.of(context).client)
+        .clientName,
     widget.uri,
     widget.isThumbnail,
     widget.isThumbnail ? widget.width : null,

@@ -34,9 +34,14 @@ class _Database extends Fake implements DatabaseApi {
   }
 }
 
+var _clients = 0;
+
 class _Client extends Fake implements Client {
   @override
   bool isLogged() => true;
+
+  @override
+  final clientName = 'client ${_clients++}';
 
   @override
   final _Database database = _Database();
@@ -178,6 +183,18 @@ void main() {
       room.client.database.reads[Uri.parse('mxc://example.org/sticker-0-0')],
       1,
     );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('reopening the picker reuses loaded stickers', (tester) async {
+    final room = _Room();
+    await _mountPicker(tester, room);
+    final sticker = Uri.parse('mxc://example.org/sticker-0-0');
+    expect(room.client.database.reads[sticker], 1);
+
+    await tester.pumpWidget(const SizedBox());
+    await _mountPicker(tester, room);
+    expect(room.client.database.reads[sticker], 1);
     expect(tester.takeException(), isNull);
   });
 

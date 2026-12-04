@@ -25,9 +25,14 @@ class _Database extends Fake implements DatabaseApi {
   }
 }
 
+var _clients = 0;
+
 class _Client extends Fake implements Client {
   @override
   bool isLogged() => true;
+
+  @override
+  final clientName = 'client ${_clients++}';
 
   @override
   final _Database database = _Database();
