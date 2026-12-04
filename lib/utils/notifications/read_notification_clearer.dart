@@ -24,6 +24,7 @@ class ReadNotificationClearer {
   final Duration delay;
   late final StreamSubscription<SyncUpdate> _subscription;
   final _pendingRoomIds = <String>{};
+  bool _clearAll = true;
   Timer? _timer;
   Future<void> _clearing = Future.value();
 
@@ -32,12 +33,20 @@ class ReadNotificationClearer {
     _pendingRoomIds
       ..addAll(rooms?.join?.keys ?? const [])
       ..addAll(rooms?.leave?.keys ?? const []);
-    if (_pendingRoomIds.isNotEmpty) _timer ??= Timer(delay, _clear);
+    if (_clearAll || _pendingRoomIds.isNotEmpty) {
+      _timer ??= Timer(delay, _clear);
+    }
+  }
+
+  void clearAll() {
+    _clearAll = true;
+    _timer ??= Timer(delay, _clear);
   }
 
   Future<void> _clear() {
     _timer = null;
-    final roomIds = {..._pendingRoomIds};
+    final roomIds = _clearAll ? null : {..._pendingRoomIds};
+    _clearAll = false;
     _pendingRoomIds.clear();
     return _clearing = _clearing.then(
       (_) => clearReadNotifications(

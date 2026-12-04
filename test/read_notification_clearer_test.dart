@@ -86,11 +86,10 @@ void main() {
 
   Future<void> settle() => Future<void>.delayed(delay * 5);
 
-  setUp(() {
-    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
-    client = _Client(rooms);
-    notifications = _Notifications()
-      ..active.addAll([
+  void notify() {
+    notifications.active
+      ..clear()
+      ..addAll([
         for (final (i, room) in rooms.indexed)
           ActiveNotification(
             id: i,
@@ -101,11 +100,23 @@ void main() {
             ).toString(),
           ),
       ]);
+    notifications.cancelled.clear();
+    notifications.enumerationCalls = 0;
+    client.roomScans = 0;
+  }
+
+  setUp(() async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    client = _Client(rooms);
+    notifications = _Notifications();
     clearer = ReadNotificationClearer(
       client,
       flutterLocalNotificationsPlugin: notifications,
       delay: delay,
     );
+    client.onSync.add(SyncUpdate(nextBatch: 'first'));
+    await settle();
+    notify();
   });
   tearDown(() {
     clearer.dispose();
@@ -127,6 +138,29 @@ void main() {
     expect(notifications.enumerationCalls, 1);
     expect(notifications.cancelled, unorderedEquals([0, 2]));
     expect(client.roomScans, 0);
+  });
+
+  test('sweeps all rooms after the first sync', () async {
+    clearer.dispose();
+    clearer = ReadNotificationClearer(
+      client,
+      flutterLocalNotificationsPlugin: notifications,
+      delay: delay,
+    );
+    await settle();
+    expect(notifications.enumerationCalls, 0);
+
+    client.onSync.add(SyncUpdate(nextBatch: 'next'));
+    await settle();
+    expect(notifications.cancelled, unorderedEquals([0, 2, 3]));
+    expect(client.roomScans, 1);
+  });
+
+  test('clearAll sweeps all rooms', () async {
+    clearer.clearAll();
+    await settle();
+    expect(notifications.cancelled, unorderedEquals([0, 2, 3]));
+    expect(client.roomScans, 1);
   });
 
   test('stops after dispose', () async {

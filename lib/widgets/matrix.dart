@@ -514,6 +514,11 @@ class MatrixState extends State<Matrix> {
         Logs().v('Set background sync to', foreground);
       }
     }
+    if (foreground) {
+      for (final clearer in readNotificationClearers.values) {
+        clearer.clearAll();
+      }
+    }
     if (PlatformInfos.isDesktop && state == AppLifecycleState.resumed) {
       checkDesktopSync();
     }
