@@ -12,7 +12,15 @@ class MessageSearchIndexer {
       client.onTimelineEvent.stream.listen(add),
       client.onHistoryEvent.stream.listen(add),
       client.onDecryptedTimelineEvent.stream.listen(add),
+      client.onSync.stream.listen(_removeLeftRooms),
     ];
+  }
+
+  void _removeLeftRooms(SyncUpdate update) {
+    final left = update.rooms?.leave?.keys;
+    if (left == null || left.isEmpty) return;
+    _pending.addAll(left.map(RemoveRoom.new));
+    _flushTimer ??= Timer(flushDelay, flush);
   }
 
   static const flushDelay = Duration(milliseconds: 200);
@@ -23,7 +31,7 @@ class MessageSearchIndexer {
 
   final Client client;
   final MessageSearchIndex index;
-  late final List<StreamSubscription<Event>> _subscriptions;
+  late final List<StreamSubscription<Object>> _subscriptions;
   final _pending = <MessageSearchChange>[];
   Timer? _flushTimer;
   Future<void> _writing = Future.value();
@@ -74,6 +82,13 @@ class MessageSearchIndexer {
       final userId = client.userID;
       if (_disposed || userId == null) return;
       await index.claim(userId);
+      if (client.prevBatch != null) {
+        await index.retainRooms(
+          client.rooms
+              .where((room) => room.membership != Membership.leave)
+              .map((room) => room.id),
+        );
+      }
       if (await index.getMeta(_storedEventsDone) != null) return;
       var cursor = await index.getMeta(_storedEventsCursor);
       while (!_disposed) {

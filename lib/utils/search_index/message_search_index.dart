@@ -126,6 +126,12 @@ class MessageSearchIndex {
     await _migrate(_db);
   }
 
+  Future<void> retainRooms(Iterable<String> roomIds) => _db.delete(
+    messagesTable,
+    where: 'room_id NOT IN (SELECT value FROM json_each(?))',
+    whereArgs: [jsonEncode(roomIds.toList())],
+  );
+
   Future<void> claim(String userId) async {
     final owner = await getMeta(_ownerKey);
     if (owner == userId) return;

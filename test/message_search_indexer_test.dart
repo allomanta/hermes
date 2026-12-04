@@ -15,6 +15,12 @@ class _Client extends Fake implements Client {
   @override
   final onDecryptedTimelineEvent = CachedStreamController<Event>();
   @override
+  final onSync = CachedStreamController<SyncUpdate>();
+  @override
+  String? prevBatch;
+  @override
+  List<Room> get rooms => roomsById.values.toList();
+  @override
   Future<void>? roomsLoading;
   @override
   String clientName = 'account';
@@ -255,6 +261,47 @@ void main() {
     });
   });
 
+  test('a room left in a sync is removed from the index', () async {
+    final db = await createDatabaseFactoryFfi().openDatabase(
+      inMemoryDatabasePath,
+    );
+    addTearDown(db.close);
+    final index = (await MessageSearchIndex.open(db))!;
+    final client = _Client();
+    final indexer = MessageSearchIndexer(client, index);
+    await index.apply([
+      const IndexMessage(
+        eventId: r'$a',
+        roomId: '!room:x',
+        sender: '@alice:x',
+        originServerTs: 1,
+        msgtype: 'm.text',
+        body: 'kept words',
+      ),
+      const IndexMessage(
+        eventId: r'$b',
+        roomId: '!left:x',
+        sender: '@alice:x',
+        originServerTs: 2,
+        msgtype: 'm.text',
+        body: 'left words',
+      ),
+    ]);
+    client.onSync.add(
+      SyncUpdate(
+        nextBatch: 'next',
+        rooms: RoomsUpdate(leave: {'!left:x': LeftRoomUpdate()}),
+      ),
+    );
+    await Future<void>.delayed(Duration.zero);
+    await indexer.flush();
+    expect(
+      [for (final hit in await index.search('words')) hit.eventId],
+      [r'$a'],
+    );
+    await indexer.dispose();
+  });
+
   test('indexes events from all three streams in one write', () async {
     final db = await createDatabaseFactoryFfi().openDatabase(
       inMemoryDatabasePath,
@@ -364,6 +411,35 @@ void main() {
       await store(_event({'msgtype': 'm.text', 'body': 'third'}, id: r'$c'));
       await MessageSearchIndexer(client, index).indexStoredEvents();
       expect(await ids('third'), isEmpty);
+    });
+
+    test('rooms the account no longer has are removed after a sync', () async {
+      await index.apply([
+        const IndexMessage(
+          eventId: r'$a',
+          roomId: '!room:x',
+          sender: '@alice:x',
+          originServerTs: 1,
+          msgtype: 'm.text',
+          body: 'kept words',
+        ),
+        const IndexMessage(
+          eventId: r'$b',
+          roomId: '!forgotten:x',
+          sender: '@alice:x',
+          originServerTs: 2,
+          msgtype: 'm.text',
+          body: 'forgotten words',
+        ),
+      ]);
+      await index.claim('@me:x');
+      await index.setMeta('stored_events_done', '1');
+      await MessageSearchIndexer(client, index).indexStoredEvents();
+      expect(await ids('words'), [r'$b', r'$a']);
+
+      client.prevBatch = 'synced';
+      await MessageSearchIndexer(client, index).indexStoredEvents();
+      expect(await ids('words'), [r'$a']);
     });
 
     test('another account starts from an empty index', () async {
