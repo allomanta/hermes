@@ -1701,7 +1701,7 @@ class ChatController extends State<ChatPageWithRoom>
         ? sendingClient.navigableChats(
             hideRoomsInSpaces: AppSettings.hideRoomsInSpaces.value,
           )
-        : room.client.getRoomById(spaceId)?.joinedSpaceRooms() ?? <Room>[];
+        : room.client.getRoomById(spaceId)?.spaceViewRooms() ?? <Room>[];
     final next = rooms.nextAfter(room.id, reverse: reverse);
     if (next == null || !mounted) return;
     context.go('/rooms/${next.id}');

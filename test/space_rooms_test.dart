@@ -56,26 +56,27 @@ class _Client extends Fake implements Client {
 }
 
 void main() {
-  test('lists joined rooms of a space and its subspaces in room order', () {
+  test('lists the chats the space page shows, in room order', () {
     final client = _Client();
     final space = _Room(
       '!space',
       client,
       isSpace: true,
-      childIds: ['!b', '!sub', '!left', '!unknown'],
+      childIds: ['!b', '!sub', '!left', '!invite', '!unknown'],
     );
     client.rooms.addAll([
       _Room('!c', client),
       _Room('!sub', client, isSpace: true, childIds: ['!c', '!deep']),
       _Room('!b', client),
       _Room('!left', client, membership: Membership.leave),
+      _Room('!invite', client, membership: Membership.invite),
       _Room('!deep', client, isSpace: true, childIds: ['!a']),
       _Room('!a', client),
       _Room('!other', client),
       space,
     ]);
 
-    expect(space.joinedSpaceRooms().map((r) => r.id), ['!c', '!b']);
+    expect(space.spaceViewRooms().map((r) => r.id), ['!b', '!invite']);
   });
 
   test('chats outside spaces can hide space children', () {
