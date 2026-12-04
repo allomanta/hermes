@@ -39,10 +39,15 @@ class ReplySwipe extends StatefulWidget {
   State<ReplySwipe> createState() => _ReplySwipeState();
 }
 
-class _ReplySwipeState extends State<ReplySwipe> with TickerProviderStateMixin {
+class _ReplySwipeState extends State<ReplySwipe>
+    with SingleTickerProviderStateMixin {
   double _dragX = 0.0; // >= 0
   bool _thresholdBuzzed = false;
-  AnimationController? _snapBackAnimation;
+  double _snapBackFrom = 0.0;
+  late final AnimationController _snapBackAnimation = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 180),
+  )..addListener(_onSnapBackTick);
 
   void _setDragX(double v) {
     final clamped = v.clamp(0.0, widget.maxDragPx);
@@ -57,38 +62,22 @@ class _ReplySwipeState extends State<ReplySwipe> with TickerProviderStateMixin {
     }
   }
 
-  Future<void> _snapBack() async {
+  void _onSnapBackTick() => setState(
+    () => _dragX =
+        _snapBackFrom *
+        (1 - Curves.easeOut.transform(_snapBackAnimation.value)),
+  );
+
+  void _snapBack() {
     _thresholdBuzzed = false;
-    final start = _dragX;
-    if (start == 0.0) return;
-
-    final ctrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 180),
-    );
-    _snapBackAnimation = ctrl;
-
-    final anim = Tween<double>(
-      begin: start,
-      end: 0.0,
-    ).animate(CurvedAnimation(parent: ctrl, curve: Curves.easeOut));
-
-    void listener() => setState(() => _dragX = anim.value);
-    ctrl.addListener(listener);
-
-    try {
-      await ctrl.forward();
-      setState(() => _dragX = 0.0);
-      ctrl.removeListener(listener);
-    } finally {
-      ctrl.dispose();
-      _snapBackAnimation = null;
-    }
+    if (_dragX == 0.0) return;
+    _snapBackFrom = _dragX;
+    _snapBackAnimation.forward(from: 0.0);
   }
 
   @override
   void dispose() {
-    _snapBackAnimation?.dispose();
+    _snapBackAnimation.dispose();
     super.dispose();
   }
 
@@ -146,8 +135,7 @@ class _ReplySwipeState extends State<ReplySwipe> with TickerProviderStateMixin {
 
                 rec
                   ..onStart = (details) {
-                    _snapBackAnimation?.dispose();
-                    _snapBackAnimation = null;
+                    _snapBackAnimation.stop();
                   }
                   ..onUpdate = (details) {
                     final delta = details.delta.dx * sign;
@@ -158,12 +146,12 @@ class _ReplySwipeState extends State<ReplySwipe> with TickerProviderStateMixin {
                       _setDragX(next >= 0 ? next : 0.0);
                     }
                   }
-                  ..onEnd = (_) async {
+                  ..onEnd = (_) {
                     final triggered =
                         !rec.lastPointerCancelled &&
                         _dragX >= widget.thresholdPx;
                     if (triggered) widget.onReply();
-                    await _snapBack();
+                    _snapBack();
                   }
                   ..onCancel = _snapBack;
               },

@@ -74,4 +74,40 @@ void main() {
       tester.getCenter(find.byType(Center).last),
     );
   });
+
+  testWidgets('a new swipe during the snap back continues from there', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Center(
+          child: ReplySwipe(
+            onReply: () {},
+            child: const SizedBox(width: 300, height: 60, child: Text('msg')),
+          ),
+        ),
+      ),
+    );
+    final rest = tester.getCenter(find.text('msg'));
+    var gesture = await tester.startGesture(rest);
+    for (var i = 0; i < 10; i++) {
+      await gesture.moveBy(const Offset(9, 0));
+      await tester.pump();
+    }
+    await gesture.up();
+    await tester.pump(const Duration(milliseconds: 60));
+    final midway = tester.getCenter(find.text('msg')).dx;
+    expect(midway, greaterThan(rest.dx));
+
+    gesture = await tester.startGesture(tester.getCenter(find.text('msg')));
+    for (var i = 0; i < 4; i++) {
+      await gesture.moveBy(const Offset(2, 0));
+      await tester.pump(const Duration(milliseconds: 60));
+    }
+    expect(tester.getCenter(find.text('msg')).dx, greaterThan(midway));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(tester.getCenter(find.text('msg')), rest);
+    expect(tester.takeException(), isNull);
+  });
 }
