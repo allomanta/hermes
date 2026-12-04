@@ -49,6 +49,8 @@ class _Client extends Fake implements Client {
   @override
   final onDecryptedTimelineEvent = CachedStreamController<Event>();
   @override
+  final onSync = CachedStreamController<SyncUpdate>();
+  @override
   Future<GetRoomEventsResponse> getRoomEvents(
     String roomId,
     Direction dir, {
