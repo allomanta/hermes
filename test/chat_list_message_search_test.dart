@@ -398,6 +398,7 @@ void main() {
           body: 'Phoenix elsewhere',
         ),
         IndexEdit(
+          editEventId: r'$edit1',
           originalEventId: r'$older',
           roomId: first.id,
           sender: '@alice:example.org',
@@ -422,9 +423,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('scrolling loads the next page from the index', (
-      tester,
-    ) async {
+    testWidgets('scrolling loads the next page from the index', (tester) async {
       final room = _Room(client, '!room:example.org', 'Chat');
       await index.apply([
         for (var i = 0; i < 60; i++) message(room, '\$m$i', 'Match $i', i),

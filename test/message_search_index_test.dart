@@ -25,9 +25,11 @@ IndexMessage _message(
 IndexEdit _edit(
   String originalId,
   String body, {
+  String editId = r'$edit',
   String sender = '@alice:x',
   int ts = 2000,
 }) => IndexEdit(
+  editEventId: editId,
   originalEventId: originalId,
   roomId: '!a:x',
   sender: sender,
@@ -164,6 +166,7 @@ void main() {
 
     await index.apply([
       IndexEdit(
+        editEventId: r'$edit1',
         originalEventId: r'$1',
         roomId: '!a:x',
         sender: '@alice:x',
@@ -287,6 +290,7 @@ void main() {
     test('follows edits, redactions and removed rooms', () async {
       await index.apply([
         IndexEdit(
+          editEventId: r'$edit2',
           originalEventId: r'$1',
           roomId: '!a:x',
           sender: '@alice:x',
@@ -304,6 +308,7 @@ void main() {
 
       await index.apply([
         IndexEdit(
+          editEventId: r'$edit3',
           originalEventId: r'$1',
           roomId: '!a:x',
           sender: '@alice:x',
@@ -356,6 +361,7 @@ void main() {
       media('elsewhere', 'm.image', room: '!b:x', ts: 7),
       _message('text', 'text', ts: 8),
       IndexEdit(
+        editEventId: r'$edit4',
         originalEventId: 'unknown',
         roomId: '!a:x',
         sender: '@alice:x',
@@ -436,5 +442,47 @@ void main() {
     await index.claim('@other:x');
     expect(await ids('mine'), isEmpty);
     expect(await index.getMeta('owner'), '@other:x');
+  });
+
+  test('redacting the current edit restores the original text', () async {
+    await index.apply([
+      _message(r'$1', 'original words'),
+      _edit(r'$1', 'first edit', editId: r'$e1'),
+      _edit(r'$1', 'second edit', editId: r'$e2', ts: 3000),
+    ]);
+    expect(await ids('second'), [r'$1']);
+    await index.apply([const RemoveMessage(r'$e2')]);
+    expect(await ids('second'), isEmpty);
+    expect(await ids('original'), [r'$1']);
+    await index.apply([_edit(r'$1', 'third edit', editId: r'$e3', ts: 4000)]);
+    expect(await ids('third'), [r'$1']);
+    await index.apply([const RemoveMessage(r'$e3')]);
+    expect(await ids('original'), [r'$1']);
+  });
+
+  test('an edit seen before its original keeps both until redacted', () async {
+    await index.apply([
+      _edit(r'$1', 'edited text', editId: r'$e1'),
+      _message(r'$1', 'original words'),
+    ]);
+    expect(await ids('edited'), [r'$1']);
+    await index.apply([const RemoveMessage(r'$e1')]);
+    expect(await ids('edited'), isEmpty);
+    expect(await ids('original'), [r'$1']);
+  });
+
+  test('redacting an edit of an unknown message removes it', () async {
+    await index.apply([_edit(r'$1', 'orphan edit', editId: r'$e1')]);
+    expect(await ids('orphan'), isEmpty);
+    await index.apply([_message(r'$2', 'orphan elsewhere')]);
+    await index.apply([const RemoveMessage(r'$e1')]);
+    expect(await ids('orphan'), [r'$2']);
+    expect(
+      await db.query(
+        MessageSearchIndex.messagesTable,
+        where: "event_id = '\$1'",
+      ),
+      isEmpty,
+    );
   });
 }

@@ -1071,6 +1071,7 @@ void main() {
           message(room.id, '\$m$i', 'Hello world $i', i),
         message('!other:example.org', r'$other', 'Hello world elsewhere', 30),
         IndexEdit(
+          editEventId: r'$edit1',
           originalEventId: r'$m20',
           roomId: room.id,
           sender: '@alice:example.org',

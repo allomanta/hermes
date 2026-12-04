@@ -25,11 +25,12 @@ class IndexMessage extends MessageSearchChange {
 }
 
 class IndexEdit extends MessageSearchChange {
-  final String originalEventId, roomId, sender, msgtype, body;
+  final String editEventId, originalEventId, roomId, sender, msgtype, body;
   final String? content, links;
   final int editTs;
 
   const IndexEdit({
+    required this.editEventId,
     required this.originalEventId,
     required this.roomId,
     required this.sender,
@@ -89,7 +90,7 @@ class MessageSearchIndex {
 
   final Database _db;
 
-  static const schemaVersion = 4;
+  static const schemaVersion = 5;
   static const messagesTable = 'hermes_search_messages';
   static const ftsTable = 'hermes_search_messages_fts';
   static const linksTable = 'hermes_search_links';
@@ -172,7 +173,12 @@ class MessageSearchIndex {
         content TEXT,
         links TEXT,
         body_ts INTEGER NOT NULL,
-        original_known INTEGER NOT NULL
+        original_known INTEGER NOT NULL,
+        edit_event_id TEXT,
+        orig_msgtype TEXT,
+        orig_body TEXT,
+        orig_content TEXT,
+        orig_links TEXT
       )''');
     await txn.execute(
       'CREATE INDEX ${messagesTable}_room_ts '
@@ -181,6 +187,10 @@ class MessageSearchIndex {
     await txn.execute(
       'CREATE INDEX ${messagesTable}_room_type_ts '
       'ON $messagesTable (room_id, msgtype, origin_server_ts)',
+    );
+    await txn.execute(
+      'CREATE INDEX ${messagesTable}_edit '
+      'ON $messagesTable (edit_event_id) WHERE edit_event_id IS NOT NULL',
     );
     await txn.execute('''
       CREATE VIRTUAL TABLE $ftsTable USING fts5(
@@ -277,6 +287,12 @@ class MessageSearchIndex {
                 ELSE excluded.links END,
               body_ts = CASE WHEN $_keepEdit THEN $messagesTable.body_ts
                 ELSE excluded.body_ts END,
+              edit_event_id = CASE WHEN $_keepEdit
+                THEN $messagesTable.edit_event_id END,
+              orig_msgtype = CASE WHEN $_keepEdit THEN excluded.msgtype END,
+              orig_body = CASE WHEN $_keepEdit THEN excluded.body END,
+              orig_content = CASE WHEN $_keepEdit THEN excluded.content END,
+              orig_links = CASE WHEN $_keepEdit THEN excluded.links END,
               sender = excluded.sender''',
             [
               change.eventId,
@@ -295,14 +311,23 @@ class MessageSearchIndex {
             '''
             INSERT INTO $messagesTable (event_id, room_id, sender,
               origin_server_ts, msgtype, body, content, links, body_ts,
-              original_known)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+              original_known, edit_event_id)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
             ON CONFLICT (event_id) DO UPDATE SET
+              orig_msgtype = CASE WHEN $messagesTable.edit_event_id IS NULL
+                THEN $messagesTable.msgtype ELSE $messagesTable.orig_msgtype END,
+              orig_body = CASE WHEN $messagesTable.edit_event_id IS NULL
+                THEN $messagesTable.body ELSE $messagesTable.orig_body END,
+              orig_content = CASE WHEN $messagesTable.edit_event_id IS NULL
+                THEN $messagesTable.content ELSE $messagesTable.orig_content END,
+              orig_links = CASE WHEN $messagesTable.edit_event_id IS NULL
+                THEN $messagesTable.links ELSE $messagesTable.orig_links END,
               msgtype = excluded.msgtype,
               body = excluded.body,
               content = excluded.content,
               links = excluded.links,
-              body_ts = excluded.body_ts
+              body_ts = excluded.body_ts,
+              edit_event_id = excluded.edit_event_id
             WHERE excluded.body_ts >= $messagesTable.body_ts
               AND excluded.sender = $messagesTable.sender''',
             [
@@ -315,12 +340,28 @@ class MessageSearchIndex {
               change.content,
               change.links,
               change.editTs,
+              change.editEventId,
             ],
           );
         case RemoveMessage():
           batch.delete(
             messagesTable,
             where: 'event_id = ?',
+            whereArgs: [change.eventId],
+          );
+          batch.rawUpdate(
+            '''
+            UPDATE $messagesTable SET msgtype = orig_msgtype, body = orig_body,
+              content = orig_content, links = orig_links,
+              body_ts = origin_server_ts, edit_event_id = NULL,
+              orig_msgtype = NULL, orig_body = NULL, orig_content = NULL,
+              orig_links = NULL
+            WHERE edit_event_id = ? AND original_known = 1''',
+            [change.eventId],
+          );
+          batch.delete(
+            messagesTable,
+            where: 'edit_event_id = ?',
             whereArgs: [change.eventId],
           );
         case RemoveRoom():

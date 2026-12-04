@@ -177,6 +177,7 @@ class MessageSearchIndexer {
       final body = searchText(edited);
       if (body == null) return null;
       return IndexEdit(
+        editEventId: event.eventId,
         originalEventId: originalEventId,
         roomId: event.room.id,
         sender: event.senderId,

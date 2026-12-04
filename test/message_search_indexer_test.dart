@@ -117,8 +117,13 @@ void main() {
               )
               as IndexEdit;
       expect(
-        (change.originalEventId, change.body, change.editTs),
-        (r'$1', 'fixed', 2000),
+        (
+          change.editEventId,
+          change.originalEventId,
+          change.body,
+          change.editTs,
+        ),
+        (r'$2', r'$1', 'fixed', 2000),
       );
     });
 
