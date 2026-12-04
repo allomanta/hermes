@@ -254,9 +254,11 @@ class ChatDetailsController extends State<ChatDetails> {
     );
     if (confirm != OkCancelResult.ok) return;
 
-    await showFutureLoadingDialog(
+    var cancelled = false;
+    final result = await showFutureLoadingDialog(
       context: context,
       futureWithProgress: (setProgress) => BackfillService.backfillRoom(
+        isCancelled: () => cancelled,
         room,
         setProgress: setProgress,
         perRequest: 200,
@@ -264,13 +266,16 @@ class ChatDetailsController extends State<ChatDetails> {
         includeMedia: includeMedia,
       ),
       title: 'Backfilling chat…',
+      onCancel: () => cancelled = true,
     );
 
     if (!context.mounted) return;
     final theme = Theme.of(context);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: const Text('Backfill complete'),
+        content: Text(
+          result.isError ? 'Backfill stopped' : 'Backfill complete',
+        ),
         backgroundColor: theme.colorScheme.secondaryContainer,
         showCloseIcon: true,
       ),

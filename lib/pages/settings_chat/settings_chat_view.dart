@@ -226,23 +226,30 @@ class SettingsChatView extends StatelessWidget {
                   if (confirm != OkCancelResult.ok) return;
 
                   final client = Matrix.of(context).client;
-                  await showFutureLoadingDialog(
+                  var cancelled = false;
+                  final result = await showFutureLoadingDialog(
                     context: context,
                     futureWithProgress: (setProgress) =>
                         BackfillService.backfillAllChats(
+                          isCancelled: () => cancelled,
                           client,
                           setProgress: setProgress,
                           perRequest: 200,
                           maxPerRoom: 2000,
                         ),
                     title: 'Backfilling chats…',
+                    onCancel: () => cancelled = true,
                   );
 
                   if (!context.mounted) return;
                   final theme = Theme.of(context);
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: const Text('Backfill complete'),
+                      content: Text(
+                        result.isError
+                            ? 'Backfill stopped'
+                            : 'Backfill complete',
+                      ),
                       backgroundColor: theme.colorScheme.secondaryContainer,
                       showCloseIcon: true,
                     ),

@@ -26,6 +26,7 @@ Future<Result<T>> showFutureLoadingDialog<T>({
   bool delay = true,
   ExceptionContext? exceptionContext,
   bool ignoreError = false,
+  VoidCallback? onCancel,
 }) async {
   assert(future != null || futureWithProgress != null);
   final onProgressStream = StreamController<double?>();
@@ -64,6 +65,7 @@ Future<Result<T>> showFutureLoadingDialog<T>({
       backLabel: backLabel,
       exceptionContext: exceptionContext,
       onProgressStream: onProgressStream.stream,
+      onCancel: onCancel,
     ),
   );
   return result ??
@@ -76,6 +78,7 @@ class LoadingDialog<T> extends StatefulWidget {
   final Future<T> future;
   final ExceptionContext? exceptionContext;
   final Stream<double?> onProgressStream;
+  final VoidCallback? onCancel;
 
   const LoadingDialog({
     super.key,
@@ -84,6 +87,7 @@ class LoadingDialog<T> extends StatefulWidget {
     this.backLabel,
     this.exceptionContext,
     required this.onProgressStream,
+    this.onCancel,
   });
 
   @override
@@ -150,7 +154,22 @@ class LoadingDialogState<T> extends State<LoadingDialog> {
         ),
       ),
       actions: exception == null
-          ? null
+          ? widget.onCancel == null
+                ? null
+                : [
+                    AdaptiveDialogAction(
+                      onPressed: () {
+                        widget.onCancel!();
+                        Navigator.of(context).pop<Result<T>>(
+                          Result.error(
+                            Exception('FutureDialog canceled'),
+                            StackTrace.current,
+                          ),
+                        );
+                      },
+                      child: Text(L10n.of(context).cancel),
+                    ),
+                  ]
           : [
               AdaptiveDialogAction(
                 onPressed: () => Navigator.of(
