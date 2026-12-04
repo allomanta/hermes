@@ -8,7 +8,6 @@ import 'dart:math' as math;
 
 import 'package:collection/collection.dart';
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:hermes/config/setting_keys.dart';
 import 'package:hermes/config/themes.dart';
@@ -104,9 +103,7 @@ class Message extends StatelessWidget {
     if (overlay == null) return;
 
     final local = overlay.globalToLocal(globalPosition);
-    final size = overlay.size;
     final l10n = L10n.of(context);
-    final theme = Theme.of(context);
     final allowed = allowedActions();
 
     final menuActions = <_ContextMenuAction>[
@@ -148,74 +145,15 @@ class Message extends StatelessWidget {
         ),
     ];
 
-    final view = View.of(context);
-    final keyboardHeight = view.viewInsets.bottom / view.devicePixelRatio;
-
-    _MessageAction? result;
-    if (!kIsWeb &&
-        defaultTargetPlatform == TargetPlatform.android &&
-        keyboardHeight > 0) {
-      result = await _showContextMenuOverlay(
-        context: context,
-        overlay: overlay,
-        localPosition: local,
-        keyboardHeight: keyboardHeight,
-        actions: menuActions,
-      );
-    } else {
-      final menuItems = menuActions
-          .map(
-            (action) => PopupMenuItem<_MessageAction>(
-              value: action.action,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    action.icon,
-                    size: 18,
-                    color: action.isDestructive
-                        ? theme.colorScheme.error
-                        : theme.iconTheme.color,
-                  ),
-                  const SizedBox(width: 12),
-                  Text(
-                    action.label,
-                    style: action.isDestructive
-                        ? TextStyle(color: theme.colorScheme.error)
-                        : null,
-                  ),
-                ],
-              ),
-            ),
-          )
-          .toList();
-
-      const menuScreenPadding = 8.0; // Matches Flutter's internal padding.
-      final menuHeight = menuItems.fold<double>(
-        menuScreenPadding * 2,
-        (prev, entry) => prev + entry.height,
-      );
-      final keyboardTop = size.height - keyboardHeight - menuScreenPadding;
-      var menuTop = local.dy;
-
-      if (keyboardHeight > 0 &&
-          (menuTop + menuHeight) > math.max(menuScreenPadding, keyboardTop)) {
-        menuTop = math.max(menuScreenPadding, keyboardTop - menuHeight);
-      }
-
-      result = await showMenu<_MessageAction>(
-        context: context,
-        useRootNavigator: true,
-        position: RelativeRect.fromLTRB(
-          local.dx,
-          menuTop,
-          size.width - local.dx,
-          size.height - menuTop,
-        ),
-        requestFocus: false,
-        items: menuItems,
-      );
-    }
+    final route = _ContextMenuRoute(
+      position: local,
+      actions: menuActions,
+      barrierLabel: MaterialLocalizations.of(context).menuDismissLabel,
+    );
+    ModalRoute.of(context)?.popped.whenComplete(() {
+      if (route.isActive) route.navigator?.removeRoute(route);
+    });
+    final result = await Navigator.of(context, rootNavigator: true).push(route);
     if (!context.mounted) return;
     switch (result) {
       case _MessageAction.reply:
@@ -239,38 +177,6 @@ class Message extends StatelessWidget {
       case null:
         break;
     }
-  }
-
-  Future<_MessageAction?> _showContextMenuOverlay({
-    required BuildContext context,
-    required RenderBox overlay,
-    required Offset localPosition,
-    required double keyboardHeight,
-    required List<_ContextMenuAction> actions,
-  }) {
-    final completer = Completer<_MessageAction?>();
-    late final OverlayEntry entry;
-
-    void dismiss([_MessageAction? action]) {
-      if (completer.isCompleted) return;
-      completer.complete(action);
-      entry.remove();
-    }
-
-    entry = OverlayEntry(
-      builder: (context) => _ContextMenuOverlay(
-        position: localPosition,
-        overlaySize: overlay.size,
-        keyboardHeight: keyboardHeight,
-        actions: actions,
-        onSelected: dismiss,
-        onDismiss: () => dismiss(null),
-      ),
-    );
-
-    Overlay.of(context, rootOverlay: true).insert(entry);
-    ModalRoute.of(context)?.popped.whenComplete(dismiss);
-    return completer.future;
   }
 
   @override
@@ -1194,84 +1100,94 @@ class _ContextMenuAction {
   });
 }
 
-class _ContextMenuOverlay extends StatelessWidget {
+class _ContextMenuRoute extends PopupRoute<_MessageAction> {
   final Offset position;
-  final Size overlaySize;
-  final double keyboardHeight;
   final List<_ContextMenuAction> actions;
-  final ValueChanged<_MessageAction> onSelected;
-  final VoidCallback onDismiss;
 
-  const _ContextMenuOverlay({
+  _ContextMenuRoute({
     required this.position,
-    required this.overlaySize,
-    required this.keyboardHeight,
     required this.actions,
-    required this.onSelected,
-    required this.onDismiss,
-  });
+    required this.barrierLabel,
+  }) : super(requestFocus: false);
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final maxHeight = math.max(0.0, overlaySize.height - keyboardHeight - 16);
+  Color? get barrierColor => null;
 
-    return Material(
-      type: MaterialType.transparency,
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: onDismiss,
-              onSecondaryTap: onDismiss,
-            ),
+  @override
+  bool get barrierDismissible => true;
+
+  @override
+  final String? barrierLabel;
+
+  @override
+  Duration get transitionDuration => const Duration(milliseconds: 150);
+
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) => FadeTransition(
+    opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
+    child: child,
+  );
+
+  @override
+  Widget buildPage(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+  ) {
+    final theme = Theme.of(context);
+    final keyboardHeight = MediaQuery.viewInsetsOf(context).bottom;
+    final maxHeight = math.max(
+      0.0,
+      MediaQuery.sizeOf(context).height - keyboardHeight - 16,
+    );
+
+    return CustomSingleChildLayout(
+      delegate: _ContextMenuLayoutDelegate(
+        position: position,
+        keyboardHeight: keyboardHeight,
+      ),
+      child: Material(
+        elevation: 8,
+        borderRadius: BorderRadius.circular(12),
+        color: theme.colorScheme.surface,
+        clipBehavior: Clip.hardEdge,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minWidth: 200,
+            maxWidth: 280,
+            maxHeight: maxHeight,
           ),
-          CustomSingleChildLayout(
-            delegate: _ContextMenuLayoutDelegate(
-              position: position,
-              keyboardHeight: keyboardHeight,
-            ),
-            child: Material(
-              elevation: 8,
-              borderRadius: BorderRadius.circular(12),
-              color: theme.colorScheme.surface,
-              clipBehavior: Clip.hardEdge,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minWidth: 200,
-                  maxWidth: 280,
-                  maxHeight: maxHeight,
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            children: [
+              for (final action in actions)
+                ListTile(
+                  dense: true,
+                  visualDensity: VisualDensity.compact,
+                  leading: Icon(
+                    action.icon,
+                    color: action.isDestructive
+                        ? theme.colorScheme.error
+                        : null,
+                  ),
+                  title: Text(
+                    action.label,
+                    maxLines: 1,
+                    style: action.isDestructive
+                        ? TextStyle(color: theme.colorScheme.error)
+                        : null,
+                  ),
+                  onTap: () => Navigator.of(context).pop(action.action),
                 ),
-                child: ListView(
-                  shrinkWrap: true,
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  children: [
-                    for (final action in actions)
-                      ListTile(
-                        dense: true,
-                        visualDensity: VisualDensity.compact,
-                        leading: Icon(
-                          action.icon,
-                          color: action.isDestructive
-                              ? theme.colorScheme.error
-                              : null,
-                        ),
-                        title: Text(
-                          action.label,
-                          maxLines: 1,
-                          style: action.isDestructive
-                              ? TextStyle(color: theme.colorScheme.error)
-                              : null,
-                        ),
-                        onTap: () => onSelected(action.action),
-                      ),
-                  ],
-                ),
-              ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

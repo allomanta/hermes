@@ -2,11 +2,14 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hermes/config/setting_keys.dart';
 import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/pages/chat/events/message.dart';
+import 'package:hermes/widgets/interface_scale.dart';
 import 'package:hermes/widgets/matrix.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -134,49 +137,114 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets(
-    'the Android keyboard menu stays above the keyboard and closes with the chat',
-    (tester) async {
+  double keyboardTop(WidgetTester tester) =>
+      (tester.view.physicalSize.height - tester.view.viewInsets.bottom) /
+      tester.view.devicePixelRatio;
+
+  double menuBottom(WidgetTester tester) => tester
+      .getRect(
+        find.ancestor(
+          of: find.widgetWithText(ListTile, 'Delete'),
+          matching: find.byType(ListView),
+        ),
+      )
+      .bottom;
+
+  Future<void> openMenu(WidgetTester tester) async {
+    await tester.tap(find.text('Hello'));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete'), findsOneWidget);
+  }
+
+  testWidgets('back closes the menu and leaving the chat removes it', (
+    tester,
+  ) async {
+    final client = await _client();
+    await tester.pumpWidget(_app(client, const Scaffold(body: Text('Chats'))));
+    await tester.pumpAndSettle();
+    final navigator = Navigator.of(tester.element(find.text('Chats')));
+    final chat = MaterialPageRoute<void>(
+      builder: (_) => Scaffold(
+        body: _message(
+          tester,
+          client,
+          allowedActions: () => (pin: false, edit: true, redact: true),
+        ),
+      ),
+    );
+    unawaited(navigator.push(chat));
+    await tester.pumpAndSettle();
+
+    await openMenu(tester);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Delete'), findsNothing);
+    expect(find.text('Hello'), findsOneWidget);
+
+    await openMenu(tester);
+    navigator.removeRoute(chat);
+    await tester.pumpAndSettle();
+    expect(find.text('Chats'), findsOneWidget);
+    expect(find.text('Delete'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final scale in [0.8, 1.2]) {
+    testWidgets('the menu stays above the keyboard at ${scale}x scale', (
+      tester,
+    ) async {
       final client = await _client();
+      await AppSettings.interfaceScale.setItem(scale);
       tester.view.viewInsets = const FakeViewPadding(bottom: 900);
       addTearDown(tester.view.resetViewInsets);
-      debugDefaultTargetPlatformOverride = TargetPlatform.android;
 
       await tester.pumpWidget(
-        _app(client, const Scaffold(body: Text('Chats'))),
+        InterfaceScale(
+          child: _app(
+            client,
+            Scaffold(
+              body: Align(
+                alignment: Alignment.bottomCenter,
+                child: _message(
+                  tester,
+                  client,
+                  allowedActions: () => (pin: true, edit: true, redact: true),
+                ),
+              ),
+            ),
+          ),
+        ),
       );
       await tester.pumpAndSettle();
-      Navigator.of(tester.element(find.text('Chats'))).push(
-        MaterialPageRoute<void>(
-          builder: (_) => Scaffold(
-            body: _message(
+      await openMenu(tester);
+      expect(menuBottom(tester), lessThanOrEqualTo(keyboardTop(tester)));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('the menu follows the keyboard while it is open', (tester) async {
+    final client = await _client();
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpWidget(
+      _app(
+        client,
+        Scaffold(
+          body: Align(
+            alignment: Alignment.bottomCenter,
+            child: _message(
               tester,
               client,
               allowedActions: () => (pin: false, edit: true, redact: true),
             ),
           ),
         ),
-      );
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.text('Hello'));
-      await tester.pumpAndSettle();
-      final screenHeight =
-          tester.view.physicalSize.height / tester.view.devicePixelRatio;
-      final keyboardHeight =
-          tester.view.viewInsets.bottom / tester.view.devicePixelRatio;
-      expect(find.text('Delete'), findsOneWidget);
-      expect(
-        tester.getRect(find.widgetWithText(ListTile, 'Delete')).bottom,
-        lessThanOrEqualTo(screenHeight - keyboardHeight),
-      );
-
-      Navigator.of(tester.element(find.text('Hello'))).pop();
-      await tester.pumpAndSettle();
-      expect(find.text('Chats'), findsOneWidget);
-      expect(find.text('Delete'), findsNothing);
-      debugDefaultTargetPlatformOverride = null;
-      expect(tester.takeException(), isNull);
-    },
-  );
+      ),
+    );
+    await tester.pumpAndSettle();
+    await openMenu(tester);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 900);
+    await tester.pumpAndSettle();
+    expect(menuBottom(tester), lessThanOrEqualTo(keyboardTop(tester)));
+    expect(tester.takeException(), isNull);
+  });
 }
