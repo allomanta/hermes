@@ -219,15 +219,14 @@ class ChatEventList extends StatelessWidget {
                   animateIn: animateIn,
                   onReply: () => controller.replyAction(replyTo: event),
                   onForward: () => controller.forwardEventsAction([event]),
-                  onPin: controller.canPinEvent(event)
-                      ? () => controller.pinEvent(event)
-                      : null,
-                  onRedact: controller.canRedactEvent(event)
-                      ? () => controller.redactEventsAction([event])
-                      : null,
-                  onEdit: controller.canEditEvent(event)
-                      ? () => controller.editEventAction(event)
-                      : null,
+                  onPin: () => controller.pinEvent(event),
+                  onRedact: () => controller.redactEventsAction([event]),
+                  onEdit: () => controller.editEventAction(event),
+                  allowedActions: () => (
+                    pin: controller.canPinEvent(event),
+                    edit: controller.canEditEvent(event),
+                    redact: controller.canRedactEvent(event),
+                  ),
                   onCopy: () => controller.copyEventsAction([event]),
                   onInfoTab: controller.showEventInfo,
                   onMention: () => controller.sendController.text +=
