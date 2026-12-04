@@ -75,6 +75,9 @@ class StickerPickerDialogState extends State<StickerPickerDialog> {
 
     final stickerPacks = widget.room.getImagePacks(widget.usage);
     final packSlugs = stickerPacks.keys.toList();
+    final appBarHeight = packSlugs.isEmpty
+        ? kToolbarHeight * 0.8
+        : kToolbarHeight * 1.6;
     _packKeys.removeWhere((slug, _) => !stickerPacks.containsKey(slug));
 
     // ignore: prefer_function_declarations_over_variables
@@ -167,7 +170,7 @@ class StickerPickerDialogState extends State<StickerPickerDialog> {
                       packIndex == packSlugs.length - 1 &&
                           !(searchFilter?.isNotEmpty ?? false)
                       ? (packConstraints.viewportMainAxisExtent -
-                                kToolbarHeight * 2 -
+                                appBarHeight -
                                 (endConstraints.precedingScrollExtent -
                                     packConstraints.precedingScrollExtent))
                             .clamp(0.0, double.infinity)
@@ -210,9 +213,7 @@ class StickerPickerDialogState extends State<StickerPickerDialog> {
                   scrolledUnderElevation: 0,
                   automaticallyImplyLeading: false,
                   backgroundColor: theme.colorScheme.onInverseSurface,
-                  toolbarHeight: packSlugs.isEmpty
-                      ? kToolbarHeight * 0.8
-                      : kToolbarHeight * 1.6,
+                  toolbarHeight: appBarHeight,
                   title: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
