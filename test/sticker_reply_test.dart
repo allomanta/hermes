@@ -209,6 +209,7 @@ void main() {
       );
       expect(controller.replyEvent, isNull);
       expect(controller.cancelledReplies, reply ? 1 : 0);
+      expect(controller.showEmojiPicker, isTrue);
     });
   }
 

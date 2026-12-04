@@ -151,6 +151,15 @@ void main() {
     variant: TargetPlatformVariant.only(TargetPlatform.macOS),
   );
 
+  testWidgets('desktop focuses sticker search when the picker opens', (
+    tester,
+  ) async {
+    await _mountPicker(tester, _Room());
+    final field = tester.widget<TextField>(find.byType(TextField));
+    expect(field.focusNode?.hasFocus, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('large packs load visible stickers and reuse them on return', (
     tester,
   ) async {
