@@ -3,11 +3,53 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hermes/utils/search_index/message_search_index.dart';
 import 'package:hermes/utils/search_index/message_search_indexer.dart';
+import 'package:matrix/encryption.dart';
+import 'package:matrix/encryption/utils/session_key.dart';
 import 'package:matrix/matrix.dart';
 import 'package:matrix/src/utils/cached_stream_controller.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+class _Session extends Fake implements SessionKey {
+  @override
+  bool get isValid => true;
+}
+
+class _KeyManager extends Fake implements KeyManager {
+  final known = <String>{};
+
+  @override
+  Future<SessionKey?> loadInboundGroupSession(
+    String roomId,
+    String sessionId,
+  ) async => known.contains(sessionId) ? _Session() : null;
+}
+
+class _Encryption extends Fake implements Encryption {
+  @override
+  final _KeyManager keyManager = _KeyManager();
+  final decrypted = <String, Event>{};
+  int decryptions = 0;
+
+  @override
+  Event decryptRoomEventSync(Event event) {
+    decryptions++;
+    return decrypted[event.eventId] ?? event;
+  }
+}
+
+class _Database extends Fake implements DatabaseApi {
+  final events = <String, Event>{};
+
+  @override
+  Future<Event?> getEventById(String eventId, Room room) async =>
+      events[eventId];
+}
+
 class _Client extends Fake implements Client {
+  @override
+  Encryption? encryption;
+  @override
+  final _Database database = _Database();
   @override
   final onTimelineEvent = CachedStreamController<Event>();
   @override
@@ -479,5 +521,103 @@ void main() {
 
     await indexer.dispose();
     expect(MessageSearchIndexer.of(client), isNull);
+  });
+
+  group('late decryption', () {
+    late Database db;
+    late MessageSearchIndex index;
+    late _Client client;
+    late _Encryption encryption;
+    late Room room;
+
+    Event encrypted(String id, String session) => Event(
+      content: {
+        'algorithm': 'm.megolm.v1.aes-sha2',
+        'session_id': session,
+        'msgtype': MessageTypes.BadEncrypted,
+        'body': 'unknown session',
+      },
+      type: EventTypes.Encrypted,
+      eventId: id,
+      senderId: '@alice:x',
+      originServerTs: DateTime.fromMillisecondsSinceEpoch(1000),
+      room: room,
+    );
+
+    Event plain(String id, String body) => Event(
+      content: {'msgtype': 'm.text', 'body': body},
+      type: EventTypes.Message,
+      eventId: id,
+      senderId: '@alice:x',
+      originServerTs: DateTime.fromMillisecondsSinceEpoch(1000),
+      room: room,
+    );
+
+    Future<List<String>> ids(String query) async => [
+      for (final hit in await index.search(query)) hit.eventId,
+    ];
+
+    setUp(() async {
+      db = await createDatabaseFactoryFfi().openDatabase(inMemoryDatabasePath);
+      index = (await MessageSearchIndex.open(db))!;
+      encryption = _Encryption();
+      client = _Client()..encryption = encryption;
+      room = Room(id: '!secret:x', client: client);
+      client.roomsById[room.id] = room;
+    });
+    tearDown(() => db.close());
+
+    test('remembers undecryptable messages by session', () {
+      expect(
+        MessageSearchIndexer.changeFor(encrypted(r'$e', 's1')),
+        isA<PendingDecryption>()
+            .having((change) => change.sessionId, 'sessionId', 's1')
+            .having((change) => change.roomId, 'roomId', '!secret:x'),
+      );
+    });
+
+    test('indexes a message once its key arrives', () async {
+      final indexer = MessageSearchIndexer(client, index);
+      client.onTimelineEvent.add(encrypted(r'$e', 's1'));
+      await Future<void>.delayed(Duration.zero);
+      await indexer.flush();
+      expect(await index.pendingEvents(room.id, 's1'), [r'$e']);
+
+      client.database.events[r'$e'] = encrypted(r'$e', 's1');
+      encryption.decrypted[r'$e'] = plain(r'$e', 'secret plan');
+      room.onSessionKeyReceived.add('s2');
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(await ids('secret'), isEmpty);
+
+      encryption.keyManager.known.add('s1');
+      room.onSessionKeyReceived.add('s1');
+      for (var i = 0; i < 50 && (await ids('secret')).isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(await ids('secret'), [r'$e']);
+      expect(await index.pendingEvents(room.id, 's1'), isEmpty);
+      await indexer.dispose();
+    });
+
+    test('startup only decrypts sessions whose keys are stored', () async {
+      await index.claim('@me:x');
+      await index.setMeta('stored_events_done', '1');
+      await index.apply([
+        PendingDecryption(eventId: r'$a', roomId: room.id, sessionId: 'known'),
+        PendingDecryption(eventId: r'$b', roomId: room.id, sessionId: 'lost'),
+      ]);
+      client.database.events
+        ..[r'$a'] = encrypted(r'$a', 'known')
+        ..[r'$b'] = encrypted(r'$b', 'lost');
+      encryption.decrypted
+        ..[r'$a'] = plain(r'$a', 'found words')
+        ..[r'$b'] = plain(r'$b', 'lost words');
+      encryption.keyManager.known.add('known');
+
+      await MessageSearchIndexer(client, index).indexStoredEvents();
+      expect(await ids('words'), [r'$a']);
+      expect(await index.pendingEvents(room.id, 'lost'), [r'$b']);
+      expect(encryption.decryptions, 1);
+    });
   });
 }

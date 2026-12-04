@@ -33,6 +33,7 @@ class MessageSearchIndexer {
   final MessageSearchIndex index;
   late final List<StreamSubscription<Object>> _subscriptions;
   final _pending = <MessageSearchChange>[];
+  final _keySubscriptions = <String, StreamSubscription<String>>{};
   Timer? _flushTimer;
   Future<void> _writing = Future.value();
   bool _disposed = false;
@@ -56,8 +57,47 @@ class MessageSearchIndexer {
   void add(Event event) {
     final change = changeFor(event);
     if (change == null) return;
-    _pending.add(change);
+    _queue(change);
     _flushTimer ??= Timer(flushDelay, flush);
+  }
+
+  void _queue(MessageSearchChange change) {
+    _pending.add(change);
+    if (change is PendingDecryption) _watchRoom(change.roomId);
+  }
+
+  void _watchRoom(String roomId) {
+    if (_disposed || _keySubscriptions.containsKey(roomId)) return;
+    final room = client.getRoomById(roomId);
+    if (room == null) return;
+    _keySubscriptions[roomId] = room.onSessionKeyReceived.stream.listen(
+      (sessionId) => unawaited(_retryDecryption(room, sessionId)),
+    );
+  }
+
+  Future<void> _retryDecryption(Room room, String sessionId) async {
+    try {
+      final encryption = client.encryption;
+      if (_disposed || encryption == null) return;
+      final session = await encryption.keyManager.loadInboundGroupSession(
+        room.id,
+        sessionId,
+      );
+      if (session?.isValid != true) return;
+      for (final eventId in await index.pendingEvents(room.id, sessionId)) {
+        if (_disposed) return;
+        final event = await client.database.getEventById(eventId, room);
+        if (event == null) {
+          _queue(RemoveMessage(eventId));
+          continue;
+        }
+        final change = changeFor(encryption.decryptRoomEventSync(event));
+        if (change != null && change is! PendingDecryption) _queue(change);
+      }
+      await flush();
+    } catch (e, s) {
+      Logs().w('Unable to index messages decrypted later', e, s);
+    }
   }
 
   Future<void> flush() {
@@ -89,6 +129,12 @@ class MessageSearchIndexer {
               .map((room) => room.id),
         );
       }
+      for (final pending in await index.pendingSessions()) {
+        final room = client.getRoomById(pending.roomId);
+        if (room == null) continue;
+        _watchRoom(room.id);
+        await _retryDecryption(room, pending.sessionId);
+      }
       if (await index.getMeta(_storedEventsDone) != null) return;
       var cursor = await index.getMeta(_storedEventsCursor);
       while (!_disposed) {
@@ -102,7 +148,7 @@ class MessageSearchIndexer {
         }
         for (final row in rows) {
           final change = _storedEventChange(row.key, row.json);
-          if (change != null) _pending.add(change);
+          if (change != null) _queue(change);
         }
         await flush();
         cursor = rows.last.key;
@@ -131,9 +177,13 @@ class MessageSearchIndexer {
   Future<void> dispose({bool discardPending = false}) async {
     _disposed = true;
     if (identical(_attached[client], this)) _attached.remove(client);
-    for (final subscription in _subscriptions) {
+    for (final subscription in [
+      ..._subscriptions,
+      ..._keySubscriptions.values,
+    ]) {
       await subscription.cancel();
     }
+    _keySubscriptions.clear();
     await _storedEvents;
     if (discardPending) {
       _flushTimer?.cancel();
@@ -175,6 +225,17 @@ class MessageSearchIndexer {
     if (event.type == EventTypes.Redaction) {
       final redacts = event.redacts ?? event.content.tryGet<String>('redacts');
       return redacts == null ? null : RemoveMessage(redacts);
+    }
+    if (event.type == EventTypes.Encrypted) {
+      if (event.redacted) return RemoveMessage(event.eventId);
+      final sessionId = event.content.tryGet<String>('session_id');
+      return sessionId == null
+          ? null
+          : PendingDecryption(
+              eventId: event.eventId,
+              roomId: event.room.id,
+              sessionId: sessionId,
+            );
     }
     if (event.type != EventTypes.Message) return null;
     if (event.redacted) return RemoveMessage(event.eventId);

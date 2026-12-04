@@ -52,6 +52,15 @@ class RemoveRoom extends MessageSearchChange {
   const RemoveRoom(this.roomId);
 }
 
+class PendingDecryption extends MessageSearchChange {
+  final String eventId, roomId, sessionId;
+  const PendingDecryption({
+    required this.eventId,
+    required this.roomId,
+    required this.sessionId,
+  });
+}
+
 typedef MessageSearchHit = ({
   int id,
   String eventId,
@@ -91,10 +100,11 @@ class MessageSearchIndex {
 
   final Database _db;
 
-  static const schemaVersion = 5;
+  static const schemaVersion = 6;
   static const messagesTable = 'hermes_search_messages';
   static const ftsTable = 'hermes_search_messages_fts';
   static const linksTable = 'hermes_search_links';
+  static const pendingTable = 'hermes_search_pending';
   static const _metaTable = 'hermes_search_meta';
   static const storedEventsTable = 'box_events';
   static const _ownerKey = 'owner';
@@ -126,11 +136,39 @@ class MessageSearchIndex {
     await _migrate(_db);
   }
 
-  Future<void> retainRooms(Iterable<String> roomIds) => _db.delete(
-    messagesTable,
-    where: 'room_id NOT IN (SELECT value FROM json_each(?))',
-    whereArgs: [jsonEncode(roomIds.toList())],
-  );
+  Future<void> retainRooms(Iterable<String> roomIds) async {
+    final rooms = jsonEncode(roomIds.toList());
+    for (final table in [messagesTable, pendingTable]) {
+      await _db.delete(
+        table,
+        where: 'room_id NOT IN (SELECT value FROM json_each(?))',
+        whereArgs: [rooms],
+      );
+    }
+  }
+
+  Future<List<({String roomId, String sessionId})>> pendingSessions() async {
+    final rows = await _db.rawQuery(
+      'SELECT DISTINCT room_id, session_id FROM $pendingTable',
+    );
+    return [
+      for (final row in rows)
+        (
+          roomId: row['room_id'] as String,
+          sessionId: row['session_id'] as String,
+        ),
+    ];
+  }
+
+  Future<List<String>> pendingEvents(String roomId, String sessionId) async {
+    final rows = await _db.query(
+      pendingTable,
+      columns: ['event_id'],
+      where: 'room_id = ? AND session_id = ?',
+      whereArgs: [roomId, sessionId],
+    );
+    return [for (final row in rows) row['event_id'] as String];
+  }
 
   Future<void> claim(String userId) async {
     final owner = await getMeta(_ownerKey);
@@ -163,6 +201,7 @@ class MessageSearchIndex {
     ]) {
       await txn.execute('DROP TRIGGER IF EXISTS ${messagesTable}_$suffix');
     }
+    await txn.execute('DROP TABLE IF EXISTS $pendingTable');
     await txn.execute('DROP TABLE IF EXISTS $linksTable');
     await txn.execute('DROP TABLE IF EXISTS $ftsTable');
     await txn.execute('DROP TABLE IF EXISTS $messagesTable');
@@ -261,6 +300,16 @@ class MessageSearchIndex {
         DELETE FROM $linksTable WHERE message_id = old.id;
         $insertLinks
       END''');
+    await txn.execute('''
+      CREATE TABLE $pendingTable (
+        event_id TEXT PRIMARY KEY,
+        room_id TEXT NOT NULL,
+        session_id TEXT NOT NULL
+      )''');
+    await txn.execute(
+      'CREATE INDEX ${pendingTable}_session '
+      'ON $pendingTable (room_id, session_id)',
+    );
     await txn.insert(_metaTable, {
       'key': 'schema_version',
       'value': '$schemaVersion',
@@ -313,6 +362,11 @@ class MessageSearchIndex {
               change.originServerTs,
             ],
           );
+          batch.delete(
+            pendingTable,
+            where: 'event_id = ?',
+            whereArgs: [change.eventId],
+          );
         case IndexEdit():
           batch.rawInsert(
             '''
@@ -350,7 +404,17 @@ class MessageSearchIndex {
               change.editEventId,
             ],
           );
+          batch.delete(
+            pendingTable,
+            where: 'event_id = ?',
+            whereArgs: [change.editEventId],
+          );
         case RemoveMessage():
+          batch.delete(
+            pendingTable,
+            where: 'event_id = ?',
+            whereArgs: [change.eventId],
+          );
           batch.delete(
             messagesTable,
             where: 'event_id = ?',
@@ -377,6 +441,17 @@ class MessageSearchIndex {
             where: 'room_id = ?',
             whereArgs: [change.roomId],
           );
+          batch.delete(
+            pendingTable,
+            where: 'room_id = ?',
+            whereArgs: [change.roomId],
+          );
+        case PendingDecryption():
+          batch.insert(pendingTable, {
+            'event_id': change.eventId,
+            'room_id': change.roomId,
+            'session_id': change.sessionId,
+          }, conflictAlgorithm: ConflictAlgorithm.ignore);
       }
     }
     await batch.commit(noResult: true);
