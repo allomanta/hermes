@@ -2674,7 +2674,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "newPassphraseDescription": "FluffyChat usa cifrado de extremo a extremo. Para no perder tus mensajes, elige una frase de contraseña segura que proteja tu identidad criptográfica y la copia de seguridad de tus mensajes cifrados.",
+    "newPassphraseDescription": "Hermes usa cifrado de extremo a extremo. Para no perder tus mensajes, elige una frase de contraseña segura que proteja tu identidad criptográfica y la copia de seguridad de tus mensajes cifrados.",
     "@newPassphraseDescription": {
         "type": "String",
         "placeholders": {}
