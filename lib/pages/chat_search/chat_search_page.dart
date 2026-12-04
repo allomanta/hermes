@@ -8,6 +8,8 @@ import 'dart:async';
 import 'package:hermes/pages/chat_search/chat_search_history.dart';
 import 'package:hermes/pages/chat_search/chat_search_view.dart';
 import 'package:hermes/utils/matrix_sdk_extensions/event_links_extension.dart';
+import 'package:hermes/utils/search_index/message_search_index.dart';
+import 'package:hermes/utils/search_index/message_search_indexer.dart';
 import 'package:hermes/widgets/matrix.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -26,6 +28,7 @@ class ChatSearchState {
   final eventIds = <String>{};
   ChatSearchHistory? history;
   int localOffset = 0;
+  int indexOffset = 0;
   bool localLoaded = false;
   String? nextBatch;
   DateTime? searchedUntil;
@@ -109,26 +112,33 @@ class ChatSearchController extends State<ChatSearchPage>
     int index,
     String query,
   ) {
-    final normalizedQuery = query.toLowerCase();
+    final words = query.toLowerCase().split(RegExp(r'\s+'));
+    _addResults(
+      state,
+      events.where((event) {
+        if (event.type != EventTypes.Message || event.redacted) return false;
+        final body = index == 0 ? event.plaintextBody.toLowerCase() : '';
+        return switch (index) {
+          0 => words.every(body.contains),
+          1 => {
+            MessageTypes.Image,
+            MessageTypes.Video,
+          }.contains(event.messageType),
+          2 =>
+            event.messageType == MessageTypes.File ||
+                (event.messageType == MessageTypes.Audio &&
+                    !event.content.containsKey('org.matrix.msc3245.voice')),
+          3 => event.sharedLinks.isNotEmpty,
+          _ => false,
+        };
+      }),
+    );
+  }
+
+  void _addResults(ChatSearchState state, Iterable<Event> events) {
     setState(() {
       state.events.addAll(
-        events.where((event) {
-          if (event.type != EventTypes.Message || event.redacted) return false;
-          final matches = switch (index) {
-            0 => event.plaintextBody.toLowerCase().contains(normalizedQuery),
-            1 => {
-              MessageTypes.Image,
-              MessageTypes.Video,
-            }.contains(event.messageType),
-            2 =>
-              event.messageType == MessageTypes.File ||
-                  (event.messageType == MessageTypes.Audio &&
-                      !event.content.containsKey('org.matrix.msc3245.voice')),
-            3 => event.sharedLinks.isNotEmpty,
-            _ => false,
-          };
-          return matches && state.eventIds.add(event.eventId);
-        }),
+        events.where((event) => state.eventIds.add(event.eventId)),
       );
       state.events.sort((a, b) => b.originServerTs.compareTo(a.originServerTs));
     });
@@ -161,6 +171,32 @@ class ChatSearchController extends State<ChatSearchPage>
       if (state.history == null) {
         state.history = _history ??= ChatSearchHistory(searchRoom);
         state.nextBatch = state.history!.initialCursor;
+      }
+      final searchIndex = index == 0
+          ? MessageSearchIndex.forClient(searchRoom.client.clientName)
+          : null;
+      if (searchIndex != null && !state.localLoaded) {
+        final hits = await Future.any<List<MessageSearchHit>>([
+          searchIndex.search(
+            query,
+            roomId: searchRoom.id,
+            offset: state.indexOffset,
+            limit: resultsPerPage + 1,
+          ),
+          cancellation.future.then((_) => <MessageSearchHit>[]),
+        ]);
+        if (!_isCurrent(index, state, searchRoom, generation)) return;
+        final page = hits.take(resultsPerPage).toList();
+        state.indexOffset += page.length;
+        state.localLoaded = hits.length <= resultsPerPage;
+        state.endReached = state.localLoaded && state.nextBatch == null;
+        if (page.isNotEmpty) {
+          state.searchedUntil = DateTime.fromMillisecondsSinceEpoch(
+            page.last.originServerTs,
+          );
+        }
+        _addResults(state, [for (final hit in page) hit.toEvent(searchRoom)]);
+        if (!state.localLoaded || state.endReached) return;
       }
       for (
         var page = 0;
@@ -209,6 +245,8 @@ class ChatSearchController extends State<ChatSearchPage>
           ),
         ]);
         if (!_isCurrent(index, state, searchRoom, generation)) return;
+        final indexer = MessageSearchIndexer.of(searchRoom.client);
+        if (indexer != null) result.events.forEach(indexer.add);
         _appendResults(state, result.events, index, query);
         state.visitedCursors.add(cursor);
         final next = result.nextBatch;
