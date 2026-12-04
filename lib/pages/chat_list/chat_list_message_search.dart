@@ -67,16 +67,7 @@ class _ChatListMessageSearchState extends State<ChatListMessageSearch> {
         for (final hit in hits.take(_visibleCount))
           if (client.getRoomById(hit.roomId) case final room?
               when !room.isSpace && room.membership == Membership.join)
-            Event(
-              content: {'msgtype': hit.msgtype, 'body': hit.body},
-              type: EventTypes.Message,
-              eventId: hit.eventId,
-              senderId: hit.sender,
-              originServerTs: DateTime.fromMillisecondsSinceEpoch(
-                hit.originServerTs,
-              ),
-              room: room,
-            ),
+            hit.toEvent(room),
       ];
       setState(() {
         _events = events;

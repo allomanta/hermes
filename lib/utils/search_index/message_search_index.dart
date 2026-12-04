@@ -52,6 +52,17 @@ typedef MessageSearchHit = ({
   String body,
 });
 
+extension MessageSearchHitEvent on MessageSearchHit {
+  Event toEvent(Room room) => Event(
+    content: {'msgtype': msgtype, 'body': body},
+    type: EventTypes.Message,
+    eventId: eventId,
+    senderId: sender,
+    originServerTs: DateTime.fromMillisecondsSinceEpoch(originServerTs),
+    room: room,
+  );
+}
+
 class MessageSearchIndex {
   MessageSearchIndex._(this._db);
 
@@ -232,6 +243,7 @@ class MessageSearchIndex {
     String? roomId,
     int? before,
     int limit = 50,
+    int offset = 0,
   }) async {
     final match = matchExpression(query);
     if (match == null) return [];
@@ -244,8 +256,8 @@ class MessageSearchIndex {
         ${roomId != null ? 'AND m.room_id = ?' : ''}
         ${before != null ? 'AND m.origin_server_ts < ?' : ''}
       ORDER BY m.origin_server_ts DESC
-      LIMIT ?''',
-      [match, ?roomId, ?before, limit],
+      LIMIT ? OFFSET ?''',
+      [match, ?roomId, ?before, limit, offset],
     );
     return [
       for (final row in rows)
