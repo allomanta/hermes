@@ -26,11 +26,14 @@ Added features on top of upstream that need to be maintained through any merges 
 - Sticker picker stays open when typing on desktop and search grabs focus after opening [c5b472823, 812dabb4c, 9c2dd20e3]
 - Add toggle to switch a chat between a group and direct chat [c2fb42020, 43723c09c]
 - Some backfill options to copy the entire state locally for a faster scrolling/searching etc [d52bc0438, 02ace7168]
+    - One loop for a room and for all chats, a Cancel button, and timelines are always released [bf3b70fc3]
 - j/k shortcuts for image scrolling [33c315829]
 - Direct share integration for android [1b0b9854c, 98a65e87d, 24b253b30]
     - Shortcuts are refreshed only when a sync touches a shared chat, looked up by ID, and compared without the avatar bytes; one serialized publisher [b48497e04, c638d9553, 38f017122]
 - Local full-text message search index (SQLCipher FTS5) fed by live syncs, push-handled events and a resumable history migration; follows edits and redactions
     - Chat-list search, the in-chat Messages tab and the Gallery/Files/Links tabs read the index first and fall back to the server
+    - The Files and Links tabs share the search field: files match their name or caption, links their address, label or message text [cf7fc7af8]
+- Gallery cells fill the grid with 2px gaps and keep the jump-to-message button on the image; videos show a play icon and never download just for a preview [d6742532b]
 - Bridged GIF videos (mautrix `fi.mau.gif`/`fi.mau.autoplay`) play inline, muted and looping when autoplay and timeline thumbnails are on; the viewer respects `fi.mau.loop` and `fi.mau.hide_controls` [8296c07e3]
 - Markdown tweaks [4caf7c224, 2eb0c4658, d6c5c6196]
     - Preserve literal angle brackets in outgoing inline and fenced code without double escaping
@@ -58,6 +61,7 @@ Added features on top of upstream that need to be maintained through any merges 
 - Login layout spacing tweaks, was off on some devices for me [2bc689cd5]
 - Animated chat filter toggle and sliding space selection indicator [8cb8dcaa1, 5080efdde]
 - Compact chat input and emoji/sticker picker [059b6cc57, 393757b39]
+- The navigation rail scrollbar only appears while the rail scrolls [6ea084b66]
 
 ## Optimizations
 - Shared, bounded search-history cache across tabs and queries, with lazy gallery grids
