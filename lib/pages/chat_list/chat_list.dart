@@ -66,10 +66,6 @@ class ChatListController extends State<ChatList>
 
   StreamSubscription? _intentFileStreamSubscription;
   bool _receivingShareIntents = false;
-  StreamSubscription<void>? _androidShareSubscription;
-  bool _drainingShares = false;
-  bool _shareRefreshRequested = false;
-  (String, Object)? _activeShareClaim;
   final _shareDisposed = Completer<void>();
   ModalRoute<dynamic>? _incomingShareRoute;
   StreamSubscription<bool>? _directShareShortcutSubscription;
@@ -338,60 +334,22 @@ class ChatListController extends State<ChatList>
     return mounted && shown.isCompleted;
   }
 
-  Future<void> _drainAndroidShares() async {
-    if (!mounted ||
-        (WidgetsBinding.instance.lifecycleState != null &&
-            WidgetsBinding.instance.lifecycleState !=
-                AppLifecycleState.resumed)) {
-      return;
+  Future<bool> _handleAndroidShare(AndroidIncomingShare share) async {
+    if (share.error == null) {
+      return handleIncomingSharedMedia(share.files, target: share.target);
     }
-    if (_drainingShares) {
-      _shareRefreshRequested = true;
-      return;
-    }
-    _drainingShares = true;
-    _shareRefreshRequested = false;
-    try {
-      final shares = await AndroidIncomingShares.getPending();
-      for (final share in shares) {
-        if (!mounted) break;
-        final lease = AndroidIncomingShares.claim(share.id);
-        if (lease == null) continue;
-        _activeShareClaim = (share.id, lease);
-        try {
-          final handled =
-              share.error != null ||
-              await handleIncomingSharedMedia(
-                share.files,
-                target: share.target,
-              );
-          if (share.error != null && mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(L10n.of(context).oopsSomethingWentWrong)),
-            );
-            Logs().w('Unable to read Android share: ${share.error}');
-          }
-          if (handled && mounted) {
-            await AndroidIncomingShares.complete(share.id, lease);
-            await WidgetsBinding.instance.endOfFrame;
-          }
-        } finally {
-          AndroidIncomingShares.release(share.id, lease);
-          if (_activeShareClaim?.$2 == lease) _activeShareClaim = null;
-        }
-      }
-    } catch (e, s) {
-      Logs().w('Unable to receive Android share', e, s);
-    } finally {
-      _drainingShares = false;
-      if (mounted && _shareRefreshRequested) unawaited(_drainAndroidShares());
-    }
+    Logs().w('Unable to read Android share: ${share.error}');
+    if (!mounted) return false;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(L10n.of(context).oopsSomethingWentWrong)),
+    );
+    return true;
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && PlatformInfos.isAndroid) {
-      unawaited(_drainAndroidShares());
+      unawaited(AndroidIncomingShares.drain());
     }
   }
 
@@ -399,10 +357,7 @@ class ChatListController extends State<ChatList>
     if (!PlatformInfos.isMobile) return;
 
     if (PlatformInfos.isAndroid) {
-      _androidShareSubscription = AndroidIncomingShares.changes.listen(
-        (_) => unawaited(_drainAndroidShares()),
-      );
-      unawaited(_drainAndroidShares());
+      AndroidIncomingShares.attach(_handleAndroidShare);
     } else {
       // For sharing images coming from outside the app while the app is in the memory
       _intentFileStreamSubscription = ReceiveSharingIntent.instance
@@ -581,11 +536,7 @@ class ChatListController extends State<ChatList>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _shareDisposed.complete();
-    _androidShareSubscription?.cancel();
-    final claim = _activeShareClaim;
-    if (claim != null) {
-      AndroidIncomingShares.release(claim.$1, claim.$2, notify: true);
-    }
+    AndroidIncomingShares.detach(_handleAndroidShare);
     _intentDataStreamSubscription?.cancel();
     _intentFileStreamSubscription?.cancel();
     _callEventSubscription?.cancel();

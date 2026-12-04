@@ -100,7 +100,6 @@ void main() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   final calls = <MethodCall>[];
   var pending = <Map<String, Object?>>[];
-  var failAck = false;
 
   Map<String, Object?> packet(
     String id,
@@ -118,18 +117,26 @@ void main() {
   setUp(() {
     calls.clear();
     pending = [];
-    failAck = false;
     messenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call);
       if (call.method == 'getPendingShares') return pending;
       if (call.method == 'completeShare') {
-        if (failAck) throw PlatformException(code: 'detached');
         pending.removeWhere((share) => share['id'] == call.arguments);
       }
       return null;
     });
   });
   tearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+  void attach(AndroidShareHandler handler) {
+    AndroidIncomingShares.attach(handler);
+    addTearDown(() => AndroidIncomingShares.detach(handler));
+  }
+
+  List<Object?> completed() => calls
+      .where((call) => call.method == 'completeShare')
+      .map((call) => call.arguments)
+      .toList();
 
   test(
     'each queued payload stays paired with its own quick-share destination',
@@ -138,7 +145,12 @@ void main() {
         packet('pair-1', 'first', '!one', '/cache/1/photo.jpg'),
         packet('pair-2', 'second', '!two', '/cache/2/photo.jpg'),
       ];
-      final shares = await AndroidIncomingShares.getPending();
+      final shares = <AndroidIncomingShare>[];
+      attach((share) async {
+        shares.add(share);
+        return false;
+      });
+      await pumpEventQueue();
       expect(shares.map((share) => share.target?.clientName), [
         'first',
         'second',
@@ -152,53 +164,58 @@ void main() {
     },
   );
 
-  test(
-    'a disposed owner cannot release or acknowledge a replacement owner',
-    () async {
-      final old = AndroidIncomingShares.claim('handoff')!;
-      expect(AndroidIncomingShares.claim('handoff'), isNull);
-      AndroidIncomingShares.release('handoff', old);
-      final current = AndroidIncomingShares.claim('handoff')!;
-      AndroidIncomingShares.release('handoff', old);
-      await AndroidIncomingShares.complete('handoff', old);
-      expect(calls, isEmpty);
-      expect(AndroidIncomingShares.claim('handoff'), isNull);
-      await AndroidIncomingShares.complete('handoff', current);
-      expect(calls.single.arguments, 'handoff');
-      expect(AndroidIncomingShares.claim('handoff'), isNull);
-    },
-  );
+  test('a share arriving while another is shown is handled after it', () async {
+    pending = [packet('first', 'account', '!room', '/cache/1.jpg')];
+    final shown = Completer<bool>();
+    final handled = <String>[];
+    attach((share) {
+      handled.add(share.id);
+      return share.id == 'first' ? shown.future : Future.value(true);
+    });
+    await pumpEventQueue();
+    pending.add(packet('second', 'account', '!room', '/cache/2.jpg'));
+    unawaited(AndroidIncomingShares.drain());
+    await pumpEventQueue();
+    expect(handled, ['first']);
+    shown.complete(true);
+    await pumpEventQueue();
+    expect(handled, ['first', 'second']);
+    expect(completed(), ['first', 'second']);
+    expect(pending, isEmpty);
+  });
 
-  test(
-    'acknowledgement failure is retried without presenting a share twice',
-    () async {
-      pending = [packet('ack-retry', 'account', '!room', '/cache/photo.jpg')];
-      final lease = AndroidIncomingShares.claim('ack-retry')!;
-      failAck = true;
-      await expectLater(
-        AndroidIncomingShares.complete('ack-retry', lease),
-        throwsA(isA<PlatformException>()),
-      );
-      failAck = false;
-      expect(await AndroidIncomingShares.getPending(), isEmpty);
-      expect(pending, isEmpty);
-      expect(
-        calls.where((call) => call.method == 'completeShare'),
-        hasLength(2),
-      );
-    },
-  );
+  test('a share left by a disposed owner goes to the next owner', () async {
+    pending = [packet('handoff', 'account', '!room', '/cache/photo.jpg')];
+    late AndroidShareHandler old;
+    old = (share) async {
+      AndroidIncomingShares.detach(old);
+      return false;
+    };
+    attach(old);
+    await pumpEventQueue();
+    expect(completed(), isEmpty);
+    final handled = <String>[];
+    attach((share) async {
+      handled.add(share.id);
+      return true;
+    });
+    await pumpEventQueue();
+    expect(handled, ['handoff']);
+    expect(completed(), ['handoff']);
+  });
 
   test('an empty launch lookup cannot clear a later arriving share', () async {
-    expect(await AndroidIncomingShares.getPending(), isEmpty);
+    final handled = <String>[];
+    attach((share) async {
+      handled.add(share.id);
+      return true;
+    });
+    await pumpEventQueue();
+    expect(handled, isEmpty);
     pending = [packet('late-launch', 'account', '!room', '/cache/photo.jpg')];
-    expect((await AndroidIncomingShares.getPending()).single.id, 'late-launch');
-    expect(
-      calls.any(
-        (call) => call.method == 'completeShare' || call.method == 'reset',
-      ),
-      isFalse,
-    );
+    await AndroidIncomingShares.drain();
+    await pumpEventQueue();
+    expect(handled, ['late-launch']);
   });
 
   for (final alreadyOpen in [false, true]) {

@@ -5,7 +5,9 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:hermes/utils/android_share_shortcuts.dart';
+import 'package:matrix/matrix.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 
 class AndroidIncomingShare {
@@ -28,56 +30,58 @@ class AndroidIncomingShare {
       error = value['error'] as String?;
 }
 
+typedef AndroidShareHandler = Future<bool> Function(AndroidIncomingShare share);
+
 abstract class AndroidIncomingShares {
   static const _channel = MethodChannel('im.hermes.hermes/incoming_shares');
   static const _timeout = Duration(seconds: 10);
-  static final _changes = StreamController<void>.broadcast();
-  static final _claims = <String, Object>{};
-  static final _completed = <String>{};
+  static AndroidShareHandler? _handler;
+  static bool _draining = false;
+  static bool _dirty = false;
 
-  static Stream<void> get changes {
+  static void attach(AndroidShareHandler handler) {
+    _handler = handler;
     _channel.setMethodCallHandler((call) async {
-      if (call.method == 'sharesChanged') _changes.add(null);
+      if (call.method == 'sharesChanged') unawaited(drain());
     });
-    return _changes.stream;
+    unawaited(drain());
   }
 
-  static Future<List<AndroidIncomingShare>> getPending() async {
-    final values =
-        await _channel
-            .invokeListMethod<dynamic>('getPendingShares')
-            .timeout(_timeout) ??
-        [];
-    final shares = <AndroidIncomingShare>[];
-    for (final value in values) {
-      final share = AndroidIncomingShare.fromMap(value as Map);
-      if (_completed.contains(share.id)) {
-        await _channel
-            .invokeMethod<void>('completeShare', share.id)
-            .timeout(_timeout);
-      } else {
-        shares.add(share);
-      }
+  static void detach(AndroidShareHandler handler) {
+    if (_handler == handler) _handler = null;
+  }
+
+  static Future<void> drain() async {
+    final lifecycleState = WidgetsBinding.instance.lifecycleState;
+    if (lifecycleState != null && lifecycleState != AppLifecycleState.resumed) {
+      return;
     }
-    return shares;
-  }
-
-  static Object? claim(String id) {
-    if (_claims.containsKey(id) || _completed.contains(id)) return null;
-    return _claims[id] = Object();
-  }
-
-  static void release(String id, Object lease, {bool notify = false}) {
-    if (!identical(_claims[id], lease)) return;
-    _claims.remove(id);
-    if (notify) _changes.add(null);
-  }
-
-  static Future<void> complete(String id, Object lease) async {
-    if (!identical(_claims[id], lease)) return;
-    _completed.add(id);
-    if (_completed.length > 128) _completed.remove(_completed.first);
-    _claims.remove(id);
-    await _channel.invokeMethod<void>('completeShare', id).timeout(_timeout);
+    _dirty = true;
+    if (_draining) return;
+    _draining = true;
+    try {
+      while (_dirty && _handler != null) {
+        _dirty = false;
+        final values =
+            await _channel
+                .invokeListMethod<dynamic>('getPendingShares')
+                .timeout(_timeout) ??
+            [];
+        for (final value in values) {
+          final handler = _handler;
+          if (handler == null) break;
+          final share = AndroidIncomingShare.fromMap(value as Map);
+          if (await handler(share)) {
+            await _channel
+                .invokeMethod<void>('completeShare', share.id)
+                .timeout(_timeout);
+          }
+        }
+      }
+    } catch (e, s) {
+      Logs().w('Unable to receive Android share', e, s);
+    } finally {
+      _draining = false;
+    }
   }
 }
