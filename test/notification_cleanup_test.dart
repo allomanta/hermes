@@ -288,6 +288,40 @@ void main() {
     },
   );
 
+  test('only the given rooms are checked', () async {
+    final read = _Room('!read:example.org', isUnreadOrInvited: false);
+    final other = _Room('!other:example.org', isUnreadOrInvited: false);
+    final unread = _Room('!unread:example.org');
+    final client = _Client([read, other, unread]);
+    final notifications = _Notifications()
+      ..active.addAll([
+        for (final (i, room) in [read, other, unread].indexed)
+          ActiveNotification(
+            id: i,
+            payload: HermesPushPayload(
+              client.clientName,
+              room.id,
+              null,
+            ).toString(),
+          ),
+      ]);
+
+    await clearReadNotifications(
+      client: client,
+      roomIds: [unread.id, '!unknown:example.org'],
+      flutterLocalNotificationsPlugin: notifications,
+    );
+    expect(notifications.enumerationCalls, 0);
+
+    await clearReadNotifications(
+      client: client,
+      roomIds: [read.id, unread.id],
+      flutterLocalNotificationsPlugin: notifications,
+    );
+    expect(notifications.cancelled, [0]);
+    expect(client.roomScans, 0);
+  });
+
   test('the Android summary is skipped without searching the rooms', () async {
     final room = _Room('!room:example.org', isUnreadOrInvited: false);
     final client = _Client([room]);

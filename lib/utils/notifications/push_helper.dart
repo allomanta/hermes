@@ -423,23 +423,24 @@ Future<void> clearReadNotifications({
   required Client client,
   required FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin,
   String? openedRoomId,
+  Iterable<String>? roomIds,
   L10n? l10n,
 }) async {
   if (kIsWeb || defaultTargetPlatform == TargetPlatform.windows) return;
   try {
-    final roomIds = client.rooms
-        .where(
-          (room) => openedRoomId != null
-              ? room.id == openedRoomId
-              : !room.isUnreadOrInvited,
-        )
-        .map((room) => room.id)
-        .toSet();
-    if (roomIds.isEmpty) return;
+    final candidates = openedRoomId != null ? [openedRoomId] : roomIds;
+    final readRoomIds = {
+      for (final room
+          in candidates == null
+              ? client.rooms
+              : [for (final id in candidates) ?client.getRoomById(id)])
+        if (openedRoomId != null || !room.isUnreadOrInvited) room.id,
+    };
+    if (readRoomIds.isEmpty) return;
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
       await const MethodChannel('im.hermes/notifications').invokeMethod<void>(
         'clearRoomNotifications',
-        {'clientName': client.clientName, 'roomIds': roomIds.toList()},
+        {'clientName': client.clientName, 'roomIds': readRoomIds.toList()},
       );
       return;
     }
@@ -476,7 +477,7 @@ Future<void> clearReadNotifications({
                   notification.id == room.id.hashCode,
             );
       if (room == null) continue;
-      if (!roomIds.contains(room.id)) continue;
+      if (!readRoomIds.contains(room.id)) continue;
       if (openedRoomId == null && room.isUnreadOrInvited) continue;
       await flutterLocalNotificationsPlugin.cancel(
         id: notification.id!,
