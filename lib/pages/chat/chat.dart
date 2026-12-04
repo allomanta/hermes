@@ -1694,40 +1694,15 @@ class ChatController extends State<ChatPageWithRoom>
   }
 
   Future<void> goToNextRoomAction(bool reverse) async {
-    List<Room> rooms;
     final spaceId = Matrix.of(context).activeSpaceId;
-
-    if (spaceId == null) {
-      final allRooms = sendingClient.rooms;
-      final spaces = allRooms.where((room) => room.isSpace);
-      rooms = allRooms
-          .where((room) => !room.isSpace)
-          .where(
-            (room) =>
-                !AppSettings.hideRoomsInSpaces.value ||
-                !spaces.any(
-                  (space) => space.spaceChildren.any(
-                    (child) => child.roomId == room.id,
-                  ),
-                ),
+    final rooms = spaceId == null
+        ? sendingClient.navigableChats(
+            hideRoomsInSpaces: AppSettings.hideRoomsInSpaces.value,
           )
-          .toList();
-    } else {
-      rooms = room.client.getRoomById(spaceId)?.joinedSpaceRooms() ?? [];
-    }
-    if (rooms.isEmpty) return;
-
-    final currentIndex = rooms.indexWhere(
-      (candidate) => candidate.id == room.id,
-    );
-    final nextIndex = currentIndex == -1
-        ? reverse
-              ? rooms.length - 1
-              : 0
-        : (currentIndex + (reverse ? -1 : 1)) % rooms.length;
-
-    if (!mounted) return;
-    context.go('/rooms/${rooms[nextIndex].id}');
+        : room.client.getRoomById(spaceId)?.joinedSpaceRooms() ?? <Room>[];
+    final next = rooms.nextAfter(room.id, reverse: reverse);
+    if (next == null || !mounted) return;
+    context.go('/rooms/${next.id}');
   }
 
   void goToNewRoomAction() async {

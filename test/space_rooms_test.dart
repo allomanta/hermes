@@ -77,4 +77,38 @@ void main() {
 
     expect(space.joinedSpaceRooms().map((r) => r.id), ['!c', '!b']);
   });
+
+  test('chats outside spaces can hide space children', () {
+    final client = _Client();
+    client.rooms.addAll([
+      _Room('!a', client),
+      _Room('!space', client, isSpace: true, childIds: ['!b']),
+      _Room('!b', client),
+      _Room('!c', client),
+    ]);
+    expect(client.navigableChats(hideRoomsInSpaces: false).map((r) => r.id), [
+      '!a',
+      '!b',
+      '!c',
+    ]);
+    expect(client.navigableChats(hideRoomsInSpaces: true).map((r) => r.id), [
+      '!a',
+      '!c',
+    ]);
+  });
+
+  test('the next chat wraps around and starts at an edge', () {
+    final client = _Client();
+    final rooms = [
+      _Room('!a', client),
+      _Room('!b', client),
+      _Room('!c', client),
+    ];
+    expect(rooms.nextAfter('!a', reverse: false)?.id, '!b');
+    expect(rooms.nextAfter('!c', reverse: false)?.id, '!a');
+    expect(rooms.nextAfter('!a', reverse: true)?.id, '!c');
+    expect(rooms.nextAfter('!other', reverse: false)?.id, '!a');
+    expect(rooms.nextAfter('!other', reverse: true)?.id, '!c');
+    expect(<Room>[].nextAfter('!a', reverse: false), isNull);
+  });
 }
