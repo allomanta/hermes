@@ -13,6 +13,8 @@ class SearchFooter extends StatelessWidget {
   final bool hasError;
   final void Function() onStartSearch;
   final void Function()? onCancel;
+  final Object? autoLoadKey;
+  final bool localExhausted;
 
   const SearchFooter({
     super.key,
@@ -22,6 +24,8 @@ class SearchFooter extends StatelessWidget {
     required this.onStartSearch,
     this.hasError = false,
     this.onCancel,
+    this.autoLoadKey,
+    this.localExhausted = false,
   });
 
   @override
@@ -34,6 +38,13 @@ class SearchFooter extends StatelessWidget {
         ),
       );
     }
+    final autoLoadKey = this.autoLoadKey;
+    if (autoLoadKey != null && !hasError) {
+      return LoadMoreTrigger(
+        key: ValueKey(autoLoadKey),
+        onLoadMore: isLoading ? null : onStartSearch,
+      );
+    }
     final theme = Theme.of(context);
     final searchedUntil = this.searchedUntil;
     return Center(
@@ -43,6 +54,11 @@ class SearchFooter extends StatelessWidget {
           mainAxisSize: .min,
           children: [
             if (hasError) Text(L10n.of(context).oopsSomethingWentWrong),
+            if (localExhausted && !hasError)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8.0),
+                child: Text(L10n.of(context).noMoreDownloadedResults),
+              ),
             if (searchedUntil != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8.0),
@@ -70,6 +86,8 @@ class SearchFooter extends StatelessWidget {
               label: Text(
                 hasError
                     ? L10n.of(context).tryAgain
+                    : localExhausted
+                    ? L10n.of(context).searchOlderMessages
                     : L10n.of(context).searchMore,
               ),
             ),
@@ -83,4 +101,45 @@ class SearchFooter extends StatelessWidget {
       ),
     );
   }
+}
+
+class LoadMoreTrigger extends StatefulWidget {
+  final void Function()? onLoadMore;
+
+  const LoadMoreTrigger({required this.onLoadMore, super.key});
+
+  @override
+  State<LoadMoreTrigger> createState() => _LoadMoreTriggerState();
+}
+
+class _LoadMoreTriggerState extends State<LoadMoreTrigger> {
+  @override
+  void initState() {
+    super.initState();
+    _schedule();
+  }
+
+  @override
+  void didUpdateWidget(covariant LoadMoreTrigger oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.onLoadMore == null) _schedule();
+  }
+
+  void _schedule() {
+    if (widget.onLoadMore == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.onLoadMore?.call();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => const Padding(
+    padding: EdgeInsets.all(16.0),
+    child: Center(
+      child: SizedBox.square(
+        dimension: 24,
+        child: CircularProgressIndicator.adaptive(strokeWidth: 2),
+      ),
+    ),
+  );
 }

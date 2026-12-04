@@ -2148,6 +2148,8 @@
         }
     },
     "searchMore": "Search more...",
+    "noMoreDownloadedResults": "No more results in downloaded history",
+    "searchOlderMessages": "Search older messages",
     "gallery": "Gallery",
     "files": "Files",
     "links": "Links",

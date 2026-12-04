@@ -19,6 +19,8 @@ class ChatSearchLinksTab extends StatelessWidget {
   final Map<String, List<({String url, String name})>> indexedLinks;
   final void Function() onStartSearch;
   final void Function()? onCancel;
+  final Object? autoLoadKey;
+  final bool localExhausted;
   final bool endReached, isLoading;
   final bool hasError;
   final DateTime? searchedUntil;
@@ -32,6 +34,8 @@ class ChatSearchLinksTab extends StatelessWidget {
     required this.isLoading,
     this.hasError = false,
     this.onCancel,
+    this.autoLoadKey,
+    this.localExhausted = false,
     required this.searchedUntil,
     super.key,
   });
@@ -58,6 +62,8 @@ class ChatSearchLinksTab extends StatelessWidget {
               hasError: hasError,
               onStartSearch: onStartSearch,
               onCancel: onCancel,
+              autoLoadKey: autoLoadKey,
+              localExhausted: localExhausted,
             );
           }
           final event = links[i].event;

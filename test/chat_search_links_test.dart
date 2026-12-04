@@ -12,6 +12,7 @@ import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/pages/chat_search/chat_search_history.dart';
 import 'package:hermes/pages/chat_search/chat_search_images_tab.dart';
 import 'package:hermes/pages/chat_search/chat_search_links_tab.dart';
+import 'package:hermes/pages/chat_search/chat_search_message_tab.dart';
 import 'package:hermes/pages/chat_search/chat_search_page.dart';
 import 'package:hermes/utils/search_index/message_search_index.dart';
 import 'package:hermes/utils/search_index/message_search_indexer.dart';
@@ -1059,7 +1060,7 @@ void main() {
           body: body,
         );
 
-    testWidgets('Messages pages through the index before the server', (
+    testWidgets('Messages load index pages and search the server on request', (
       tester,
     ) async {
       final room = _Room();
@@ -1097,10 +1098,28 @@ void main() {
       ];
       expect(ids(), [r'$m20', for (var i = 19; i > 0; i--) '\$m$i']);
       expect(controller.messages.first.body, 'World hello edited');
+      expect(controller.searches[0].localLoaded, isFalse);
+
+      await tester.scrollUntilVisible(
+        find.text('No more results in downloaded history'),
+        500,
+        scrollable: find
+            .descendant(
+              of: find.byType(ChatSearchMessageTab),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.pumpAndSettle();
+      expect(ids(), [r'$m20', for (var i = 19; i >= 0; i--) '\$m$i']);
       expect(room.client.database.reads, 0);
       expect(room.batches, isEmpty);
+      expect(
+        find.text('No more results in downloaded history'),
+        findsOneWidget,
+      );
 
-      await controller.startSearch(0);
+      await tester.tap(find.text('Search older messages'));
       await tester.pumpAndSettle();
       expect(room.batches, [null]);
       expect(ids(), containsAll([r'$m0', r'$remote']));
@@ -1118,7 +1137,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Gallery, Files and Links page through the index', (
+    testWidgets('Gallery, Files and Links scroll through the index first', (
       tester,
     ) async {
       final room = _Room();
@@ -1182,16 +1201,14 @@ void main() {
 
       await tester.tap(find.widgetWithText(Tab, 'Gallery'));
       await tester.pumpAndSettle();
-      expect(controller.images, hasLength(20));
+      expect(controller.images, hasLength(21));
       expect(controller.images.first.eventId, 'clip20');
       expect(
         controller.images.first.content['url'],
         'mxc://example.org/clip20',
       );
-      expect(controller.searches[1].localLoaded, isFalse);
-      await controller.startSearch(1);
-      await tester.pumpAndSettle();
       expect(controller.images.last.eventId, 'clip0');
+      expect(room.batches, isEmpty);
 
       await tester.tap(find.widgetWithText(Tab, 'Files'));
       await tester.pumpAndSettle();
@@ -1204,6 +1221,10 @@ void main() {
       await tester.tap(find.widgetWithText(Tab, 'Links'));
       await tester.pumpAndSettle();
       expect(find.text('Read this'), findsOneWidget);
+      expect(find.text('https://remote.org'), findsNothing);
+      expect(room.batches, isEmpty);
+      await tester.tap(find.text('Search older messages'));
+      await tester.pumpAndSettle();
       expect(find.text('https://remote.org'), findsOneWidget);
       expect(
         controller.links.where((event) => event.eventId == r'$link'),

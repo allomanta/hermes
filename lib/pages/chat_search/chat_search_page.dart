@@ -114,6 +114,32 @@ class ChatSearchController extends State<ChatSearchPage>
       state.generation == generation &&
       identical(room, searchRoom);
 
+  bool _hasIndex(Room room) =>
+      MessageSearchIndex.forClient(room.client.clientName) != null;
+
+  Object? autoLoadKey(int index) {
+    final room = this.room;
+    final state = searches[index];
+    if (room == null ||
+        !_hasIndex(room) ||
+        !state.initialized ||
+        state.localLoaded ||
+        state.endReached ||
+        state.hasError) {
+      return null;
+    }
+    return state.indexOffset;
+  }
+
+  bool localExhausted(int index) {
+    final room = this.room;
+    final state = searches[index];
+    return room != null &&
+        _hasIndex(room) &&
+        state.localLoaded &&
+        !state.endReached;
+  }
+
   void stopSearch(int index, {bool hasError = false}) {
     setState(() {
       searches[index].cancel();
@@ -305,7 +331,7 @@ class ChatSearchController extends State<ChatSearchPage>
           ));
         }
         _addResults(state, page.events);
-        if (!state.localLoaded || state.endReached) return;
+        return;
       }
       for (
         var page = 0;

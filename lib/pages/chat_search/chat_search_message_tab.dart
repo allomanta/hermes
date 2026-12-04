@@ -20,6 +20,8 @@ class ChatSearchMessageTab extends StatelessWidget {
   final List<Event> events;
   final void Function() onStartSearch;
   final void Function()? onCancel;
+  final Object? autoLoadKey;
+  final bool localExhausted;
   final bool endReached, isLoading;
   final bool hasError;
   final DateTime? searchedUntil;
@@ -34,6 +36,8 @@ class ChatSearchMessageTab extends StatelessWidget {
     required this.isLoading,
     this.hasError = false,
     this.onCancel,
+    this.autoLoadKey,
+    this.localExhausted = false,
     super.key,
   });
 
@@ -73,6 +77,8 @@ class ChatSearchMessageTab extends StatelessWidget {
               hasError: hasError,
               onStartSearch: onStartSearch,
               onCancel: onCancel,
+              autoLoadKey: autoLoadKey,
+              localExhausted: localExhausted,
             );
           }
           final event = events[i];

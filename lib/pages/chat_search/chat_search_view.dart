@@ -90,6 +90,8 @@ class ChatSearchView extends StatelessWidget {
                     searchQuery: controller.searchQuery,
                     room: room,
                     onStartSearch: () => controller.startSearch(0),
+                    autoLoadKey: controller.autoLoadKey(0),
+                    localExhausted: controller.localExhausted(0),
                     onCancel: () => controller.stopSearch(0),
                     events: controller.messages,
                     endReached: controller.searches[0].endReached,
@@ -100,6 +102,8 @@ class ChatSearchView extends StatelessWidget {
                   ChatSearchImagesTab(
                     room: room,
                     onStartSearch: () => controller.startSearch(1),
+                    autoLoadKey: controller.autoLoadKey(1),
+                    localExhausted: controller.localExhausted(1),
                     onCancel: () => controller.stopSearch(1),
                     events: controller.images,
                     endReached: controller.searches[1].endReached,
@@ -110,6 +114,8 @@ class ChatSearchView extends StatelessWidget {
                   ChatSearchFilesTab(
                     room: room,
                     onStartSearch: () => controller.startSearch(2),
+                    autoLoadKey: controller.autoLoadKey(2),
+                    localExhausted: controller.localExhausted(2),
                     onCancel: () => controller.stopSearch(2),
                     events: controller.files,
                     endReached: controller.searches[2].endReached,
@@ -120,6 +126,8 @@ class ChatSearchView extends StatelessWidget {
                   ChatSearchLinksTab(
                     room: room,
                     onStartSearch: () => controller.startSearch(3),
+                    autoLoadKey: controller.autoLoadKey(3),
+                    localExhausted: controller.localExhausted(3),
                     onCancel: () => controller.stopSearch(3),
                     events: controller.links,
                     indexedLinks: controller.searches[3].indexedLinks,

@@ -18,6 +18,8 @@ class ChatSearchImagesTab extends StatelessWidget {
   final List<Event> events;
   final void Function() onStartSearch;
   final void Function()? onCancel;
+  final Object? autoLoadKey;
+  final bool localExhausted;
   final bool endReached, isLoading;
   final bool hasError;
   final DateTime? searchedUntil;
@@ -31,6 +33,8 @@ class ChatSearchImagesTab extends StatelessWidget {
     required this.searchedUntil,
     this.hasError = false,
     this.onCancel,
+    this.autoLoadKey,
+    this.localExhausted = false,
     super.key,
   });
 
@@ -158,15 +162,19 @@ class ChatSearchImagesTab extends StatelessWidget {
             ),
           ),
         ],
-        SliverToBoxAdapter(
-          child: SearchFooter(
-            searchedUntil: searchedUntil,
-            endReached: endReached,
-            isLoading: isLoading,
-            hasError: hasError,
-            onStartSearch: onStartSearch,
-            onCancel: onCancel,
-          ),
+        SliverList.list(
+          children: [
+            SearchFooter(
+              searchedUntil: searchedUntil,
+              endReached: endReached,
+              isLoading: isLoading,
+              hasError: hasError,
+              onStartSearch: onStartSearch,
+              onCancel: onCancel,
+              autoLoadKey: autoLoadKey,
+              localExhausted: localExhausted,
+            ),
+          ],
         ),
       ],
     );
