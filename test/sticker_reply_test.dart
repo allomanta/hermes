@@ -282,4 +282,23 @@ void main() {
     expect(controller.replyEvent, same(newerReply));
     expect(controller.cancelledReplies, 0);
   });
+
+  test('the picker opens stickers by default only without a draft', () async {
+    final controller = _Controller();
+    addTearDown(controller.sendController.dispose);
+    await AppSettings.openStickersByDefault.setItem(false);
+    expect(controller.initialEmojiPickerIndex, 0);
+
+    await AppSettings.openStickersByDefault.setItem(true);
+    addTearDown(() => AppSettings.openStickersByDefault.setItem(false));
+    expect(controller.initialEmojiPickerIndex, 1);
+    controller.sendController.text = 'typing';
+    expect(controller.initialEmojiPickerIndex, 0);
+    controller.sendController.clear();
+    controller.replyEvent = _reply(controller.room);
+    expect(controller.initialEmojiPickerIndex, 0);
+    controller.replyEvent = null;
+    controller.editEvent = _reply(controller.room);
+    expect(controller.initialEmojiPickerIndex, 0);
+  });
 }

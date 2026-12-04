@@ -1264,15 +1264,17 @@ class ChatController extends State<ChatPageWithRoom>
     }
     setState(() {
       showEmojiPicker = !showEmojiPicker;
-      emojiPickerIndex =
-          AppSettings.openStickersByDefault.value &&
-              sendController.text.isEmpty &&
-              replyEvent == null &&
-              editEvent == null
-          ? 1
-          : 0;
+      emojiPickerIndex = initialEmojiPickerIndex;
     });
   }
+
+  int get initialEmojiPickerIndex =>
+      AppSettings.openStickersByDefault.value &&
+          sendController.text.isEmpty &&
+          replyEvent == null &&
+          editEvent == null
+      ? 1
+      : 0;
 
   void _inputFocusListener() {
     if (showEmojiPicker && inputFocus.hasFocus) {
