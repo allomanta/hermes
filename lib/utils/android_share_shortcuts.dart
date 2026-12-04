@@ -257,19 +257,6 @@ class AndroidShareShortcuts {
     }
   }
 
-  static Future<({String clientName, String roomId})?>
-  takePendingShortcut() async {
-    if (!_supported) return null;
-    try {
-      final id = await _channel.invokeMethod<String>('takePendingShortcut');
-      return parseShortcut(id);
-    } catch (error, stackTrace) {
-      debugPrint('Failed to obtain pending Direct Share shortcut: $error');
-      debugPrintStack(stackTrace: stackTrace);
-    }
-    return null;
-  }
-
   static ({String clientName, String roomId})? parseShortcut(String? id) {
     try {
       if (id == null || !id.startsWith(_idPrefix)) return null;
@@ -280,7 +267,7 @@ class AndroidShareShortcuts {
         }
       }
     } catch (error, stackTrace) {
-      debugPrint('Failed to obtain pending Direct Share shortcut: $error');
+      debugPrint('Failed to parse Direct Share shortcut: $error');
       debugPrintStack(stackTrace: stackTrace);
     }
     return null;

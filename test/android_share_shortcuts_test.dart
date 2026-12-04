@@ -131,7 +131,6 @@ void main() {
   final locals = _Locals();
   final calls = <MethodCall>[];
   var publishSucceeds = true;
-  String? pendingId;
 
   List<Map<dynamic, dynamic>> published() =>
       (calls
@@ -144,11 +143,9 @@ void main() {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     SharedPreferences.setMockInitialValues({});
     publishSucceeds = true;
-    pendingId = null;
     messenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call);
       if (call.method == 'publishShareShortcuts') return publishSucceeds;
-      if (call.method == 'takePendingShortcut') return pendingId;
       return null;
     });
     await AndroidShareShortcuts.clear();
@@ -435,8 +432,7 @@ void main() {
           _id(firstRoom),
           _id(secondRoom),
         });
-        pendingId = _id(firstRoom);
-        expect(await AndroidShareShortcuts.takePendingShortcut(), (
+        expect(AndroidShareShortcuts.parseShortcut(_id(firstRoom)), (
           clientName: first.clientName,
           roomId: firstRoom.id,
         ));
@@ -450,7 +446,7 @@ void main() {
       },
     );
 
-    test('rejects legacy room-only IDs and malformed destinations', () async {
+    test('rejects legacy room-only IDs and malformed destinations', () {
       for (final id in [
         null,
         '!room:example.org',
@@ -458,8 +454,7 @@ void main() {
         'hermes-share:[1,2]',
         'hermes-share:["", "room"]',
       ]) {
-        pendingId = id;
-        expect(await AndroidShareShortcuts.takePendingShortcut(), isNull);
+        expect(AndroidShareShortcuts.parseShortcut(id), isNull);
       }
     });
 

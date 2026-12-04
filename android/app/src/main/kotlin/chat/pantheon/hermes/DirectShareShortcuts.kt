@@ -25,7 +25,6 @@ object DirectShareShortcuts : MethodChannel.MethodCallHandler {
 
     private var channel: MethodChannel? = null
     private lateinit var appContext: Context
-    private var pendingShortcutId: String? = null
 
     fun register(flutterEngine: FlutterEngine, context: Context) {
         if (channel != null) return
@@ -34,19 +33,8 @@ object DirectShareShortcuts : MethodChannel.MethodCallHandler {
         channel?.setMethodCallHandler(this)
     }
 
-    fun handleIntent(intent: Intent?) {
-        pendingShortcutId = if (intent != null &&
-            (intent.action == Intent.ACTION_SEND || intent.action == Intent.ACTION_SEND_MULTIPLE)) {
-            intent.getStringExtra(Intent.EXTRA_SHORTCUT_ID)
-        } else null
-    }
-
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
-            "takePendingShortcut" -> {
-                result.success(pendingShortcutId)
-                pendingShortcutId = null
-            }
             "publishShareShortcuts" -> {
                 @Suppress("UNCHECKED_CAST")
                 val shortcuts = call.arguments as? List<Map<String, Any?>> ?: emptyList()
@@ -56,17 +44,8 @@ object DirectShareShortcuts : MethodChannel.MethodCallHandler {
                     result.error("publish_failed", error.message, null)
                 }
             }
-            "removeShareShortcuts" -> {
-                @Suppress("UNCHECKED_CAST")
-                val shortcutIds = (call.arguments as? List<*>)
-                    ?.mapNotNull { it as? String }
-                    ?: emptyList()
-                removeShareShortcuts(shortcutIds)
-                result.success(null)
-            }
             "clearShareShortcuts" -> {
                 removeShareShortcuts(existingShareShortcutIds())
-                pendingShortcutId = null
                 result.success(null)
             }
             "reportShareShortcutUsed" -> {

@@ -52,7 +52,6 @@ class MainActivity : FlutterFragmentActivity() {
             pendingNotificationIntent = Intent(intent)
             setIntent(Intent(intent).setAction(Intent.ACTION_MAIN))
         }
-        DirectShareShortcuts.handleIntent(intent)
         super.onCreate(savedInstanceState)
     }
 
@@ -77,7 +76,6 @@ class MainActivity : FlutterFragmentActivity() {
             setIntent(intent)
             clearShareIntent()
         }
-        DirectShareShortcuts.handleIntent(intent)
         setIntent(intent)
         super.onNewIntent(intent)
         clearShareIntent()
