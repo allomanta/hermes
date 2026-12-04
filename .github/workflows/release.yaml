@@ -161,8 +161,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.PAGES_DEPLOY_TOKEN }}
         with:
           upload_url: ${{ github.event.release.upload_url }}
-          asset_path: build/windows/installer/fluffychat-windows-x64-setup.exe
-          asset_name: fluffychat-windows-x64-setup.exe
+          asset_path: build/windows/installer/hermes-windows-x64-setup.exe
+          asset_name: hermes-windows-x64-setup.exe
           asset_content_type: application/vnd.microsoft.portable-executable
 
   deploy_playstore:
