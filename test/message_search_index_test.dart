@@ -505,4 +505,40 @@ void main() {
     expect(seen.toSet(), hasLength(25));
     expect(seen.every((id) => id.startsWith(r'$m')), isTrue);
   });
+
+  test('finds CJK words, emoji and emoticons inside messages', () async {
+    await index.apply([
+      _message(r'$zh', '我们明天去北京吧', ts: 1),
+      _message(r'$ja', '今日は寿司を食べた', ts: 2),
+      _message(r'$ko', '안녕하세요친구', ts: 3),
+      _message(r'$emoji', 'Lunch🍕time', ts: 4),
+      _message(r'$angry', 'well >:( that was rude', ts: 5),
+      IndexMessage(
+        eventId: r'$file',
+        roomId: '!a:x',
+        sender: '@alice:x',
+        originServerTs: 6,
+        msgtype: 'm.file',
+        body: '北京旅行.pdf',
+      ),
+    ]);
+    expect(await ids('北京'), [r'$file', r'$zh']);
+    expect(await ids('寿司'), [r'$ja']);
+    expect(await ids('세요'), [r'$ko']);
+    expect(await ids('🍕'), [r'$emoji']);
+    expect(await ids('lunch 🍕'), [r'$emoji']);
+    expect(await ids('pizza 🍕'), isEmpty);
+    expect(await ids('>:('), [r'$angry']);
+    expect(
+      [
+        for (final hit in await index.messagesOfType(
+          {'m.file'},
+          roomId: '!a:x',
+          query: '旅行',
+        ))
+          hit.eventId,
+      ],
+      [r'$file'],
+    );
+  });
 }

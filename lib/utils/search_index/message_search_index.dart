@@ -388,21 +388,21 @@ class MessageSearchIndex {
     int limit = 50,
     int offset = 0,
   }) async {
-    final match = matchExpression(query);
-    if (match == null) return [];
+    final text = _textCondition(query, id: 'm.id', body: 'm.body');
+    if (text == null) return [];
     final rows = await _db.rawQuery(
       '''
       SELECT m.id, m.event_id, m.room_id, m.sender, m.origin_server_ts,
         m.msgtype, m.body, m.content
-      FROM $ftsTable f JOIN $messagesTable m ON m.id = f.rowid
-      WHERE $ftsTable MATCH ? AND m.original_known = 1
+      FROM $messagesTable m
+      WHERE ${text.sql} AND m.original_known = 1
         ${roomId != null ? 'AND m.room_id = ?' : ''}
         ${before != null ? 'AND m.origin_server_ts < ?' : ''}
         ${after != null ? 'AND (m.origin_server_ts < ? OR (m.origin_server_ts = ? AND m.id < ?))' : ''}
       ORDER BY m.origin_server_ts DESC, m.id DESC
       LIMIT ? OFFSET ?''',
       [
-        match,
+        ...text.args,
         ?roomId,
         ?before,
         if (after != null) ...[after.ts, after.ts, after.id],
@@ -422,10 +422,9 @@ class MessageSearchIndex {
     int offset = 0,
   }) async {
     if (msgtypes.isEmpty) return [];
-    final match = query == null || query.trim().isEmpty
+    final text = query == null
         ? null
-        : matchExpression(query);
-    if (query != null && query.trim().isNotEmpty && match == null) return [];
+        : _textCondition(query, id: 'id', body: 'body');
     final rows = await _db.rawQuery(
       '''
       SELECT id, event_id, room_id, sender, origin_server_ts, msgtype, body,
@@ -434,10 +433,10 @@ class MessageSearchIndex {
       WHERE room_id = ? AND original_known = 1
         AND msgtype IN (${List.filled(msgtypes.length, '?').join(', ')})
         ${includeVoice ? '' : "AND json_type(content, '\$.\"org.matrix.msc3245.voice\"') IS NULL"}
-        ${match != null ? 'AND id IN (SELECT rowid FROM $ftsTable WHERE $ftsTable MATCH ?)' : ''}
+        ${text != null ? 'AND ${text.sql}' : ''}
       ORDER BY origin_server_ts DESC, id DESC
       LIMIT ? OFFSET ?''',
-      [roomId, ...msgtypes, ?match, limit, offset],
+      [roomId, ...msgtypes, ...?text?.args, limit, offset],
     );
     return rows.map(_hit).toList();
   }
@@ -459,12 +458,12 @@ class MessageSearchIndex {
     int limit = 50,
     int offset = 0,
   }) async {
-    final words = (query ?? '')
-        .toLowerCase()
-        .split(RegExp(r'\s+'))
-        .where((word) => word.isNotEmpty)
-        .toList();
-    final match = words.isEmpty ? null : matchExpression(query!);
+    final words = _asciiLower(
+      query ?? '',
+    ).split(RegExp(r'\s+')).where((word) => word.isNotEmpty).toList();
+    final text = query == null
+        ? null
+        : _textCondition(query, id: 'm.id', body: 'm.body');
     const linkText = "lower(l.url || ' ' || l.name)";
     final rows = await _db.rawQuery(
       '''
@@ -472,10 +471,10 @@ class MessageSearchIndex {
       FROM $linksTable l JOIN $messagesTable m ON m.id = l.message_id
       WHERE m.original_known = 1
         ${roomId != null ? 'AND l.room_id = ?' : ''}
-        ${words.isEmpty ? '' : 'AND (${[for (final _ in words) "instr($linkText, ?) > 0"].join(' AND ')}${match != null ? ' OR m.id IN (SELECT rowid FROM $ftsTable WHERE $ftsTable MATCH ?)' : ''})'}
+        ${words.isEmpty ? '' : 'AND ((${[for (final _ in words) "instr($linkText, ?) > 0"].join(' AND ')}) OR (${text!.sql}))'}
       ORDER BY l.origin_server_ts DESC, l.message_id, l.position
       LIMIT ? OFFSET ?''',
-      [?roomId, ...words, ?match, limit, offset],
+      [?roomId, ...words, ...?text?.args, limit, offset],
     );
     return [
       for (final row in rows)
@@ -531,6 +530,40 @@ class MessageSearchIndex {
         if (row['v'] case final String json)
           (key: row['k'] as String, json: json),
     ];
+  }
+
+  static final _substringWord = RegExp(
+    r'[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}'
+    r'\p{Script=Hangul}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}'
+    r'\p{Script=Myanmar}\p{Script=Tibetan}]|[^\p{L}\p{N}\p{M}\p{P}]',
+    unicode: true,
+  );
+
+  static String _asciiLower(String text) =>
+      text.replaceAllMapped(RegExp('[A-Z]'), (m) => m[0]!.toLowerCase());
+
+  static ({String sql, List<Object> args})? _textCondition(
+    String query, {
+    required String id,
+    required String body,
+  }) {
+    final words = query
+        .split(RegExp(r'\s+'))
+        .where((word) => word.isNotEmpty)
+        .toList();
+    if (words.isEmpty) return null;
+    final substrings = words.where(_substringWord.hasMatch).toList();
+    final match = matchExpression(
+      words.where((word) => !_substringWord.hasMatch(word)).join(' '),
+    );
+    return (
+      sql: [
+        if (match != null)
+          '$id IN (SELECT rowid FROM $ftsTable WHERE $ftsTable MATCH ?)',
+        for (final _ in substrings) 'instr(lower($body), ?) > 0',
+      ].join(' AND '),
+      args: [?match, for (final word in substrings) _asciiLower(word)],
+    );
   }
 
   static String? matchExpression(String query) {
