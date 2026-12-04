@@ -480,6 +480,7 @@ Future<void> clearReadNotifications({
           : notification.groupKey != client.clientName) {
         continue;
       }
+      if (notification.id == client.clientName.hashCode) continue;
       final room = payload.roomId != null
           ? client.getRoomById(payload.roomId!)
           : client.rooms.firstWhereOrNull(

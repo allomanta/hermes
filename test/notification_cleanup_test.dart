@@ -25,17 +25,23 @@ class _Client extends Fake implements Client {
   @override
   bool isLogged() => true;
 
-  _Client(this.rooms);
+  _Client(this._rooms);
 
   @override
   String get clientName => 'account';
 
+  final List<Room> _rooms;
+  var roomScans = 0;
+
   @override
-  final List<Room> rooms;
+  List<Room> get rooms {
+    roomScans++;
+    return _rooms;
+  }
 
   @override
   Room? getRoomById(String roomId) =>
-      rooms.where((room) => room.id == roomId).firstOrNull;
+      _rooms.where((room) => room.id == roomId).firstOrNull;
 }
 
 class _Notifications extends Fake implements FlutterLocalNotificationsPlugin {
@@ -297,6 +303,26 @@ void main() {
       expect(notifications.cancelled, [id]);
     },
   );
+
+  test('the Android summary is skipped without searching the rooms', () async {
+    final room = _Room('!room:example.org', isUnreadOrInvited: false);
+    final client = _Client([room]);
+    final notifications = _Notifications()
+      ..active.add(
+        ActiveNotification(
+          id: client.clientName.hashCode,
+          groupKey: client.clientName,
+        ),
+      );
+
+    await clearReadNotifications(
+      client: client,
+      flutterLocalNotificationsPlugin: notifications,
+    );
+
+    expect(notifications.cancelled, isEmpty);
+    expect(client.roomScans, 1);
+  });
 
   test('summary is kept while a chat notification remains', () async {
     const clientName = 'account';
