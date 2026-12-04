@@ -53,6 +53,7 @@ class RemoveRoom extends MessageSearchChange {
 }
 
 typedef MessageSearchHit = ({
+  int id,
   String eventId,
   String roomId,
   String sender,
@@ -383,6 +384,7 @@ class MessageSearchIndex {
     String query, {
     String? roomId,
     int? before,
+    ({int ts, int id})? after,
     int limit = 50,
     int offset = 0,
   }) async {
@@ -390,15 +392,23 @@ class MessageSearchIndex {
     if (match == null) return [];
     final rows = await _db.rawQuery(
       '''
-      SELECT m.event_id, m.room_id, m.sender, m.origin_server_ts, m.msgtype,
-        m.body, m.content
+      SELECT m.id, m.event_id, m.room_id, m.sender, m.origin_server_ts,
+        m.msgtype, m.body, m.content
       FROM $ftsTable f JOIN $messagesTable m ON m.id = f.rowid
       WHERE $ftsTable MATCH ? AND m.original_known = 1
         ${roomId != null ? 'AND m.room_id = ?' : ''}
         ${before != null ? 'AND m.origin_server_ts < ?' : ''}
-      ORDER BY m.origin_server_ts DESC
+        ${after != null ? 'AND (m.origin_server_ts < ? OR (m.origin_server_ts = ? AND m.id < ?))' : ''}
+      ORDER BY m.origin_server_ts DESC, m.id DESC
       LIMIT ? OFFSET ?''',
-      [match, ?roomId, ?before, limit, offset],
+      [
+        match,
+        ?roomId,
+        ?before,
+        if (after != null) ...[after.ts, after.ts, after.id],
+        limit,
+        offset,
+      ],
     );
     return rows.map(_hit).toList();
   }
@@ -418,13 +428,14 @@ class MessageSearchIndex {
     if (query != null && query.trim().isNotEmpty && match == null) return [];
     final rows = await _db.rawQuery(
       '''
-      SELECT event_id, room_id, sender, origin_server_ts, msgtype, body, content
+      SELECT id, event_id, room_id, sender, origin_server_ts, msgtype, body,
+        content
       FROM $messagesTable
       WHERE room_id = ? AND original_known = 1
         AND msgtype IN (${List.filled(msgtypes.length, '?').join(', ')})
         ${includeVoice ? '' : "AND json_type(content, '\$.\"org.matrix.msc3245.voice\"') IS NULL"}
         ${match != null ? 'AND id IN (SELECT rowid FROM $ftsTable WHERE $ftsTable MATCH ?)' : ''}
-      ORDER BY origin_server_ts DESC
+      ORDER BY origin_server_ts DESC, id DESC
       LIMIT ? OFFSET ?''',
       [roomId, ...msgtypes, ?match, limit, offset],
     );
@@ -432,6 +443,7 @@ class MessageSearchIndex {
   }
 
   static MessageSearchHit _hit(Map<String, Object?> row) => (
+    id: row['id'] as int,
     eventId: row['event_id'] as String,
     roomId: row['room_id'] as String,
     sender: row['sender'] as String,

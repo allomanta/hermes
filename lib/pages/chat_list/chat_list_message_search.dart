@@ -32,7 +32,7 @@ class _ChatListMessageSearchState extends State<ChatListMessageSearch> {
   Timer? _debounce;
   int _generation = 0;
   int _visibleCount = _pageSize;
-  int _indexOffset = 0;
+  ({int ts, int id})? _cursor;
   List<Event> _events = [];
   bool _hasMore = false;
   bool _isLoading = false;
@@ -48,7 +48,7 @@ class _ChatListMessageSearchState extends State<ChatListMessageSearch> {
       _events = [];
       _hasMore = false;
       _visibleCount = _pageSize;
-      _indexOffset = 0;
+      _cursor = null;
       _failed = false;
       _isLoading = widget.query.trim().isNotEmpty;
     });
@@ -67,18 +67,25 @@ class _ChatListMessageSearchState extends State<ChatListMessageSearch> {
       final hits = await index.search(
         widget.query,
         limit: _pageSize + 1,
-        offset: _indexOffset,
+        after: _cursor,
       );
       if (!mounted || generation != _generation) return;
       final page = hits.take(_pageSize).toList();
+      final seen = {
+        for (final event in _events) (event.room.id, event.eventId),
+      };
       final events = <Event>[
         for (final hit in page)
           if (client.getRoomById(hit.roomId) case final room?
-              when !room.isSpace && room.membership == Membership.join)
+              when !room.isSpace &&
+                  room.membership == Membership.join &&
+                  seen.add((hit.roomId, hit.eventId)))
             hit.toEvent(room),
       ];
       setState(() {
-        _indexOffset += page.length;
+        if (page.isNotEmpty) {
+          _cursor = (ts: page.last.originServerTs, id: page.last.id);
+        }
         _events = [..._events, ...events];
         _hasMore = hits.length > _pageSize;
         _isLoading = false;

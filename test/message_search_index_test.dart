@@ -485,4 +485,24 @@ void main() {
       isEmpty,
     );
   });
+
+  test('cursor paging returns tied results once despite new matches', () async {
+    await index.apply([
+      for (var i = 0; i < 25; i++) _message('\$m$i', 'tied match', ts: 5000),
+    ]);
+    final seen = <String>[];
+    ({int ts, int id})? cursor;
+    while (true) {
+      final page = await index.search('tied', limit: 10, after: cursor);
+      if (page.isEmpty) break;
+      seen.addAll(page.map((hit) => hit.eventId));
+      cursor = (ts: page.last.originServerTs, id: page.last.id);
+      await index.apply([
+        _message('\$new${seen.length}', 'tied match', ts: 9000),
+      ]);
+    }
+    expect(seen, hasLength(25));
+    expect(seen.toSet(), hasLength(25));
+    expect(seen.every((id) => id.startsWith(r'$m')), isTrue);
+  });
 }
