@@ -34,6 +34,9 @@ Added features on top of upstream that need to be maintained through any merges 
     - Chat-list search, the in-chat Messages tab and the Gallery/Files/Links tabs read the index first and fall back to the server
     - The Files and Links tabs share the search field: files match their name or caption, links their address, label or message text [cf7fc7af8]
     - Index results load while scrolling; once downloaded history is exhausted, "Search older messages" starts the capped server search on request
+    - Cleared on logout and whenever a different account claims the database; left and forgotten rooms are removed [4c22c0edd, e6472dd4b]
+    - Redacting an edit restores the original text; messages decrypted later (keys from backup or other devices) are indexed using locally stored keys only [39e58ccbe, ba42f1035]
+    - CJK words, emoji and emoticons match anywhere in a message; global search pages by a stable cursor without duplicates [1e6d83361, 8c0d66520]
 - Gallery cells fill the grid with 2px gaps and keep the jump-to-message button on the image; videos show a play icon and never download just for a preview [d6742532b]
 - Bridged GIF videos (mautrix `fi.mau.gif`/`fi.mau.autoplay`) play inline, muted and looping when autoplay and timeline thumbnails are on; the viewer respects `fi.mau.loop` and `fi.mau.hide_controls` [8296c07e3]
 - Markdown tweaks [4caf7c224, 2eb0c4658, d6c5c6196]
