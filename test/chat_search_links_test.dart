@@ -475,7 +475,7 @@ void main() {
 
   for (final tab in ['Links', 'Gallery', 'Files']) {
     testWidgets(
-      'returning from $tab re-enables search without reloading history',
+      'returning from $tab keeps message results without reloading history',
       (tester) async {
         final room = _Room();
         room.pages.add([
@@ -493,7 +493,7 @@ void main() {
         final messageState = controller.searches[0];
         await tester.tap(find.widgetWithText(Tab, tab));
         await tester.pumpAndSettle();
-        expect(tester.widget<TextField>(field).enabled, isFalse);
+        expect(tester.widget<TextField>(field).enabled, tab != 'Gallery');
         final requests = room.batches.length;
         await tester.tap(find.widgetWithText(Tab, 'Messages'));
         await tester.pumpAndSettle();
@@ -807,6 +807,15 @@ void main() {
         'Local beta',
         'Remote beta',
       ]);
+      expect(controller.links, isEmpty);
+
+      controller.tabController.index = 3;
+      await tester.pumpAndSettle();
+      controller.searchController.text = 'link.org';
+      controller.restartSearch();
+      await tester.pumpAndSettle();
+      expect(room.client.database.reads, reads);
+      expect(room.batches, [null]);
       expect(controller.links.single.body, 'https://link.org');
     },
   );

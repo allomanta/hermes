@@ -78,22 +78,28 @@ class ChatSearchController extends State<ChatSearchPage>
   List<Event> get files => searches[2].events;
   List<Event> get links => searches[3].events;
 
+  static const searchableTabs = {0, 2, 3};
+
   void restartSearch({bool debounce = false}) {
     _debounce?.cancel();
     final query = searchController.text.trim();
-    if (query == searchQuery && searches[0].initialized) return;
+    final tab = tabController.index;
+    if (!searchableTabs.contains(tab)) return;
+    if (query == searchQuery && searches[tab].initialized) return;
     setState(() {
-      searches[0].cancel();
       searchQuery = query;
-      searches[0] = ChatSearchState();
+      for (final index in searchableTabs) {
+        searches[index].cancel();
+        searches[index] = ChatSearchState();
+      }
     });
-    if (query.isEmpty) return;
+    if (tab == 0 && query.isEmpty) return;
     if (debounce) {
       _debounce = Timer(const Duration(milliseconds: 300), () {
-        if (!searches[0].initialized) startSearch(0);
+        if (!searches[tab].initialized) startSearch(tab);
       });
     } else {
-      startSearch(0);
+      startSearch(tab);
     }
   }
 
@@ -121,23 +127,39 @@ class ChatSearchController extends State<ChatSearchPage>
     int index,
     String query,
   ) {
-    final words = query.toLowerCase().split(RegExp(r'\s+'));
+    final words = query
+        .toLowerCase()
+        .split(RegExp(r'\s+'))
+        .where((word) => word.isNotEmpty);
+    bool matches(String text) {
+      final lower = text.toLowerCase();
+      return words.every(lower.contains);
+    }
+
     _addResults(
       state,
       events.where((event) {
         if (event.type != EventTypes.Message || event.redacted) return false;
-        final body = index == 0 ? event.plaintextBody.toLowerCase() : '';
         return switch (index) {
-          0 => words.every(body.contains),
+          0 => matches(event.plaintextBody),
           1 => {
             MessageTypes.Image,
             MessageTypes.Video,
           }.contains(event.messageType),
           2 =>
-            event.messageType == MessageTypes.File ||
-                (event.messageType == MessageTypes.Audio &&
-                    !event.content.containsKey('org.matrix.msc3245.voice')),
-          3 => event.sharedLinks.isNotEmpty,
+            (event.messageType == MessageTypes.File ||
+                    (event.messageType == MessageTypes.Audio &&
+                        !event.content.containsKey(
+                          'org.matrix.msc3245.voice',
+                        ))) &&
+                matches(
+                  '${event.body} ${event.content.tryGet<String>('filename') ?? ''}',
+                ),
+          3 =>
+            event.sharedLinks.isNotEmpty &&
+                matches(
+                  '${event.plaintextBody} ${event.sharedLinks.map((link) => '${link.url} ${link.name}').join(' ')}',
+                ),
           _ => false,
         };
       }),
@@ -164,6 +186,7 @@ class ChatSearchController extends State<ChatSearchPage>
     if (tab == 3) {
       final links = await searchIndex.links(
         roomId: room.id,
+        query: query,
         offset: offset,
         limit: limit,
       );
@@ -209,6 +232,7 @@ class ChatSearchController extends State<ChatSearchPage>
         {MessageTypes.File, MessageTypes.Audio},
         roomId: room.id,
         includeVoice: false,
+        query: query,
         offset: offset,
         limit: limit,
       ),

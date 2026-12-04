@@ -54,7 +54,9 @@ class ChatSearchView extends StatelessWidget {
                 onSubmitted: (_) => controller.restartSearch(),
                 onChanged: (_) => controller.restartSearch(debounce: true),
                 autofocus: true,
-                enabled: controller.tabController.index == 0,
+                enabled: ChatSearchController.searchableTabs.contains(
+                  controller.tabController.index,
+                ),
                 decoration: InputDecoration(
                   hintText: L10n.of(context).search,
                   prefixIcon: const Icon(Icons.search_outlined),

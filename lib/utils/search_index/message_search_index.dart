@@ -353,10 +353,15 @@ class MessageSearchIndex {
     Set<String> msgtypes, {
     required String roomId,
     bool includeVoice = true,
+    String? query,
     int limit = 50,
     int offset = 0,
   }) async {
     if (msgtypes.isEmpty) return [];
+    final match = query == null || query.trim().isEmpty
+        ? null
+        : matchExpression(query);
+    if (query != null && query.trim().isNotEmpty && match == null) return [];
     final rows = await _db.rawQuery(
       '''
       SELECT event_id, room_id, sender, origin_server_ts, msgtype, body, content
@@ -364,9 +369,10 @@ class MessageSearchIndex {
       WHERE room_id = ? AND original_known = 1
         AND msgtype IN (${List.filled(msgtypes.length, '?').join(', ')})
         ${includeVoice ? '' : "AND json_type(content, '\$.\"org.matrix.msc3245.voice\"') IS NULL"}
+        ${match != null ? 'AND id IN (SELECT rowid FROM $ftsTable WHERE $ftsTable MATCH ?)' : ''}
       ORDER BY origin_server_ts DESC
       LIMIT ? OFFSET ?''',
-      [roomId, ...msgtypes, limit, offset],
+      [roomId, ...msgtypes, ?match, limit, offset],
     );
     return rows.map(_hit).toList();
   }
@@ -383,18 +389,27 @@ class MessageSearchIndex {
 
   Future<List<MessageSearchLink>> links({
     String? roomId,
+    String? query,
     int limit = 50,
     int offset = 0,
   }) async {
+    final words = (query ?? '')
+        .toLowerCase()
+        .split(RegExp(r'\s+'))
+        .where((word) => word.isNotEmpty)
+        .toList();
+    final match = words.isEmpty ? null : matchExpression(query!);
+    const linkText = "lower(l.url || ' ' || l.name)";
     final rows = await _db.rawQuery(
       '''
       SELECT m.event_id, l.room_id, m.sender, l.origin_server_ts, l.url, l.name
       FROM $linksTable l JOIN $messagesTable m ON m.id = l.message_id
       WHERE m.original_known = 1
         ${roomId != null ? 'AND l.room_id = ?' : ''}
+        ${words.isEmpty ? '' : 'AND (${[for (final _ in words) "instr($linkText, ?) > 0"].join(' AND ')}${match != null ? ' OR m.id IN (SELECT rowid FROM $ftsTable WHERE $ftsTable MATCH ?)' : ''})'}
       ORDER BY l.origin_server_ts DESC, l.message_id, l.position
       LIMIT ? OFFSET ?''',
-      [?roomId, limit, offset],
+      [?roomId, ...words, ?match, limit, offset],
     );
     return [
       for (final row in rows)

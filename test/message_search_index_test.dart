@@ -259,6 +259,31 @@ void main() {
       );
     });
 
+    test('filters links by address, name or message text', () async {
+      await index.apply([
+        linked(r'$1', ['https://flutter.dev/docs']),
+        linked(r'$2', ['https://matrix.org']),
+        IndexMessage(
+          eventId: r'$3',
+          roomId: '!a:x',
+          sender: '@alice:x',
+          originServerTs: 3000,
+          msgtype: 'm.text',
+          body: 'Release notes https://example.com',
+          links: links(['https://example.com']),
+        ),
+      ]);
+      Future<List<String>> matching(String query) async => [
+        for (final link in await index.links(roomId: '!a:x', query: query))
+          link.eventId,
+      ];
+      expect(await matching('flutter.dev/doc'), [r'$1']);
+      expect(await matching('MATRIX'), [r'$2']);
+      expect(await matching('release'), [r'$3']);
+      expect(await matching('nothing'), isEmpty);
+      expect(await matching(''), hasLength(3));
+    });
+
     test('follows edits, redactions and removed rooms', () async {
       await index.apply([
         IndexEdit(
@@ -366,5 +391,17 @@ void main() {
       'm.image',
     }, roomId: '!a:x')).single;
     expect(jsonDecode(image.content!), {'msgtype': 'm.image', 'body': 'image'});
+    Future<List<String>> named(String query) async => [
+      for (final hit in await index.messagesOfType(
+        {'m.file', 'm.audio'},
+        roomId: '!a:x',
+        query: query,
+      ))
+        hit.eventId,
+    ];
+    expect(await named('fil'), ['file']);
+    expect(await named('AUDIO'), ['audio']);
+    expect(await named('image'), isEmpty);
+    expect(await named('  '), ['voice', 'audio', 'file']);
   });
 }
