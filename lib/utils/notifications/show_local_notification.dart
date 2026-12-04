@@ -161,7 +161,6 @@ Future<void> showLocalNotification(
     trackedRoomNotifications[id] = (
       clientName: client.clientName,
       roomId: roomId,
-      close: null,
     );
   }
 }

@@ -147,59 +147,43 @@ void main() {
     },
   );
 
-  for (final platform in [TargetPlatform.linux, TargetPlatform.windows]) {
-    test(
-      '$platform clears tracked notifications without account metadata from the OS',
-      () async {
-        debugDefaultTargetPlatformOverride = platform;
-        final room = _Room('!room:example.org', isUnreadOrInvited: false);
-        final client = _Client([room]);
-        final notifications = _Notifications()
-          ..active.add(const ActiveNotification(id: 1));
-        trackedRoomNotifications[1] = (
-          clientName: client.clientName,
-          roomId: room.id,
-          close: null,
-        );
-
-        await clearReadNotifications(
-          client: client,
-          flutterLocalNotificationsPlugin: notifications,
-        );
-
-        expect(notifications.cancelled, [1]);
-        expect(trackedRoomNotifications, isEmpty);
-        if (platform == TargetPlatform.linux) {
-          expect(notifications.enumerationCalls, 0);
-        }
-      },
+  test('Linux clears tracked notifications without enumerating', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    final room = _Room('!room:example.org', isUnreadOrInvited: false);
+    final client = _Client([room]);
+    final notifications = _Notifications()
+      ..active.add(const ActiveNotification(id: 1));
+    trackedRoomNotifications[1] = (
+      clientName: client.clientName,
+      roomId: room.id,
     );
-  }
 
-  test(
-    'browser close handles are used instead of native cancellation',
-    () async {
-      final room = _Room('!room:example.org');
-      final client = _Client([room]);
-      final notifications = _Notifications();
-      var closed = false;
-      trackedRoomNotifications[1] = (
-        clientName: client.clientName,
-        roomId: room.id,
-        close: () => closed = true,
-      );
+    await clearReadNotifications(
+      client: client,
+      flutterLocalNotificationsPlugin: notifications,
+    );
 
-      await clearReadNotifications(
-        client: client,
-        openedRoomId: room.id,
-        flutterLocalNotificationsPlugin: notifications,
-      );
+    expect(notifications.cancelled, [1]);
+    expect(trackedRoomNotifications, isEmpty);
+    expect(notifications.enumerationCalls, 0);
+  });
 
-      expect(closed, isTrue);
-      expect(notifications.cancelled, isEmpty);
-      expect(trackedRoomNotifications, isEmpty);
-    },
-  );
+  test('Windows does not look for notifications to clear', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    final room = _Room('!room:example.org', isUnreadOrInvited: false);
+    final client = _Client([room]);
+    final notifications = _Notifications()
+      ..active.add(const ActiveNotification(id: 1));
+
+    await clearReadNotifications(
+      client: client,
+      flutterLocalNotificationsPlugin: notifications,
+    );
+
+    expect(notifications.cancelled, isEmpty);
+    expect(notifications.enumerationCalls, 0);
+    expect(client.roomScans, 0);
+  });
 
   test(
     'iOS receives only the current account and eligible rooms for APNs cleanup',

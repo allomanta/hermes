@@ -35,9 +35,8 @@ import 'package:synchronized/synchronized.dart';
 
 final Map<String, DateTime> lastReceivedPushNotification = {};
 
-// Linux cannot enumerate delivered notifications; web needs their close handles.
-final trackedRoomNotifications =
-    <int, ({String clientName, String roomId, void Function()? close})>{};
+// Linux cannot enumerate delivered notifications.
+final trackedRoomNotifications = <int, ({String clientName, String roomId})>{};
 
 final _pushLock = Lock();
 Future<void> pushHelper(
@@ -426,6 +425,7 @@ Future<void> clearReadNotifications({
   String? openedRoomId,
   L10n? l10n,
 }) async {
+  if (kIsWeb || defaultTargetPlatform == TargetPlatform.windows) return;
   try {
     final roomIds = client.rooms
         .where(
@@ -443,36 +443,22 @@ Future<void> clearReadNotifications({
       );
       return;
     }
-    final notifications = <int, ActiveNotification>{
-      for (final entry in trackedRoomNotifications.entries)
-        if (entry.value.clientName == client.clientName)
-          entry.key: ActiveNotification(
-            id: entry.key,
-            payload: HermesPushPayload(
-              entry.value.clientName,
-              entry.value.roomId,
-              null,
-            ).toString(),
-          ),
-    };
-    if (!kIsWeb &&
-        defaultTargetPlatform == TargetPlatform.windows &&
-        notifications.isEmpty) {
-      return;
-    }
-    if (!kIsWeb && defaultTargetPlatform != TargetPlatform.linux) {
-      try {
-        for (final notification
-            in await flutterLocalNotificationsPlugin.getActiveNotifications()) {
-          final id = notification.id;
-          if (id != null) notifications.putIfAbsent(id, () => notification);
-        }
-      } on UnimplementedError {
-        // Use tracked IDs on platforms without notification enumeration.
-      }
-    }
+    final notifications = defaultTargetPlatform == TargetPlatform.linux
+        ? [
+            for (final entry in trackedRoomNotifications.entries)
+              if (entry.value.clientName == client.clientName)
+                ActiveNotification(
+                  id: entry.key,
+                  payload: HermesPushPayload(
+                    entry.value.clientName,
+                    entry.value.roomId,
+                    null,
+                  ).toString(),
+                ),
+          ]
+        : await flutterLocalNotificationsPlugin.getActiveNotifications();
     var removedNotification = false;
-    for (final notification in notifications.values) {
+    for (final notification in notifications) {
       if (notification.id == null) continue;
       final payload = HermesPushPayload.fromString(notification.payload ?? '');
       if (payload.clientName != null
@@ -492,19 +478,11 @@ Future<void> clearReadNotifications({
       if (room == null) continue;
       if (!roomIds.contains(room.id)) continue;
       if (openedRoomId == null && room.isUnreadOrInvited) continue;
-      final tracked = trackedRoomNotifications[notification.id];
-      final close = tracked?.close;
-      if (close != null) {
-        close();
-      } else {
-        await flutterLocalNotificationsPlugin.cancel(
-          id: notification.id!,
-          tag: notification.tag,
-        );
-      }
-      if (trackedRoomNotifications[notification.id] == tracked) {
-        trackedRoomNotifications.remove(notification.id);
-      }
+      await flutterLocalNotificationsPlugin.cancel(
+        id: notification.id!,
+        tag: notification.tag,
+      );
+      trackedRoomNotifications.remove(notification.id);
       removedNotification = true;
     }
     if (removedNotification && PlatformInfos.isAndroid) {
