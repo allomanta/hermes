@@ -59,6 +59,141 @@ class ChatListItem extends StatelessWidget {
         room.getState(EventTypes.RoomMember, lastEvent.senderId) == null;
     final space = this.space;
 
+    final titleName = Text(
+      displayname,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      softWrap: false,
+      style: TextStyle(
+        fontWeight: room.hasNewMessages ? FontWeight.w500 : null,
+      ),
+    );
+    final timestamp = Padding(
+      padding: const EdgeInsets.only(left: 4.0),
+      child: Text(
+        room.latestEventReceivedTime.localizedTimeShort(context),
+        style: TextStyle(fontSize: 12, color: theme.colorScheme.outline),
+      ),
+    );
+    final subtitlePrefix = AnimatedSize(
+      clipBehavior: Clip.hardEdge,
+      duration: PantheonThemes.animationDuration,
+      curve: PantheonThemes.animationCurve,
+      child: typingText.isNotEmpty
+          ? Padding(
+              padding: const EdgeInsets.only(right: 4.0),
+              child: Icon(
+                Icons.edit_outlined,
+                color: theme.colorScheme.secondary,
+                size: 16,
+              ),
+            )
+          : room.lastEvent?.relationshipType == RelationshipTypes.thread
+          ? Container(
+              decoration: BoxDecoration(
+                border: Border.all(color: theme.colorScheme.outline),
+                borderRadius: BorderRadius.circular(AppConfig.borderRadius),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 8.0),
+              margin: const EdgeInsets.only(right: 4.0),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.message_outlined,
+                    size: 12,
+                    color: theme.colorScheme.outline,
+                  ),
+                  const SizedBox(width: 4),
+                  Flexible(
+                    child: Text(
+                      L10n.of(context).thread,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: theme.colorScheme.outline,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          : const SizedBox.shrink(),
+    );
+    final subtitleBody = room.isSpace && room.membership == Membership.join
+        ? Text(
+            L10n.of(context).countChats(room.spaceChildren.length),
+            style: TextStyle(color: theme.colorScheme.outline),
+          )
+        : typingText.isNotEmpty
+        ? Text(
+            typingText,
+            style: TextStyle(color: theme.colorScheme.primary),
+            maxLines: 1,
+            softWrap: false,
+          )
+        : FutureBuilder(
+            key: ValueKey(
+              '${lastEvent?.eventId}_${lastEvent?.type}_${lastEvent?.redacted}',
+            ),
+            future: needLastEventSender ? lastEvent.fetchSenderUser() : null,
+            builder: (context, snapshot) {
+              var body = lastEvent?.calcLocalizedBody(
+                MatrixLocals(L10n.of(context)),
+                hideReply: true,
+                hideEdit: true,
+                plaintextBody: true,
+                removeMarkdown: true,
+              );
+              if (lastEvent != null &&
+                  body != null &&
+                  (!isDirectChat ||
+                      directChatMatrixId != room.lastEvent?.senderId)) {
+                body = L10n.of(context).senderMessage(
+                  lastEvent.senderId == room.client.userID
+                      ? L10n.of(context).you
+                      : snapshot.data?.calcDisplayname() ??
+                            lastEvent.senderFromMemoryOrFallback
+                                .calcDisplayname(),
+                  body,
+                );
+              }
+              return Text(
+                wellFormedText(
+                  room.membership == Membership.invite
+                      ? room
+                                .getState(
+                                  EventTypes.RoomMember,
+                                  room.client.userID!,
+                                )
+                                ?.content
+                                .tryGet<String>('reason') ??
+                            (isDirectChat
+                                ? L10n.of(context).newChatRequest
+                                : L10n.of(context).inviteGroupChat)
+                      : body ?? L10n.of(context).noMessagesYet,
+                ),
+                softWrap: false,
+                maxLines: room.notificationCount >= 1 ? 2 : 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: room.hasNewMessages
+                      ? theme.colorScheme.onSurface
+                      : theme.colorScheme.outline,
+                  decoration: room.lastEvent?.redacted == true
+                      ? TextDecoration.lineThrough
+                      : null,
+                ),
+              );
+            },
+          );
+    final unreadBubble = FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: AlignmentDirectional.centerEnd,
+      child: UnreadBubble(room: room),
+    );
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8),
       child: Material(
@@ -169,19 +304,7 @@ class ChatListItem extends StatelessWidget {
                 title: LayoutBuilder(
                   builder: (context, constraints) => Row(
                     children: <Widget>[
-                      Expanded(
-                        child: Text(
-                          displayname,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          softWrap: false,
-                          style: TextStyle(
-                            fontWeight: room.hasNewMessages
-                                ? FontWeight.w500
-                                : null,
-                          ),
-                        ),
-                      ),
+                      Expanded(child: titleName),
                       if (isMuted && constraints.maxWidth >= 48)
                         const Padding(
                           padding: EdgeInsets.only(left: 4.0),
@@ -204,18 +327,7 @@ class ChatListItem extends StatelessWidget {
                       if (constraints.maxWidth >= 200 &&
                           !room.isSpace &&
                           room.membership != Membership.invite)
-                        Padding(
-                          padding: const EdgeInsets.only(left: 4.0),
-                          child: Text(
-                            room.latestEventReceivedTime.localizedTimeShort(
-                              context,
-                            ),
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: theme.colorScheme.outline,
-                            ),
-                          ),
-                        ),
+                        timestamp,
                     ],
                   ),
                 ),
@@ -242,150 +354,9 @@ class ChatListItem extends StatelessWidget {
                           constraints: BoxConstraints(
                             maxWidth: constraints.maxWidth / 3,
                           ),
-                          child: AnimatedSize(
-                            clipBehavior: Clip.hardEdge,
-                            duration: PantheonThemes.animationDuration,
-                            curve: PantheonThemes.animationCurve,
-                            child: typingText.isNotEmpty
-                                ? Padding(
-                                    padding: const EdgeInsets.only(right: 4.0),
-                                    child: Icon(
-                                      Icons.edit_outlined,
-                                      color: theme.colorScheme.secondary,
-                                      size: 16,
-                                    ),
-                                  )
-                                : room.lastEvent?.relationshipType ==
-                                      RelationshipTypes.thread
-                                ? Container(
-                                    decoration: BoxDecoration(
-                                      border: Border.all(
-                                        color: theme.colorScheme.outline,
-                                      ),
-                                      borderRadius: BorderRadius.circular(
-                                        AppConfig.borderRadius,
-                                      ),
-                                    ),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8.0,
-                                    ),
-                                    margin: const EdgeInsets.only(right: 4.0),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          Icons.message_outlined,
-                                          size: 12,
-                                          color: theme.colorScheme.outline,
-                                        ),
-                                        const SizedBox(width: 4),
-                                        Flexible(
-                                          child: Text(
-                                            L10n.of(context).thread,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              color: theme.colorScheme.outline,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  )
-                                : const SizedBox.shrink(),
-                          ),
+                          child: subtitlePrefix,
                         ),
-                      Expanded(
-                        child:
-                            room.isSpace && room.membership == Membership.join
-                            ? Text(
-                                L10n.of(
-                                  context,
-                                ).countChats(room.spaceChildren.length),
-                                style: TextStyle(
-                                  color: theme.colorScheme.outline,
-                                ),
-                              )
-                            : typingText.isNotEmpty
-                            ? Text(
-                                typingText,
-                                style: TextStyle(
-                                  color: theme.colorScheme.primary,
-                                ),
-                                maxLines: 1,
-                                softWrap: false,
-                              )
-                            : FutureBuilder(
-                                key: ValueKey(
-                                  '${lastEvent?.eventId}_${lastEvent?.type}_${lastEvent?.redacted}',
-                                ),
-                                future: needLastEventSender
-                                    ? lastEvent.fetchSenderUser()
-                                    : null,
-                                builder: (context, snapshot) {
-                                  var body = lastEvent?.calcLocalizedBody(
-                                    MatrixLocals(L10n.of(context)),
-                                    hideReply: true,
-                                    hideEdit: true,
-                                    plaintextBody: true,
-                                    removeMarkdown: true,
-                                  );
-                                  if (lastEvent != null &&
-                                      body != null &&
-                                      (!isDirectChat ||
-                                          directChatMatrixId !=
-                                              room.lastEvent?.senderId)) {
-                                    body = L10n.of(context).senderMessage(
-                                      lastEvent.senderId == room.client.userID
-                                          ? L10n.of(context).you
-                                          : snapshot.data?.calcDisplayname() ??
-                                                lastEvent
-                                                    .senderFromMemoryOrFallback
-                                                    .calcDisplayname(),
-                                      body,
-                                    );
-                                  }
-                                  return Text(
-                                    wellFormedText(
-                                      room.membership == Membership.invite
-                                          ? room
-                                                    .getState(
-                                                      EventTypes.RoomMember,
-                                                      room.client.userID!,
-                                                    )
-                                                    ?.content
-                                                    .tryGet<String>(
-                                                      'reason',
-                                                    ) ??
-                                                (isDirectChat
-                                                    ? L10n.of(
-                                                        context,
-                                                      ).newChatRequest
-                                                    : L10n.of(
-                                                        context,
-                                                      ).inviteGroupChat)
-                                          : body ??
-                                                L10n.of(context).noMessagesYet,
-                                    ),
-                                    softWrap: false,
-                                    maxLines: room.notificationCount >= 1
-                                        ? 2
-                                        : 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: room.hasNewMessages
-                                          ? theme.colorScheme.onSurface
-                                          : theme.colorScheme.outline,
-                                      decoration:
-                                          room.lastEvent?.redacted == true
-                                          ? TextDecoration.lineThrough
-                                          : null,
-                                    ),
-                                  );
-                                },
-                              ),
-                      ),
+                      Expanded(child: subtitleBody),
                       SizedBox(width: constraints.maxWidth >= 16 ? 8 : 0),
                       ConstrainedBox(
                         constraints: BoxConstraints(
@@ -396,11 +367,7 @@ class ChatListItem extends StatelessWidget {
                                   : 0) -
                               (constraints.maxWidth >= 16 ? 8 : 0),
                         ),
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: AlignmentDirectional.centerEnd,
-                          child: UnreadBubble(room: room),
-                        ),
+                        child: unreadBubble,
                       ),
                     ],
                   ),

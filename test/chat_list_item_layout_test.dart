@@ -9,6 +9,7 @@ import 'package:hermes/pages/chat/chat.dart';
 import 'package:hermes/pages/chat/reply_display.dart';
 import 'package:hermes/pages/chat_list/chat_list_item.dart';
 import 'package:hermes/pages/chat_list/dummy_chat_list_item.dart';
+import 'package:hermes/pages/chat_list/unread_bubble.dart';
 import 'package:hermes/utils/date_time_extension.dart';
 import 'package:hermes/widgets/matrix.dart';
 import 'package:material_ui/material_ui.dart';
@@ -101,10 +102,9 @@ Future<void> _mountItem(
             alignment: Alignment.topLeft,
             child: ValueListenableBuilder(
               valueListenable: width,
-              builder: (_, value, _) => SizedBox(
-                width: value,
-                child: ChatListItem(room, onTap: () {}),
-              ),
+              builder: (_, value, child) =>
+                  SizedBox(width: value, child: child),
+              child: ChatListItem(room, onTap: () {}),
             ),
           ),
         ),
@@ -201,6 +201,29 @@ void main() {
     width.value = 380;
     await tester.pumpAndSettle();
     expect(find.text(timestamp), findsOneWidget);
+  });
+
+  testWidgets('resizing a row keeps its title and subtitle contents', (
+    tester,
+  ) async {
+    final room = _Room();
+    final width = ValueNotifier(380.0);
+    addTearDown(width.dispose);
+    await _mountItem(tester, room, width);
+    List<Widget> contents() => [
+      tester.widget(find.byType(UnreadBubble)),
+      tester.widget(find.text(room.name)),
+      tester.widget(find.byType(FutureBuilder<User?>)),
+    ];
+    final before = contents();
+    for (final size in [360.0, 300.0, 250.0]) {
+      width.value = size;
+      await tester.pump();
+      final after = contents();
+      for (var i = 0; i < before.length; i++) {
+        expect(identical(before[i], after[i]), isTrue, reason: '$i at $size');
+      }
+    }
   });
 
   for (final locale in [const Locale('en'), const Locale('fr')]) {
