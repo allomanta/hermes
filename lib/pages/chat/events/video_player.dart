@@ -200,14 +200,61 @@ class _InlineVideo extends StatefulWidget {
   State<_InlineVideo> createState() => _InlineVideoState();
 }
 
-class _InlineVideoState extends State<_InlineVideo> {
+class _InlineVideoState extends State<_InlineVideo>
+    with WidgetsBindingObserver {
   VideoPlayerController? _controller;
   bool _disposed = false;
+  ScrollPosition? _position;
+  bool _onTop = true;
+  bool _ticking = true;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _load();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _onTop = ModalRoute.of(context)?.isCurrent ?? true;
+    _ticking = TickerMode.valuesOf(context).enabled;
+    final position = Scrollable.maybeOf(context)?.position;
+    if (!identical(position, _position)) {
+      _position?.removeListener(_updatePlayback);
+      _position = position?..addListener(_updatePlayback);
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) => _updatePlayback());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) => _updatePlayback();
+
+  bool get _isVisible {
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize || !box.attached) return false;
+    final viewport = Scrollable.maybeOf(context)?.context.findRenderObject();
+    if (viewport is! RenderBox || !viewport.hasSize) return true;
+    final rect = box.localToGlobal(Offset.zero) & box.size;
+    final visible = viewport.localToGlobal(Offset.zero) & viewport.size;
+    return rect.overlaps(visible);
+  }
+
+  void _updatePlayback() {
+    final controller = _controller;
+    if (_disposed || !mounted || controller == null) return;
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    final play =
+        _onTop &&
+        _ticking &&
+        (lifecycle == null || lifecycle == AppLifecycleState.resumed) &&
+        _isVisible;
+    if (play && !controller.value.isPlaying) {
+      controller.play();
+    } else if (!play && controller.value.isPlaying) {
+      controller.pause();
+    }
   }
 
   Future<void> _load() async {
@@ -221,12 +268,12 @@ class _InlineVideoState extends State<_InlineVideo> {
       await controller.initialize();
       await controller.setVolume(0);
       await controller.setLooping(widget.event.loopsVideo ?? true);
-      await controller.play();
       if (_disposed) {
         await controller.dispose();
         return;
       }
       setState(() => _controller = controller);
+      _updatePlayback();
     } catch (e, s) {
       Logs().d('Unable to play video inline', e, s);
       await controller?.dispose();
@@ -236,6 +283,8 @@ class _InlineVideoState extends State<_InlineVideo> {
   @override
   void dispose() {
     _disposed = true;
+    WidgetsBinding.instance.removeObserver(this);
+    _position?.removeListener(_updatePlayback);
     _controller?.dispose();
     super.dispose();
   }
