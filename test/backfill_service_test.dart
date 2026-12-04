@@ -5,6 +5,7 @@ import 'package:matrix/matrix.dart';
 class _Timeline extends Fake implements Timeline {
   _Timeline(this.room, {this.pages = 3, this.failAt});
 
+  @override
   final _Room room;
   final int pages;
   final int? failAt;

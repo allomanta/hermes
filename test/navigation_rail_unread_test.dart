@@ -98,7 +98,6 @@ class _Client extends Fake implements Client {
   final _Database database = _Database();
   @override
   Future<void>? get roomsLoading => Future.value();
-  @override
   final extraJoinedRooms = <String>[];
   @override
   Future<List<String>> getJoinedRooms() async => [
