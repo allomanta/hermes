@@ -33,6 +33,7 @@ Added features on top of upstream that need to be maintained through any merges 
 - Local full-text message search index (SQLCipher FTS5) fed by live syncs, push-handled events and a resumable history migration; follows edits and redactions
     - Chat-list search, the in-chat Messages tab and the Gallery/Files/Links tabs read the index first and fall back to the server
     - The Files and Links tabs share the search field: files match their name or caption, links their address, label or message text [cf7fc7af8]
+    - Index results load while scrolling; once downloaded history is exhausted, "Search older messages" starts the capped server search on request
 - Gallery cells fill the grid with 2px gaps and keep the jump-to-message button on the image; videos show a play icon and never download just for a preview [d6742532b]
 - Bridged GIF videos (mautrix `fi.mau.gif`/`fi.mau.autoplay`) play inline, muted and looping when autoplay and timeline thumbnails are on; the viewer respects `fi.mau.loop` and `fi.mau.hide_controls` [8296c07e3]
 - Markdown tweaks [4caf7c224, 2eb0c4658, d6c5c6196]
