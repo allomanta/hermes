@@ -31,7 +31,6 @@ class ChatEventList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final timeline = controller.timeline;
-    final theme = Theme.of(context);
 
     if (controller.room.membership == .invite) {
       final room = controller.room;
@@ -93,8 +92,6 @@ class ChatEventList extends StatelessWidget {
     if (timeline == null) {
       return const Center(child: CupertinoActivityIndicator());
     }
-
-    final colors = [theme.secondaryBubbleColor, theme.bubbleColor];
 
     final horizontalPadding = PantheonThemes.isColumnMode(context) ? 8.0 : 0.0;
 
@@ -249,8 +246,6 @@ class ChatEventList extends StatelessWidget {
                   nextEvent: nextEvent,
                   previousEvent: previousEvent,
                   wallpaperMode: hasWallpaper,
-                  scrollController: controller.scrollController,
-                  colors: colors,
                   isCollapsed: isCollapsed,
                   enterThread: controller.activeThreadId == null
                       ? controller.enterThread

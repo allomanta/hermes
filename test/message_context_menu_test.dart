@@ -80,8 +80,6 @@ void main() {
               onMention: () {},
               singleSelected: false,
               timeline: timeline,
-              scrollController: ScrollController(),
-              colors: const [],
               enterThread: null,
             ),
           ),
