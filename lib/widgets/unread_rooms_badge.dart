@@ -10,25 +10,29 @@ import 'package:matrix/matrix.dart';
 import 'matrix.dart';
 
 class UnreadRoomsBadge extends StatelessWidget {
-  final bool Function(Room) filter;
+  final bool Function(Room)? filter;
+  final int? count;
   final b.BadgePosition? badgePosition;
   final Widget? child;
 
   const UnreadRoomsBadge({
     super.key,
-    required this.filter,
+    this.filter,
+    this.count,
     this.badgePosition,
     this.child,
-  });
+  }) : assert(filter != null || count != null);
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    final unreadCount = Matrix.of(context).client.rooms
-        .where(filter)
-        .where((r) => (r.isUnread || r.membership == Membership.invite))
-        .length;
+    final unreadCount =
+        count ??
+        Matrix.of(context).client.rooms
+            .where(filter!)
+            .where((r) => (r.isUnread || r.membership == Membership.invite))
+            .length;
     return b.Badge(
       badgeStyle: b.BadgeStyle(
         badgeColor: theme.colorScheme.primary,

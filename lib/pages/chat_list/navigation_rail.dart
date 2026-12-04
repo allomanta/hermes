@@ -185,9 +185,10 @@ class _SpacesNavigationRailState extends State<SpacesNavigationRail> {
                             _spaceOrder.length + originalPositions[b.id]!,
                       ),
             );
-            final hasUnreadChats = client.rooms.any(
-              (room) => !room.isSpace && room.isUnreadOrInvited,
-            );
+            final unreadChatCount = client.rooms
+                .where((room) => !room.isSpace && room.isUnreadOrInvited)
+                .length;
+            final hasUnreadChats = unreadChatCount > 0;
             final activeSpaceIndex = rootSpaces.indexWhere(
               (space) => space.id == activeSpaceId,
             );
@@ -266,7 +267,7 @@ class _SpacesNavigationRailState extends State<SpacesNavigationRail> {
                           }
                         },
                         header: ChatFilterToggle(
-                          hasUnreadChats: hasUnreadChats,
+                          unreadChatCount: unreadChatCount,
                           selection: isSettings || activeSpaceId != null
                               ? ChatFilterSelection.none
                               : unreadSelected && hasUnreadChats

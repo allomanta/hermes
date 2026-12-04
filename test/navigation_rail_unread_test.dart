@@ -304,6 +304,17 @@ void main() {
       ),
       findsOneWidget,
     );
+    expect(
+      tester
+          .widget<UnreadRoomsBadge>(
+            find.ancestor(
+              of: find.byIcon(Icons.mark_chat_unread_outlined),
+              matching: find.byType(UnreadRoomsBadge),
+            ),
+          )
+          .count,
+      1,
+    );
 
     final allChatsSelectionTop = tester.getTopLeft(find.byKey(selectionKey)).dy;
     await tester.tap(find.byIcon(Icons.mark_chat_unread_outlined));

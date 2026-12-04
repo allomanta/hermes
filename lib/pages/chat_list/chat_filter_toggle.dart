@@ -13,18 +13,20 @@ import 'package:material_ui/material_ui.dart';
 enum ChatFilterSelection { all, unread, none }
 
 class ChatFilterToggle extends StatefulWidget {
-  final bool hasUnreadChats;
+  final int unreadChatCount;
   final ChatFilterSelection selection;
   final VoidCallback onAllTap;
   final VoidCallback onUnreadTap;
 
   const ChatFilterToggle({
-    required this.hasUnreadChats,
+    required this.unreadChatCount,
     required this.selection,
     required this.onAllTap,
     required this.onUnreadTap,
     super.key,
   });
+
+  bool get hasUnreadChats => unreadChatCount > 0;
 
   @override
   State<ChatFilterToggle> createState() => _ChatFilterToggleState();
@@ -196,7 +198,7 @@ class _ChatFilterToggleState extends State<ChatFilterToggle>
                   width: _diameter,
                   child: unread
                       ? UnreadRoomsBadge(
-                          filter: (room) => !room.isSpace,
+                          count: widget.unreadChatCount,
                           badgePosition: BadgePosition.topEnd(top: -4, end: -6),
                           child: Center(child: icon),
                         )
