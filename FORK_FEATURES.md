@@ -7,8 +7,12 @@ Added features on top of upstream that need to be maintained through any merges 
 - Faster/smoother reply swipe interaction that interacts better with the page swipe. Also interacts more with trackpads/mice [f0b8ec437, d99affcf6, decf4ee07, 92d17e7b5, 9e4976f55, 4b57d5f2c, af4e45a6d]
     - Kept instead of upstream's `SwipeToReply`; adopted its RTL mirroring, growing reply icon on the revealed side, light haptic and `transactionId ?? eventId` key. A cancelled drag never sends a reply
 - Use Alt+j/k/arrows to jump between chats, escape generally acts more like a back button (closes chats, images, pickers, edits etc) [3fb8e1e76, 55173656a, 9c2dd20e3, cf1910a39, ffd9eda27]
+    - Inside a space, Alt+j/k follows the locally joined chats of the space and its direct subspaces in chat-list order, without a hierarchy request [dfaf7e649]
 - Hide nested spaces from navigation rail [349c0db97, 42f34548c]
 - Tapping on a message shows a popup instead of selecting it [789fa6efb, 50aa402ef, 304d2bc04, 281cf98b9, e3bab1225, 7f3bb0eca]
+    - One popup route on every platform: stays above the keyboard at any interface scale and while the keyboard moves, keeps the input focused, closes on back and when the chat is left [cfc76e7e1]
+    - Pin/edit/delete permissions are checked when the menu opens, not per message build [658553f92]
+    - Message info for every message and Download for images, videos, stickers, audio and files [416709898]
 - Choose whether to open stickers or emojis by default (always shows emojis when typing) [696ede3b3, 2aaafdad9]
 - Built-in emoji search in chat, reaction, and default-reaction pickers
     - Supply Flutter Material and the app theme for the built-in search field
@@ -24,6 +28,10 @@ Added features on top of upstream that need to be maintained through any merges 
 - Some backfill options to copy the entire state locally for a faster scrolling/searching etc [d52bc0438, 02ace7168]
 - j/k shortcuts for image scrolling [33c315829]
 - Direct share integration for android [1b0b9854c, 98a65e87d, 24b253b30]
+    - Shortcuts are refreshed only when a sync touches a shared chat, looked up by ID, and compared without the avatar bytes; one serialized publisher [b48497e04, c638d9553, 38f017122]
+- Local full-text message search index (SQLCipher FTS5) fed by live syncs, push-handled events and a resumable history migration; follows edits and redactions
+    - Chat-list search, the in-chat Messages tab and the Gallery/Files/Links tabs read the index first and fall back to the server
+- Bridged GIF videos (mautrix `fi.mau.gif`/`fi.mau.autoplay`) play inline, muted and looping when autoplay and timeline thumbnails are on; the viewer respects `fi.mau.loop` and `fi.mau.hide_controls` [8296c07e3]
 - Markdown tweaks [4caf7c224, 2eb0c4658, d6c5c6196]
     - Preserve literal angle brackets in outgoing inline and fenced code without double escaping
 - Sticker pack picker at the top of the sticker picker to quickly scroll to the right pack [68041b72a, 8f46b38e9, 186828702]
@@ -57,6 +65,10 @@ Added features on top of upstream that need to be maintained through any merges 
 - Sticker memory caching [b1ff170b8, f5d2f9951, 30d71b447]
 - Load stickers per row [8f46b38e9, e0edab660]
 - Load stickers at low resolution when in sticker picker [8602e0c9b]
+- Sticker cache survives reopening the picker; Lottie data is prepared once per image [41e646fd7, 1261e2225]
+- Unread chats are counted once per navigation rail build instead of per filter animation frame [d5d8c8cb0]
+- Chat-list rows keep their contents while the divider is dragged; only the width wrappers rebuild [eace8fbad, 0cfc164df]
+- Reply swipe reuses one snap-back controller [7f7b8bee0]
 
 ## Bug fixes
 
@@ -72,6 +84,7 @@ Added features on top of upstream that need to be maintained through any merges 
     - Deliver fresh notification taps when Android recreates the Activity on a retained Flutter engine
     - Kept on top of upstream's notification service (`lib/utils/notifications/`): the fork's `clearReadNotifications` replaces upstream's `cancelNotificationsOnSync` (removed); desktop listeners wait for plugin init and first sync; Linux notifications are tracked for clearing; macOS cold-start taps and time-sensitive presentation
 - Clear pending Android shares after use [cb80b234b]
+    - One Dart drain loop hands queued shares to the chat list; a share is completed only after it was presented, and a disposed chat list leaves it for the next one [b7ce02be8]
     - Queue fresh SEND payloads with their Direct Share destination until the UI accepts them
     - Copy granted content URIs to separate cache files and handle read failures before plugin attachment
     - Preserve shares through startup navigation; replace only the previous share picker or file preview
@@ -83,6 +96,8 @@ Added features on top of upstream that need to be maintained through any merges 
 - Sanitize malformed UTF-16 in rail labels and avatars [8cb8dcaa1]
 - Position chat context menus at the tap or click and prevent overflow [5f53eab66]
 - Hide left spaces and remove stale cached spaces [cc7b0bca1, 868925a36]
+- Sticker picker's last-pack spacer uses the real header height so pack jumps line up [69795a7ea]
+- The extended "New chat" button uses a pill shape instead of a clipped circle [3164da164]
 - Declining an invite (in-chat decline and the chat list context menu) always removes it locally once the server responds, so stale invites the server no longer has (withdrawn, or declined on another device) don't get stuck in the chat list
 
 ## Miscelanous
