@@ -13,6 +13,8 @@ import 'package:hermes/pages/chat_search/chat_search_history.dart';
 import 'package:hermes/pages/chat_search/chat_search_images_tab.dart';
 import 'package:hermes/pages/chat_search/chat_search_links_tab.dart';
 import 'package:hermes/pages/chat_search/chat_search_page.dart';
+import 'package:hermes/utils/search_index/message_search_index.dart';
+import 'package:hermes/utils/search_index/message_search_indexer.dart';
 import 'package:hermes/utils/matrix_sdk_extensions/event_links_extension.dart';
 import 'package:hermes/widgets/matrix.dart';
 import 'package:material_ui/material_ui.dart';
@@ -20,10 +22,13 @@ import 'package:matrix/encryption.dart';
 import 'package:matrix/matrix.dart';
 import 'package:matrix/src/utils/cached_stream_controller.dart';
 import 'package:provider/provider.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 class _Client extends Fake implements Client {
   @override
   bool isLogged() => true;
+  @override
+  String clientName = 'scan';
 
   late _Room room;
   @override
@@ -40,6 +45,8 @@ class _Client extends Fake implements Client {
   final onTimelineEvent = CachedStreamController<Event>();
   @override
   final onHistoryEvent = CachedStreamController<Event>();
+  @override
+  final onDecryptedTimelineEvent = CachedStreamController<Event>();
   @override
   Future<GetRoomEventsResponse> getRoomEvents(
     String roomId,
@@ -1007,4 +1014,93 @@ void main() {
       },
     );
   }
+
+  group('with the search index', () {
+    late Database db;
+    late MessageSearchIndex index;
+
+    setUp(() async {
+      db = await databaseFactoryFfiNoIsolate.openDatabase(inMemoryDatabasePath);
+      index = (await MessageSearchIndex.open(db, clientName: 'indexed'))!;
+    });
+    tearDown(() async {
+      MessageSearchIndex.unregister('indexed');
+      await db.close();
+    });
+
+    IndexMessage message(String roomId, String id, String body, int minute) =>
+        IndexMessage(
+          eventId: id,
+          roomId: roomId,
+          sender: '@alice:example.org',
+          originServerTs: DateTime(
+            2026,
+            10,
+            3,
+            12,
+            minute,
+          ).millisecondsSinceEpoch,
+          msgtype: MessageTypes.Text,
+          body: body,
+        );
+
+    testWidgets('Messages pages through the index before the server', (
+      tester,
+    ) async {
+      final room = _Room();
+      room.client.clientName = 'indexed';
+      final indexer = MessageSearchIndexer.attach(room.client)!;
+      await index.apply([
+        for (var i = 0; i < 21; i++)
+          message(room.id, '\$m$i', 'Hello world $i', i),
+        message('!other:example.org', r'$other', 'Hello world elsewhere', 30),
+        IndexEdit(
+          originalEventId: r'$m20',
+          roomId: room.id,
+          sender: '@alice:example.org',
+          editTs: DateTime(2026, 10, 3, 13).millisecondsSinceEpoch,
+          msgtype: MessageTypes.Text,
+          body: 'World hello edited',
+        ),
+      ]);
+      room.pages.add([
+        _event(room, 'hello from the server, world', id: r'$remote'),
+        _event(room, 'Hello world 0', id: r'$m0'),
+        _event(room, 'unrelated', id: r'$unrelated'),
+      ]);
+
+      await _mountSearch(tester, room);
+      final controller = tester.state<ChatSearchController>(
+        find.byType(ChatSearchPage),
+      );
+      controller.searchController.text = 'world hel';
+      controller.restartSearch();
+      await tester.pumpAndSettle();
+
+      List<String> ids() => [
+        for (final event in controller.messages) event.eventId,
+      ];
+      expect(ids(), [r'$m20', for (var i = 19; i > 0; i--) '\$m$i']);
+      expect(controller.messages.first.body, 'World hello edited');
+      expect(room.client.database.reads, 0);
+      expect(room.batches, isEmpty);
+
+      await controller.startSearch(0);
+      await tester.pumpAndSettle();
+      expect(room.batches, [null]);
+      expect(ids(), containsAll([r'$m0', r'$remote']));
+      expect(ids(), isNot(contains(r'$unrelated')));
+      expect(ids(), isNot(contains(r'$other')));
+      expect(ids().where((id) => id == r'$m0'), hasLength(1));
+      expect(room.client.database.reads, 0);
+
+      await indexer.flush();
+      expect(
+        [for (final hit in await index.search('server')) hit.eventId],
+        [r'$remote'],
+      );
+      unawaited(indexer.dispose());
+      expect(tester.takeException(), isNull);
+    });
+  });
 }
