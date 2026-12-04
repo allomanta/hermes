@@ -9,7 +9,7 @@ sealed class MessageSearchChange {
 
 class IndexMessage extends MessageSearchChange {
   final String eventId, roomId, sender, msgtype, body;
-  final String? content;
+  final String? content, links;
   final int originServerTs;
 
   const IndexMessage({
@@ -20,12 +20,13 @@ class IndexMessage extends MessageSearchChange {
     required this.msgtype,
     required this.body,
     this.content,
+    this.links,
   });
 }
 
 class IndexEdit extends MessageSearchChange {
   final String originalEventId, roomId, sender, msgtype, body;
-  final String? content;
+  final String? content, links;
   final int editTs;
 
   const IndexEdit({
@@ -36,6 +37,7 @@ class IndexEdit extends MessageSearchChange {
     required this.msgtype,
     required this.body,
     this.content,
+    this.links,
   });
 }
 
@@ -59,6 +61,15 @@ typedef MessageSearchHit = ({
   String? content,
 });
 
+typedef MessageSearchLink = ({
+  String eventId,
+  String roomId,
+  String sender,
+  int originServerTs,
+  String url,
+  String name,
+});
+
 extension MessageSearchHitEvent on MessageSearchHit {
   Event toEvent(Room room) => Event(
     content: switch (content) {
@@ -78,9 +89,10 @@ class MessageSearchIndex {
 
   final Database _db;
 
-  static const schemaVersion = 2;
+  static const schemaVersion = 3;
   static const messagesTable = 'hermes_search_messages';
   static const ftsTable = 'hermes_search_messages_fts';
+  static const linksTable = 'hermes_search_links';
   static const _metaTable = 'hermes_search_meta';
   static const storedEventsTable = 'box_events';
 
@@ -120,9 +132,17 @@ class MessageSearchIndex {
     final version = int.tryParse(rows.firstOrNull?['value'] as String? ?? '');
     if (version == schemaVersion) return;
 
-    for (final suffix in ['ai', 'ad', 'au']) {
+    for (final suffix in [
+      'ai',
+      'ad',
+      'au',
+      'links_ai',
+      'links_ad',
+      'links_au',
+    ]) {
       await txn.execute('DROP TRIGGER IF EXISTS ${messagesTable}_$suffix');
     }
+    await txn.execute('DROP TABLE IF EXISTS $linksTable');
     await txn.execute('DROP TABLE IF EXISTS $ftsTable');
     await txn.execute('DROP TABLE IF EXISTS $messagesTable');
     await txn.delete(_metaTable);
@@ -137,6 +157,7 @@ class MessageSearchIndex {
         msgtype TEXT NOT NULL,
         body TEXT NOT NULL,
         content TEXT,
+        links TEXT,
         body_ts INTEGER NOT NULL,
         original_known INTEGER NOT NULL
       )''');
@@ -167,6 +188,45 @@ class MessageSearchIndex {
           VALUES ('delete', old.id, old.body);
         INSERT INTO $ftsTable (rowid, body) VALUES (new.id, new.body);
       END''');
+    await txn.execute('''
+      CREATE TABLE $linksTable (
+        message_id INTEGER NOT NULL,
+        position INTEGER NOT NULL,
+        room_id TEXT NOT NULL,
+        origin_server_ts INTEGER NOT NULL,
+        url TEXT NOT NULL,
+        name TEXT NOT NULL,
+        PRIMARY KEY (message_id, position)
+      )''');
+    await txn.execute(
+      'CREATE INDEX ${linksTable}_room_ts '
+      'ON $linksTable (room_id, origin_server_ts)',
+    );
+    const insertLinks =
+        '''
+      INSERT INTO $linksTable
+        (message_id, position, room_id, origin_server_ts, url, name)
+      SELECT new.id, key, new.room_id, new.origin_server_ts,
+        json_extract(value, '\$.url'), json_extract(value, '\$.name')
+      FROM json_each(new.links)
+      WHERE new.links IS NOT NULL;''';
+    await txn.execute('''
+      CREATE TRIGGER ${messagesTable}_links_ai AFTER INSERT ON $messagesTable
+      BEGIN
+        $insertLinks
+      END''');
+    await txn.execute('''
+      CREATE TRIGGER ${messagesTable}_links_ad AFTER DELETE ON $messagesTable
+      BEGIN
+        DELETE FROM $linksTable WHERE message_id = old.id;
+      END''');
+    await txn.execute('''
+      CREATE TRIGGER ${messagesTable}_links_au
+      AFTER UPDATE OF links, room_id, origin_server_ts ON $messagesTable
+      BEGIN
+        DELETE FROM $linksTable WHERE message_id = old.id;
+        $insertLinks
+      END''');
     await txn.insert(_metaTable, {
       'key': 'schema_version',
       'value': '$schemaVersion',
@@ -183,9 +243,9 @@ class MessageSearchIndex {
           batch.rawInsert(
             '''
             INSERT INTO $messagesTable (event_id, room_id, sender,
-              origin_server_ts, msgtype, body, content, body_ts,
+              origin_server_ts, msgtype, body, content, links, body_ts,
               original_known)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
             ON CONFLICT (event_id) DO UPDATE SET
               room_id = excluded.room_id,
               origin_server_ts = excluded.origin_server_ts,
@@ -196,6 +256,8 @@ class MessageSearchIndex {
                 ELSE excluded.body END,
               content = CASE WHEN $_keepEdit THEN $messagesTable.content
                 ELSE excluded.content END,
+              links = CASE WHEN $_keepEdit THEN $messagesTable.links
+                ELSE excluded.links END,
               body_ts = CASE WHEN $_keepEdit THEN $messagesTable.body_ts
                 ELSE excluded.body_ts END,
               sender = excluded.sender''',
@@ -207,6 +269,7 @@ class MessageSearchIndex {
               change.msgtype,
               change.body,
               change.content,
+              change.links,
               change.originServerTs,
             ],
           );
@@ -214,13 +277,14 @@ class MessageSearchIndex {
           batch.rawInsert(
             '''
             INSERT INTO $messagesTable (event_id, room_id, sender,
-              origin_server_ts, msgtype, body, content, body_ts,
+              origin_server_ts, msgtype, body, content, links, body_ts,
               original_known)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
             ON CONFLICT (event_id) DO UPDATE SET
               msgtype = excluded.msgtype,
               body = excluded.body,
               content = excluded.content,
+              links = excluded.links,
               body_ts = excluded.body_ts
             WHERE excluded.body_ts >= $messagesTable.body_ts
               AND excluded.sender = $messagesTable.sender''',
@@ -232,6 +296,7 @@ class MessageSearchIndex {
               change.msgtype,
               change.body,
               change.content,
+              change.links,
               change.editTs,
             ],
           );
@@ -287,6 +352,34 @@ class MessageSearchIndex {
           msgtype: row['msgtype'] as String,
           body: row['body'] as String,
           content: row['content'] as String?,
+        ),
+    ];
+  }
+
+  Future<List<MessageSearchLink>> links({
+    String? roomId,
+    int limit = 50,
+    int offset = 0,
+  }) async {
+    final rows = await _db.rawQuery(
+      '''
+      SELECT m.event_id, l.room_id, m.sender, l.origin_server_ts, l.url, l.name
+      FROM $linksTable l JOIN $messagesTable m ON m.id = l.message_id
+      WHERE m.original_known = 1
+        ${roomId != null ? 'AND l.room_id = ?' : ''}
+      ORDER BY l.origin_server_ts DESC, l.message_id, l.position
+      LIMIT ? OFFSET ?''',
+      [?roomId, limit, offset],
+    );
+    return [
+      for (final row in rows)
+        (
+          eventId: row['event_id'] as String,
+          roomId: row['room_id'] as String,
+          sender: row['sender'] as String,
+          originServerTs: row['origin_server_ts'] as int,
+          url: row['url'] as String,
+          name: row['name'] as String,
         ),
     ];
   }

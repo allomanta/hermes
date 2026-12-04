@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hermes/utils/search_index/message_search_index.dart';
 import 'package:matrix/matrix.dart';
@@ -205,5 +207,98 @@ void main() {
       await upgraded.getMeta('schema_version'),
       '${MessageSearchIndex.schemaVersion}',
     );
+  });
+
+  group('links', () {
+    String links(List<String> urls) => jsonEncode([
+      for (final url in urls) {'url': url, 'name': 'n $url'},
+    ]);
+
+    IndexMessage linked(
+      String id,
+      List<String> urls, {
+      String room = '!a:x',
+      int ts = 1000,
+    }) => IndexMessage(
+      eventId: id,
+      roomId: room,
+      sender: '@alice:x',
+      originServerTs: ts,
+      msgtype: 'm.text',
+      body: urls.join(' '),
+      links: urls.isEmpty ? null : links(urls),
+    );
+
+    Future<List<(String, String)>> found({String? roomId}) async => [
+      for (final link in await index.links(roomId: roomId))
+        (link.eventId, link.url),
+    ];
+
+    test('lists links newest first in message order per room', () async {
+      await index.apply([
+        linked(r'$1', ['https://a.org', 'https://b.org']),
+        linked(r'$2', ['https://c.org'], ts: 2000),
+        linked(r'$3', ['https://d.org'], room: '!b:x', ts: 3000),
+        linked(r'$4', []),
+      ]);
+      expect(await found(), [
+        (r'$3', 'https://d.org'),
+        (r'$2', 'https://c.org'),
+        (r'$1', 'https://a.org'),
+        (r'$1', 'https://b.org'),
+      ]);
+      expect(await found(roomId: '!a:x'), hasLength(3));
+      final link = (await index.links(roomId: '!b:x')).single;
+      expect(
+        (link.name, link.sender, link.originServerTs),
+        ('n https://d.org', '@alice:x', 3000),
+      );
+      expect(
+        [for (final link in await index.links(limit: 2, offset: 1)) link.url],
+        ['https://c.org', 'https://a.org'],
+      );
+    });
+
+    test('follows edits, redactions and removed rooms', () async {
+      await index.apply([
+        IndexEdit(
+          originalEventId: r'$1',
+          roomId: '!a:x',
+          sender: '@alice:x',
+          editTs: 2000,
+          msgtype: 'm.text',
+          body: 'https://edited.org',
+          links: links(['https://edited.org']),
+        ),
+      ]);
+      expect(await found(), isEmpty);
+      await index.apply([
+        linked(r'$1', ['https://original.org']),
+      ]);
+      expect(await found(), [(r'$1', 'https://edited.org')]);
+
+      await index.apply([
+        IndexEdit(
+          originalEventId: r'$1',
+          roomId: '!a:x',
+          sender: '@alice:x',
+          editTs: 3000,
+          msgtype: 'm.text',
+          body: 'no links',
+        ),
+        linked(r'$2', ['https://two.org']),
+        linked(r'$3', ['https://three.org'], room: '!b:x'),
+      ]);
+      expect(
+        await found(),
+        unorderedEquals([
+          (r'$2', 'https://two.org'),
+          (r'$3', 'https://three.org'),
+        ]),
+      );
+      await index.apply([const RemoveMessage(r'$2'), const RemoveRoom('!b:x')]);
+      expect(await found(), isEmpty);
+      expect(await db.query(MessageSearchIndex.linksTable), isEmpty);
+    });
   });
 }

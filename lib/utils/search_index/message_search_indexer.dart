@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:hermes/utils/matrix_sdk_extensions/event_links_extension.dart';
 import 'package:hermes/utils/search_index/message_search_index.dart';
 import 'package:matrix/matrix.dart';
 
@@ -135,6 +136,14 @@ class MessageSearchIndexer {
       ? jsonEncode(event.content)
       : null;
 
+  static String? _links(Event event) {
+    final links = event.sharedLinks;
+    if (links.isEmpty) return null;
+    return jsonEncode([
+      for (final link in links) {'url': link.url, 'name': link.name},
+    ]);
+  }
+
   static const _skippedMsgtypes = {
     MessageTypes.BadEncrypted,
     'm.key.verification.request',
@@ -171,6 +180,7 @@ class MessageSearchIndexer {
         msgtype: edited.messageType,
         body: body,
         content: _content(edited),
+        links: _links(edited),
       );
     }
 
@@ -184,6 +194,7 @@ class MessageSearchIndexer {
       msgtype: event.messageType,
       body: body,
       content: _content(event),
+      links: _links(event),
     );
   }
 

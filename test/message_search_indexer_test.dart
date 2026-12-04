@@ -189,6 +189,52 @@ void main() {
       });
     });
 
+    test('keeps the links of messages and edits', () {
+      final message =
+          MessageSearchIndexer.changeFor(
+                _event({
+                  'msgtype': 'm.text',
+                  'body': 'Read this https://plain.org',
+                  'format': 'org.matrix.custom.html',
+                  'formatted_body':
+                      '<a href="https://example.org">Read this</a> '
+                      'https://plain.org',
+                }),
+              )
+              as IndexMessage;
+      expect(jsonDecode(message.links!), [
+        {'url': 'https://example.org', 'name': 'Read this'},
+        {'url': 'https://plain.org', 'name': 'https://plain.org'},
+      ]);
+      expect(
+        (MessageSearchIndexer.changeFor(
+                  _event({'msgtype': 'm.text', 'body': 'no links'}),
+                )
+                as IndexMessage)
+            .links,
+        isNull,
+      );
+      final edit =
+          MessageSearchIndexer.changeFor(
+                _event({
+                  'msgtype': 'm.text',
+                  'body': '* https://new.org',
+                  'm.new_content': {
+                    'msgtype': 'm.text',
+                    'body': 'https://new.org',
+                  },
+                  'm.relates_to': {
+                    'rel_type': RelationshipTypes.edit,
+                    'event_id': r'$1',
+                  },
+                }, id: r'$2'),
+              )
+              as IndexEdit;
+      expect(jsonDecode(edit.links!), [
+        {'url': 'https://new.org', 'name': 'https://new.org'},
+      ]);
+    });
+
     test('skips unsent, undecryptable, empty and non-message events', () {
       for (final event in [
         _event({'msgtype': 'm.text', 'body': 'x'}, status: EventStatus.sending),
