@@ -94,6 +94,7 @@ class ChatSearchImagesTab extends StatelessWidget {
                           builder: (context, constraints) => EventVideoPlayer(
                             event,
                             maxDimension: constraints.maxWidth,
+                            autoplay: false,
                           ),
                         ),
                       )

@@ -10,12 +10,14 @@ import 'package:hermes/config/app_config.dart';
 import 'package:hermes/config/setting_keys.dart';
 import 'package:hermes/utils/file_description.dart';
 import 'package:hermes/utils/matrix_sdk_extensions/event_extension.dart';
+import 'package:hermes/utils/matrix_sdk_extensions/event_video_extension.dart';
 import 'package:hermes/utils/platform_infos.dart';
 import 'package:hermes/utils/url_launcher.dart';
 import 'package:hermes/widgets/blur_hash.dart';
 import 'package:hermes/widgets/mxc_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
+import 'package:video_player/video_player.dart';
 
 import '../../image_viewer/image_viewer.dart';
 
@@ -25,6 +27,7 @@ class EventVideoPlayer extends StatelessWidget {
   final Color? textColor;
   final Color? linkColor;
   final double maxDimension;
+  final bool autoplay;
 
   const EventVideoPlayer(
     this.event, {
@@ -32,6 +35,7 @@ class EventVideoPlayer extends StatelessWidget {
     this.textColor,
     this.linkColor,
     this.maxDimension = 300,
+    this.autoplay = true,
     super.key,
   });
 
@@ -40,6 +44,12 @@ class EventVideoPlayer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final supportsVideoPlayer = PlatformInfos.supportsVideoPlayer;
+    final playInline =
+        autoplay &&
+        supportsVideoPlayer &&
+        event.isGifVideo &&
+        AppSettings.autoplayImages.value &&
+        AppSettings.showThumbnailsInTimeline.value;
 
     final blurHash =
         (event.infoMap as Map<String, dynamic>).tryGet<String>(
@@ -59,6 +69,30 @@ class EventVideoPlayer extends StatelessWidget {
     final duration = durationInt == null
         ? null
         : Duration(milliseconds: durationInt);
+
+    final thumbnail =
+        event.hasThumbnail && AppSettings.showThumbnailsInTimeline.value
+        ? MxcImage(
+            event: event,
+            cacheKey: event.transactionId ?? event.eventId,
+            cacheName: event.room.id,
+            isThumbnail: true,
+            width: width,
+            height: height,
+            fit: BoxFit.cover,
+            placeholder: (context) => BlurHash(
+              blurhash: blurHash,
+              width: width,
+              height: height,
+              fit: BoxFit.cover,
+            ),
+          )
+        : BlurHash(
+            blurhash: blurHash,
+            width: width,
+            height: height,
+            fit: BoxFit.cover,
+          );
 
     return Column(
       mainAxisSize: .min,
@@ -86,38 +120,24 @@ class EventVideoPlayer extends StatelessWidget {
                 tag: event.eventId,
                 child: Stack(
                   children: [
-                    if (event.hasThumbnail &&
-                        AppSettings.showThumbnailsInTimeline.value)
-                      MxcImage(
+                    if (playInline)
+                      _InlineVideo(
                         event: event,
-                        cacheKey: event.transactionId ?? event.eventId,
-                        cacheName: event.room.id,
-                        isThumbnail: true,
                         width: width,
                         height: height,
-                        fit: BoxFit.cover,
-                        placeholder: (context) => BlurHash(
-                          blurhash: blurHash,
-                          width: width,
-                          height: height,
-                          fit: BoxFit.cover,
-                        ),
+                        placeholder: thumbnail,
                       )
                     else
-                      BlurHash(
-                        blurhash: blurHash,
-                        width: width,
-                        height: height,
-                        fit: BoxFit.cover,
+                      thumbnail,
+                    if (!playInline)
+                      Center(
+                        child: CircleAvatar(
+                          child: supportsVideoPlayer
+                              ? const Icon(Icons.play_arrow_outlined)
+                              : const Icon(Icons.file_download_outlined),
+                        ),
                       ),
-                    Center(
-                      child: CircleAvatar(
-                        child: supportsVideoPlayer
-                            ? const Icon(Icons.play_arrow_outlined)
-                            : const Icon(Icons.file_download_outlined),
-                      ),
-                    ),
-                    if (duration != null)
+                    if (!playInline && duration != null)
                       Positioned(
                         bottom: 8,
                         left: 16,
@@ -159,6 +179,83 @@ class EventVideoPlayer extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+class _InlineVideo extends StatefulWidget {
+  final Event event;
+  final double width;
+  final double height;
+  final Widget placeholder;
+
+  const _InlineVideo({
+    required this.event,
+    required this.width,
+    required this.height,
+    required this.placeholder,
+  });
+
+  @override
+  State<_InlineVideo> createState() => _InlineVideoState();
+}
+
+class _InlineVideoState extends State<_InlineVideo> {
+  VideoPlayerController? _controller;
+  bool _disposed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    VideoPlayerController? controller;
+    try {
+      controller = await widget.event.loadVideoController();
+      if (_disposed) {
+        await controller.dispose();
+        return;
+      }
+      await controller.initialize();
+      await controller.setVolume(0);
+      await controller.setLooping(widget.event.loopsVideo ?? true);
+      await controller.play();
+      if (_disposed) {
+        await controller.dispose();
+        return;
+      }
+      setState(() => _controller = controller);
+    } catch (e, s) {
+      Logs().d('Unable to play video inline', e, s);
+      await controller?.dispose();
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = _controller;
+    if (controller == null) return widget.placeholder;
+    return SizedBox(
+      width: widget.width,
+      height: widget.height,
+      child: FittedBox(
+        fit: BoxFit.cover,
+        clipBehavior: Clip.hardEdge,
+        child: SizedBox(
+          width: controller.value.size.width,
+          height: controller.value.size.height,
+          child: VideoPlayer(controller),
+        ),
+      ),
     );
   }
 }
