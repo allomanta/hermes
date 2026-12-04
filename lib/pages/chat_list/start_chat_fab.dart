@@ -20,7 +20,7 @@ class StartChatFab extends StatelessWidget {
       foregroundColor: Theme.of(context).colorScheme.onPrimary,
       onPressed: () => context.go('/rooms/newprivatechat'),
       extendedIconLabelSpacing: extended ? 10 : 0,
-      shape: CircleBorder(),
+      shape: extended ? const StadiumBorder() : const CircleBorder(),
       extendedPadding: extended
           ? null
           : const EdgeInsets.symmetric(horizontal: 16),
