@@ -15,6 +15,7 @@ import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/utils/adaptive_bottom_sheet.dart';
 import 'package:hermes/utils/date_time_extension.dart';
 import 'package:hermes/utils/file_description.dart';
+import 'package:hermes/utils/matrix_sdk_extensions/event_extension.dart';
 import 'package:hermes/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:hermes/utils/reply_swipe.dart';
 import 'package:hermes/utils/string_color.dart';
@@ -33,7 +34,7 @@ import 'message_timestamp.dart';
 import 'reply_content.dart';
 import 'state_message.dart';
 
-enum _MessageAction { reply, copy, forward, pin, edit, redact }
+enum _MessageAction { reply, copy, forward, pin, edit, download, info, redact }
 
 class Message extends StatelessWidget {
   final Event event;
@@ -136,6 +137,23 @@ class Message extends StatelessWidget {
           icon: Icons.edit_outlined,
           label: l10n.edit,
         ),
+      if ({
+        MessageTypes.Video,
+        MessageTypes.Image,
+        MessageTypes.Sticker,
+        MessageTypes.Audio,
+        MessageTypes.File,
+      }.contains(event.messageType))
+        _ContextMenuAction(
+          action: _MessageAction.download,
+          icon: Icons.download_outlined,
+          label: l10n.downloadFile,
+        ),
+      _ContextMenuAction(
+        action: _MessageAction.info,
+        icon: Icons.info_outlined,
+        label: l10n.messageInfo,
+      ),
       if (allowed.redact)
         _ContextMenuAction(
           action: _MessageAction.redact,
@@ -170,6 +188,12 @@ class Message extends StatelessWidget {
         break;
       case _MessageAction.edit:
         onEdit();
+        break;
+      case _MessageAction.download:
+        unawaited(event.saveFile(context));
+        break;
+      case _MessageAction.info:
+        onInfoTab(event);
         break;
       case _MessageAction.redact:
         onRedact();

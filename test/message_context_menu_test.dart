@@ -45,10 +45,15 @@ Widget _message(
   Client client, {
   required _Allowed Function() allowedActions,
   void Function()? onEdit,
+  void Function(Event)? onInfoTab,
+  Map<String, Object?> content = const {
+    'msgtype': MessageTypes.Text,
+    'body': 'Hello',
+  },
 }) {
   final room = Room(id: '!room:example.org', client: client);
   final event = Event(
-    content: {'msgtype': MessageTypes.Text, 'body': 'Hello'},
+    content: content,
     type: EventTypes.Message,
     eventId: r'$hello',
     senderId: '@alice:example.org',
@@ -64,7 +69,7 @@ Widget _message(
     event,
     bigEmojis: const {},
     onSelect: (_) {},
-    onInfoTab: (_) {},
+    onInfoTab: onInfoTab ?? (_) {},
     scrollToEventId: (_) {},
     onReply: () {},
     onForward: () {},
@@ -137,6 +142,57 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('message info is always offered and download only for files', (
+    tester,
+  ) async {
+    final client = await _client();
+    final infos = <String>[];
+    Future<void> mount(Map<String, Object?> content) async {
+      await tester.pumpWidget(
+        _app(
+          client,
+          Scaffold(
+            body: _message(
+              tester,
+              client,
+              content: content,
+              onInfoTab: (event) => infos.add(event.eventId),
+              allowedActions: () => (pin: false, edit: false, redact: false),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await mount({'msgtype': MessageTypes.Text, 'body': 'Hello'});
+    await tester.tap(find.text('Hello'));
+    await tester.pumpAndSettle();
+    expect(find.text('Download file'), findsNothing);
+    await tester.tap(find.text('Message info'));
+    await tester.pumpAndSettle();
+    expect(infos, [r'$hello']);
+
+    await mount({
+      'msgtype': MessageTypes.File,
+      'body': 'notes.txt',
+      'url': 'mxc://example.org/notes',
+    });
+    final bubble = find
+        .ancestor(
+          of: find.text('notes.txt'),
+          matching: find.byWidgetPredicate(
+            (widget) => widget is GestureDetector && widget.onTapUp != null,
+          ),
+        )
+        .first;
+    await tester.tapAt(tester.getRect(bubble).centerLeft - const Offset(4, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Download file'), findsOneWidget);
+    expect(find.text('Message info'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   double keyboardTop(WidgetTester tester) =>
       (tester.view.physicalSize.height - tester.view.viewInsets.bottom) /
       tester.view.devicePixelRatio;
@@ -144,7 +200,7 @@ void main() {
   double menuBottom(WidgetTester tester) => tester
       .getRect(
         find.ancestor(
-          of: find.widgetWithText(ListTile, 'Delete'),
+          of: find.widgetWithText(ListTile, 'Reply'),
           matching: find.byType(ListView),
         ),
       )
@@ -153,7 +209,7 @@ void main() {
   Future<void> openMenu(WidgetTester tester) async {
     await tester.tap(find.text('Hello'));
     await tester.pumpAndSettle();
-    expect(find.text('Delete'), findsOneWidget);
+    expect(find.text('Reply'), findsOneWidget);
   }
 
   testWidgets('back closes the menu and leaving the chat removes it', (
