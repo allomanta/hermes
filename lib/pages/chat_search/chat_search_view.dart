@@ -120,6 +120,7 @@ class ChatSearchView extends StatelessWidget {
                     onStartSearch: () => controller.startSearch(3),
                     onCancel: () => controller.stopSearch(3),
                     events: controller.links,
+                    indexedLinks: controller.searches[3].indexedLinks,
                     endReached: controller.searches[3].endReached,
                     isLoading: controller.searches[3].isLoading,
                     hasError: controller.searches[3].hasError,

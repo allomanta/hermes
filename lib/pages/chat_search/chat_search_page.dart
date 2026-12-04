@@ -29,6 +29,7 @@ class ChatSearchState {
   ChatSearchHistory? history;
   int localOffset = 0;
   int indexOffset = 0;
+  final indexedLinks = <String, List<({String url, String name})>>{};
   bool localLoaded = false;
   String? nextBatch;
   DateTime? searchedUntil;
@@ -47,6 +48,14 @@ class ChatSearchState {
     isLoading = false;
   }
 }
+
+typedef _IndexPage = ({
+  List<Event> events,
+  List<MessageSearchLink> links,
+  int count,
+  bool hasMore,
+  DateTime? searchedUntil,
+});
 
 class ChatSearchController extends State<ChatSearchPage>
     with SingleTickerProviderStateMixin {
@@ -144,6 +153,78 @@ class ChatSearchController extends State<ChatSearchPage>
     });
   }
 
+  Future<_IndexPage> _loadIndexPage(
+    MessageSearchIndex searchIndex,
+    int tab,
+    int offset,
+    Room room,
+    String query,
+  ) async {
+    const limit = resultsPerPage + 1;
+    if (tab == 3) {
+      final links = await searchIndex.links(
+        roomId: room.id,
+        offset: offset,
+        limit: limit,
+      );
+      final page = links.take(resultsPerPage).toList();
+      final eventIds = <String>{};
+      return (
+        events: [
+          for (final link in page)
+            if (eventIds.add(link.eventId))
+              Event(
+                content: {'msgtype': MessageTypes.Text, 'body': link.url},
+                type: EventTypes.Message,
+                eventId: link.eventId,
+                senderId: link.sender,
+                originServerTs: DateTime.fromMillisecondsSinceEpoch(
+                  link.originServerTs,
+                ),
+                room: room,
+              ),
+        ],
+        links: page,
+        count: page.length,
+        hasMore: links.length > resultsPerPage,
+        searchedUntil: page.isEmpty
+            ? null
+            : DateTime.fromMillisecondsSinceEpoch(page.last.originServerTs),
+      );
+    }
+    final hits = await switch (tab) {
+      0 => searchIndex.search(
+        query,
+        roomId: room.id,
+        offset: offset,
+        limit: limit,
+      ),
+      1 => searchIndex.messagesOfType(
+        {MessageTypes.Image, MessageTypes.Video},
+        roomId: room.id,
+        offset: offset,
+        limit: limit,
+      ),
+      _ => searchIndex.messagesOfType(
+        {MessageTypes.File, MessageTypes.Audio},
+        roomId: room.id,
+        includeVoice: false,
+        offset: offset,
+        limit: limit,
+      ),
+    };
+    final page = hits.take(resultsPerPage).toList();
+    return (
+      events: [for (final hit in page) hit.toEvent(room)],
+      links: const <MessageSearchLink>[],
+      count: page.length,
+      hasMore: hits.length > resultsPerPage,
+      searchedUntil: page.isEmpty
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(page.last.originServerTs),
+    );
+  }
+
   Future<void> startSearch([int? tab]) async {
     final index = tab ?? tabController.index;
     final state = searches[index];
@@ -172,30 +253,34 @@ class ChatSearchController extends State<ChatSearchPage>
         state.history = _history ??= ChatSearchHistory(searchRoom);
         state.nextBatch = state.history!.initialCursor;
       }
-      final searchIndex = index == 0
-          ? MessageSearchIndex.forClient(searchRoom.client.clientName)
-          : null;
+      final searchIndex = MessageSearchIndex.forClient(
+        searchRoom.client.clientName,
+      );
       if (searchIndex != null && !state.localLoaded) {
-        final hits = await Future.any<List<MessageSearchHit>>([
-          searchIndex.search(
+        final page = await Future.any<_IndexPage?>([
+          _loadIndexPage(
+            searchIndex,
+            index,
+            state.indexOffset,
+            searchRoom,
             query,
-            roomId: searchRoom.id,
-            offset: state.indexOffset,
-            limit: resultsPerPage + 1,
           ),
-          cancellation.future.then((_) => <MessageSearchHit>[]),
+          cancellation.future.then((_) => null),
         ]);
-        if (!_isCurrent(index, state, searchRoom, generation)) return;
-        final page = hits.take(resultsPerPage).toList();
-        state.indexOffset += page.length;
-        state.localLoaded = hits.length <= resultsPerPage;
-        state.endReached = state.localLoaded && state.nextBatch == null;
-        if (page.isNotEmpty) {
-          state.searchedUntil = DateTime.fromMillisecondsSinceEpoch(
-            page.last.originServerTs,
-          );
+        if (page == null || !_isCurrent(index, state, searchRoom, generation)) {
+          return;
         }
-        _addResults(state, [for (final hit in page) hit.toEvent(searchRoom)]);
+        state.indexOffset += page.count;
+        state.localLoaded = !page.hasMore;
+        state.endReached = state.localLoaded && state.nextBatch == null;
+        state.searchedUntil = page.searchedUntil ?? state.searchedUntil;
+        for (final link in page.links) {
+          (state.indexedLinks[link.eventId] ??= []).add((
+            url: link.url,
+            name: link.name,
+          ));
+        }
+        _addResults(state, page.events);
         if (!state.localLoaded || state.endReached) return;
       }
       for (

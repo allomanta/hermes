@@ -16,6 +16,7 @@ import 'package:matrix/matrix.dart';
 class ChatSearchLinksTab extends StatelessWidget {
   final Room room;
   final List<Event> events;
+  final Map<String, List<({String url, String name})>> indexedLinks;
   final void Function() onStartSearch;
   final void Function()? onCancel;
   final bool endReached, isLoading;
@@ -25,6 +26,7 @@ class ChatSearchLinksTab extends StatelessWidget {
   const ChatSearchLinksTab({
     required this.room,
     required this.events,
+    this.indexedLinks = const {},
     required this.onStartSearch,
     required this.endReached,
     required this.isLoading,
@@ -40,7 +42,8 @@ class ChatSearchLinksTab extends StatelessWidget {
     final locals = MatrixLocals(L10n.of(context));
     final links = [
       for (final event in events)
-        for (final link in event.sharedLinks) (event: event, link: link),
+        for (final link in indexedLinks[event.eventId] ?? event.sharedLinks)
+          (event: event, link: link),
     ];
     return SelectionArea(
       child: ListView.builder(

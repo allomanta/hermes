@@ -301,4 +301,70 @@ void main() {
       expect(await db.query(MessageSearchIndex.linksTable), isEmpty);
     });
   });
+
+  test('lists media and files of a room by type', () async {
+    IndexMessage media(
+      String id,
+      String msgtype, {
+      String room = '!a:x',
+      int ts = 1000,
+      bool voice = false,
+    }) => IndexMessage(
+      eventId: id,
+      roomId: room,
+      sender: '@alice:x',
+      originServerTs: ts,
+      msgtype: msgtype,
+      body: id,
+      content: jsonEncode({
+        'msgtype': msgtype,
+        'body': id,
+        if (voice) 'org.matrix.msc3245.voice': {},
+      }),
+    );
+    await index.apply([
+      media('image', 'm.image', ts: 3),
+      media('video', 'm.video', ts: 2),
+      media('file', 'm.file', ts: 4),
+      media('audio', 'm.audio', ts: 5),
+      media('voice', 'm.audio', ts: 6, voice: true),
+      media('elsewhere', 'm.image', room: '!b:x', ts: 7),
+      _message('text', 'text', ts: 8),
+      IndexEdit(
+        originalEventId: 'unknown',
+        roomId: '!a:x',
+        sender: '@alice:x',
+        editTs: 9,
+        msgtype: 'm.image',
+        body: 'unknown',
+      ),
+    ]);
+    Future<List<String>> types(
+      Set<String> msgtypes, {
+      bool includeVoice = true,
+      int limit = 50,
+      int offset = 0,
+    }) async => [
+      for (final hit in await index.messagesOfType(
+        msgtypes,
+        roomId: '!a:x',
+        includeVoice: includeVoice,
+        limit: limit,
+        offset: offset,
+      ))
+        hit.eventId,
+    ];
+    expect(await types({'m.image', 'm.video'}), ['image', 'video']);
+    expect(await types({'m.file', 'm.audio'}), ['voice', 'audio', 'file']);
+    expect(await types({'m.file', 'm.audio'}, includeVoice: false), [
+      'audio',
+      'file',
+    ]);
+    expect(await types({'m.file', 'm.audio'}, limit: 1, offset: 1), ['audio']);
+    expect(await types({}), isEmpty);
+    final image = (await index.messagesOfType({
+      'm.image',
+    }, roomId: '!a:x')).single;
+    expect(jsonDecode(image.content!), {'msgtype': 'm.image', 'body': 'image'});
+  });
 }

@@ -89,7 +89,7 @@ class MessageSearchIndex {
 
   final Database _db;
 
-  static const schemaVersion = 3;
+  static const schemaVersion = 4;
   static const messagesTable = 'hermes_search_messages';
   static const ftsTable = 'hermes_search_messages_fts';
   static const linksTable = 'hermes_search_links';
@@ -164,6 +164,10 @@ class MessageSearchIndex {
     await txn.execute(
       'CREATE INDEX ${messagesTable}_room_ts '
       'ON $messagesTable (room_id, origin_server_ts)',
+    );
+    await txn.execute(
+      'CREATE INDEX ${messagesTable}_room_type_ts '
+      'ON $messagesTable (room_id, msgtype, origin_server_ts)',
     );
     await txn.execute('''
       CREATE VIRTUAL TABLE $ftsTable USING fts5(
@@ -342,19 +346,40 @@ class MessageSearchIndex {
       LIMIT ? OFFSET ?''',
       [match, ?roomId, ?before, limit, offset],
     );
-    return [
-      for (final row in rows)
-        (
-          eventId: row['event_id'] as String,
-          roomId: row['room_id'] as String,
-          sender: row['sender'] as String,
-          originServerTs: row['origin_server_ts'] as int,
-          msgtype: row['msgtype'] as String,
-          body: row['body'] as String,
-          content: row['content'] as String?,
-        ),
-    ];
+    return rows.map(_hit).toList();
   }
+
+  Future<List<MessageSearchHit>> messagesOfType(
+    Set<String> msgtypes, {
+    required String roomId,
+    bool includeVoice = true,
+    int limit = 50,
+    int offset = 0,
+  }) async {
+    if (msgtypes.isEmpty) return [];
+    final rows = await _db.rawQuery(
+      '''
+      SELECT event_id, room_id, sender, origin_server_ts, msgtype, body, content
+      FROM $messagesTable
+      WHERE room_id = ? AND original_known = 1
+        AND msgtype IN (${List.filled(msgtypes.length, '?').join(', ')})
+        ${includeVoice ? '' : "AND json_type(content, '\$.\"org.matrix.msc3245.voice\"') IS NULL"}
+      ORDER BY origin_server_ts DESC
+      LIMIT ? OFFSET ?''',
+      [roomId, ...msgtypes, limit, offset],
+    );
+    return rows.map(_hit).toList();
+  }
+
+  static MessageSearchHit _hit(Map<String, Object?> row) => (
+    eventId: row['event_id'] as String,
+    roomId: row['room_id'] as String,
+    sender: row['sender'] as String,
+    originServerTs: row['origin_server_ts'] as int,
+    msgtype: row['msgtype'] as String,
+    body: row['body'] as String,
+    content: row['content'] as String?,
+  );
 
   Future<List<MessageSearchLink>> links({
     String? roomId,

@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -1100,6 +1101,102 @@ void main() {
         [r'$remote'],
       );
       unawaited(indexer.dispose());
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Gallery, Files and Links page through the index', (
+      tester,
+    ) async {
+      final room = _Room();
+      room.client.clientName = 'indexed';
+      IndexMessage media(
+        String id,
+        String msgtype,
+        int minute, {
+        bool voice = false,
+      }) {
+        final content = {
+          'msgtype': msgtype,
+          'body': '$id.bin',
+          'url': 'mxc://example.org/$id',
+          'info': {'w': 1920, 'h': 1080, 'size': 2048},
+          if (voice) 'org.matrix.msc3245.voice': {},
+        };
+        return IndexMessage(
+          eventId: id,
+          roomId: room.id,
+          sender: '@alice:example.org',
+          originServerTs: DateTime(
+            2026,
+            10,
+            3,
+            12,
+            minute,
+          ).millisecondsSinceEpoch,
+          msgtype: msgtype,
+          body: '$id.bin',
+          content: jsonEncode(content),
+        );
+      }
+
+      await index.apply([
+        for (var i = 0; i < 21; i++) media('clip$i', MessageTypes.Video, i),
+        media('report', MessageTypes.File, 30),
+        media('song', MessageTypes.Audio, 31),
+        media('voice', MessageTypes.Audio, 32, voice: true),
+        IndexMessage(
+          eventId: r'$link',
+          roomId: room.id,
+          sender: '@alice:example.org',
+          originServerTs: DateTime(2026, 10, 3, 13).millisecondsSinceEpoch,
+          msgtype: MessageTypes.Text,
+          body: 'Read this',
+          links: jsonEncode([
+            {'url': 'https://example.org', 'name': 'Read this'},
+          ]),
+        ),
+      ]);
+      room.pages.add([
+        _event(room, 'https://remote.org', id: r'$remote'),
+        _event(room, 'Read this https://example.org', id: r'$link'),
+      ]);
+
+      await _mountSearch(tester, room);
+      final controller = tester.state<ChatSearchController>(
+        find.byType(ChatSearchPage),
+      );
+
+      await tester.tap(find.widgetWithText(Tab, 'Gallery'));
+      await tester.pumpAndSettle();
+      expect(controller.images, hasLength(20));
+      expect(controller.images.first.eventId, 'clip20');
+      expect(
+        controller.images.first.content['url'],
+        'mxc://example.org/clip20',
+      );
+      expect(controller.searches[1].localLoaded, isFalse);
+      await controller.startSearch(1);
+      await tester.pumpAndSettle();
+      expect(controller.images.last.eventId, 'clip0');
+
+      await tester.tap(find.widgetWithText(Tab, 'Files'));
+      await tester.pumpAndSettle();
+      expect(
+        [for (final event in controller.files) event.eventId],
+        ['song', 'report'],
+      );
+      expect(find.text('report.bin'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(Tab, 'Links'));
+      await tester.pumpAndSettle();
+      expect(find.text('Read this'), findsOneWidget);
+      expect(find.text('https://remote.org'), findsOneWidget);
+      expect(
+        controller.links.where((event) => event.eventId == r'$link'),
+        hasLength(1),
+      );
+      expect(find.textContaining('https://example.org\n'), findsOneWidget);
+      expect(room.client.database.reads, 0);
       expect(tester.takeException(), isNull);
     });
   });
