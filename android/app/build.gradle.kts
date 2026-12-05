@@ -43,10 +43,6 @@ android {
         isCoreLibraryDesugaringEnabled = true
     }
 
-    kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_11.toString()
-    }
-
     val keystoreProperties = Properties()
     val keystorePropertiesFile = rootProject.file("key.properties")
     val hasReleaseKeystore = if (keystorePropertiesFile.exists()) {
