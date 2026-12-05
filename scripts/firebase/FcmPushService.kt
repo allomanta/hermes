@@ -30,7 +30,3 @@ class FcmPushService : FcmSharedIsolateService() {
         }
     }
 }
-<<<<<<<< HEAD:android/app/src/main/kotlin/chat/pantheon/hermes/FcmPushService.kt
-*/
-========
->>>>>>>> fluffychat:scripts/firebase/FcmPushService.kt
