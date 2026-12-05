@@ -34,7 +34,7 @@ configurations.all {
 
 android {
     namespace = "chat.pantheon.hermes"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
