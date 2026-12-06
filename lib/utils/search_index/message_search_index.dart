@@ -87,7 +87,9 @@ extension MessageSearchHitEvent on MessageSearchHit {
       final String json => jsonDecode(json) as Map<String, Object?>,
       null => {'msgtype': msgtype, 'body': body},
     },
-    type: EventTypes.Message,
+    type: msgtype == MessageTypes.Sticker
+        ? EventTypes.Sticker
+        : EventTypes.Message,
     eventId: eventId,
     senderId: sender,
     originServerTs: DateTime.fromMillisecondsSinceEpoch(originServerTs),
@@ -100,7 +102,7 @@ class MessageSearchIndex {
 
   final Database _db;
 
-  static const schemaVersion = 6;
+  static const schemaVersion = 7;
   static const messagesTable = 'hermes_search_messages';
   static const ftsTable = 'hermes_search_messages_fts';
   static const linksTable = 'hermes_search_links';
@@ -246,20 +248,24 @@ class MessageSearchIndex {
         tokenize = 'unicode61 remove_diacritics 2'
       )''');
     await txn.execute('''
-      CREATE TRIGGER ${messagesTable}_ai AFTER INSERT ON $messagesTable BEGIN
+      CREATE TRIGGER ${messagesTable}_ai AFTER INSERT ON $messagesTable
+      WHEN new.msgtype != '${MessageTypes.Sticker}' BEGIN
         INSERT INTO $ftsTable (rowid, body) VALUES (new.id, new.body);
       END''');
     await txn.execute('''
-      CREATE TRIGGER ${messagesTable}_ad AFTER DELETE ON $messagesTable BEGIN
+      CREATE TRIGGER ${messagesTable}_ad AFTER DELETE ON $messagesTable
+      WHEN old.msgtype != '${MessageTypes.Sticker}' BEGIN
         INSERT INTO $ftsTable ($ftsTable, rowid, body)
           VALUES ('delete', old.id, old.body);
       END''');
     await txn.execute('''
-      CREATE TRIGGER ${messagesTable}_au AFTER UPDATE OF body ON $messagesTable
-      BEGIN
+      CREATE TRIGGER ${messagesTable}_au
+      AFTER UPDATE OF body, msgtype ON $messagesTable BEGIN
         INSERT INTO $ftsTable ($ftsTable, rowid, body)
-          VALUES ('delete', old.id, old.body);
-        INSERT INTO $ftsTable (rowid, body) VALUES (new.id, new.body);
+          SELECT 'delete', old.id, old.body
+          WHERE old.msgtype != '${MessageTypes.Sticker}';
+        INSERT INTO $ftsTable (rowid, body) SELECT new.id, new.body
+          WHERE new.msgtype != '${MessageTypes.Sticker}';
       END''');
     await txn.execute('''
       CREATE TABLE $linksTable (
@@ -457,6 +463,11 @@ class MessageSearchIndex {
     await batch.commit(noResult: true);
   }
 
+  static const _isGif =
+      "coalesce(json_extract(content, '\$.info.mimetype') = 'image/gif' "
+      "OR json_extract(content, '\$.info.\"fi.mau.gif\"') = 1 "
+      "OR json_extract(content, '\$.info.\"fi.mau.autoplay\"') = 1, 0)";
+
   static const _keepEdit =
       '$messagesTable.body_ts > excluded.body_ts '
       'AND $messagesTable.sender = excluded.sender';
@@ -477,6 +488,7 @@ class MessageSearchIndex {
         m.msgtype, m.body, m.content
       FROM $messagesTable m
       WHERE ${text.sql} AND m.original_known = 1
+        AND m.msgtype != '${MessageTypes.Sticker}'
         ${roomId != null ? 'AND m.room_id = ?' : ''}
         ${before != null ? 'AND m.origin_server_ts < ?' : ''}
         ${after != null ? 'AND (m.origin_server_ts < ? OR (m.origin_server_ts = ? AND m.id < ?))' : ''}
@@ -498,6 +510,8 @@ class MessageSearchIndex {
     Set<String> msgtypes, {
     required String roomId,
     bool includeVoice = true,
+    bool? gifs,
+    bool distinctUrls = false,
     String? query,
     int limit = 50,
     int offset = 0,
@@ -509,13 +523,15 @@ class MessageSearchIndex {
     final rows = await _db.rawQuery(
       '''
       SELECT id, event_id, room_id, sender, origin_server_ts, msgtype, body,
-        content
+        content${distinctUrls ? ', MAX(origin_server_ts) AS latest_ts' : ''}
       FROM $messagesTable
       WHERE room_id = ? AND original_known = 1
         AND msgtype IN (${List.filled(msgtypes.length, '?').join(', ')})
         ${includeVoice ? '' : "AND json_type(content, '\$.\"org.matrix.msc3245.voice\"') IS NULL"}
+        ${gifs == null ? '' : 'AND ${gifs ? '' : 'NOT '}$_isGif'}
         ${text != null ? 'AND ${text.sql}' : ''}
-      ORDER BY origin_server_ts DESC, id DESC
+      ${distinctUrls ? "GROUP BY coalesce(json_extract(content, '\$.url'), json_extract(content, '\$.file.url'), event_id)" : ''}
+      ORDER BY ${distinctUrls ? 'latest_ts DESC' : 'origin_server_ts DESC, id DESC'}
       LIMIT ? OFFSET ?''',
       [roomId, ...msgtypes, ...?text?.args, limit, offset],
     );

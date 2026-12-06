@@ -541,4 +541,100 @@ void main() {
       [r'$file'],
     );
   });
+
+  IndexMessage media(
+    String id,
+    String msgtype,
+    Map<String, Object?> info, {
+    int ts = 1000,
+    String? url,
+  }) => IndexMessage(
+    eventId: id,
+    roomId: '!a:x',
+    sender: '@alice:x',
+    originServerTs: ts,
+    msgtype: msgtype,
+    body: '$id happy',
+    content: jsonEncode({
+      'msgtype': msgtype,
+      'body': '$id happy',
+      'url': url ?? 'mxc://x/$id',
+      'info': info,
+    }),
+  );
+
+  Future<List<String>> ofType(
+    Set<String> msgtypes, {
+    bool? gifs,
+    bool distinctUrls = false,
+  }) async => [
+    for (final hit in await index.messagesOfType(
+      msgtypes,
+      roomId: '!a:x',
+      gifs: gifs,
+      distinctUrls: distinctUrls,
+    ))
+      hit.eventId,
+  ];
+
+  test('stickers stay out of text search and keep FTS consistent', () async {
+    await index.apply([
+      _message(r'$text', 'happy day'),
+      media(r'$sticker', MessageTypes.Sticker, {}),
+      IndexEdit(
+        editEventId: r'$e',
+        originalEventId: r'$sticker',
+        roomId: '!a:x',
+        sender: '@alice:x',
+        editTs: 2000,
+        msgtype: MessageTypes.Sticker,
+        body: 'edited sticker',
+      ),
+    ]);
+    expect(await ids('happy'), [r'$text']);
+    expect(await ids('sticker'), isEmpty);
+    await index.apply([const RemoveMessage(r'$e')]);
+    await index.apply([const RemoveMessage(r'$sticker')]);
+    await db.execute(
+      'INSERT INTO ${MessageSearchIndex.ftsTable} '
+      "(${MessageSearchIndex.ftsTable}) VALUES ('integrity-check')",
+    );
+    expect(await ids('happy'), [r'$text']);
+  });
+
+  test('GIFs are separated from the gallery', () async {
+    await index.apply([
+      media(r'$photo', MessageTypes.Image, {'mimetype': 'image/png'}, ts: 1),
+      media(r'$gif', MessageTypes.Image, {'mimetype': 'image/gif'}, ts: 2),
+      media(r'$clip', MessageTypes.Video, {'mimetype': 'video/mp4'}, ts: 3),
+      media(r'$bridged', MessageTypes.Video, {
+        'mimetype': 'video/mp4',
+        'fi.mau.gif': true,
+      }, ts: 4),
+    ]);
+    final visual = {MessageTypes.Image, MessageTypes.Video};
+    expect(await ofType(visual, gifs: false), [r'$clip', r'$photo']);
+    expect(await ofType(visual, gifs: true), [r'$bridged', r'$gif']);
+    expect(await ofType(visual), hasLength(4));
+  });
+
+  test('stickers can be listed once each by their newest use', () async {
+    await index.apply([
+      media(r'$fox1', MessageTypes.Sticker, {}, ts: 1, url: 'mxc://x/fox'),
+      media(r'$cat', MessageTypes.Sticker, {}, ts: 2, url: 'mxc://x/cat'),
+      media(r'$fox2', MessageTypes.Sticker, {}, ts: 3, url: 'mxc://x/fox'),
+    ]);
+    expect(await ofType({MessageTypes.Sticker}), [r'$fox2', r'$cat', r'$fox1']);
+    expect(await ofType({MessageTypes.Sticker}, distinctUrls: true), [
+      r'$fox2',
+      r'$cat',
+    ]);
+    final hit = (await index.messagesOfType({
+      MessageTypes.Sticker,
+    }, roomId: '!a:x')).first;
+    expect(
+      hit.toEvent(Room(id: '!a:x', client: _Client())).type,
+      EventTypes.Sticker,
+    );
+  });
 }

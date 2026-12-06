@@ -198,6 +198,7 @@ class MessageSearchIndexer {
     MessageTypes.Video,
     MessageTypes.File,
     MessageTypes.Audio,
+    MessageTypes.Sticker,
   };
 
   static String? _content(Event event) =>
@@ -237,7 +238,9 @@ class MessageSearchIndexer {
               sessionId: sessionId,
             );
     }
-    if (event.type != EventTypes.Message) return null;
+    if (event.type != EventTypes.Message && event.type != EventTypes.Sticker) {
+      return null;
+    }
     if (event.redacted) return RemoveMessage(event.eventId);
 
     if (event.relationshipType == RelationshipTypes.edit) {

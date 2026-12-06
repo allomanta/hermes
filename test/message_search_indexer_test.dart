@@ -244,6 +244,23 @@ void main() {
       });
     });
 
+    test('indexes stickers with their content', () {
+      final change =
+          MessageSearchIndexer.changeFor(
+                _event({
+                  'body': 'Happy fox',
+                  'url': 'mxc://x/fox',
+                  'info': {'mimetype': 'image/png'},
+                }, type: EventTypes.Sticker),
+              )
+              as IndexMessage;
+      expect(
+        (change.msgtype, change.body),
+        (MessageTypes.Sticker, 'Happy fox'),
+      );
+      expect(jsonDecode(change.content!)['url'], 'mxc://x/fox');
+    });
+
     test('keeps the links of messages and edits', () {
       final message =
           MessageSearchIndexer.changeFor(
