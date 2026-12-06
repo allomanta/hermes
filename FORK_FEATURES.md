@@ -54,6 +54,7 @@ Added features on top of upstream that need to be maintained through any merges 
 - Sort space chats like the all chats list [e74b1a1dd]
 - Photo and Video attachments use the system photo picker on Android and iOS (Android Photo Picker also on Android 12 and older); desktop and web keep the file picker [0dc0c9218]
 - A camera photo or video that is not sent offers to save it to the gallery instead of discarding it [bda6b9d7d]
+- Full screen message editor: once you type, the attachment button gives way to an expand button; the input box grows into a notes-style editor that closes by pulling down, keeps the shared draft and sends with the button or Ctrl/Cmd+Enter [ef1acaa0c, 51d6857f7]
 - Reply with stickers [799585531]
 - Draggable divider between the chat list and chat, with automatic pane collapse and edge handles to reopen [ac5c524bd]
     - Swipe-back follows single-column mode after divider collapse or window resizing without recreating the current page [a80082096]
