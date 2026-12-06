@@ -38,6 +38,7 @@ Added features on top of upstream that need to be maintained through any merges 
     - Redacting an edit restores the original text; messages decrypted later (keys from backup or other devices) are indexed using locally stored keys only [bdb812f94, 359ecb49b]
     - CJK words, emoji and emoticons match anywhere in a message; global search pages by a stable cursor without duplicates [ceeae603c, e5e756d19]
 - Gallery cells fill the grid with 2px gaps and keep the jump-to-message button on the image; videos show a play icon and never download just for a preview [d6742532b]
+- Chat overview has Search and Gallery buttons that open chat search on that tab; leaving search returns to the overview [40465f281, b4f9088ae]
 - GIFs and Stickers tabs in chat search: GIFs (including bridged GIF videos) leave the gallery, and each sticker is shown once at its latest use; sticker rows stay out of the full-text index [523fc0c4a, 36aaf1e83]
 - Bridged GIF videos (mautrix `fi.mau.gif`/`fi.mau.autoplay`) play inline, muted and looping when autoplay and timeline thumbnails are on; the viewer respects `fi.mau.loop` and `fi.mau.hide_controls` [8296c07e3]
     - Inline GIFs pause when scrolled away, covered by another screen or the app is in the background; temporary video files are written atomically [357d89494, 162b72641]
