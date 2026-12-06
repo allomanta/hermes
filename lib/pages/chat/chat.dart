@@ -20,6 +20,7 @@ import 'package:hermes/config/themes.dart';
 import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/pages/chat/chat_view.dart';
 import 'package:hermes/pages/chat/event_info_dialog.dart';
+import 'package:hermes/pages/chat/full_screen_composer.dart';
 import 'package:hermes/pages/chat/start_poll_bottom_sheet.dart';
 import 'package:hermes/pages/chat/trust_user_key_dialog.dart';
 import 'package:hermes/pages/chat/utils/web_file_to_x_file.dart';
@@ -1047,6 +1048,31 @@ class ChatController extends State<ChatPageWithRoom>
         threadLastEventId: threadLastEventId,
       ),
     );
+  }
+
+  final inputBoxKey = GlobalKey();
+
+  Future<void> openFullScreenComposer(
+    Widget Function(FocusNode focusNode) fieldBuilder,
+  ) async {
+    inputFocus.unfocus();
+    final sent = await Navigator.of(context).push(
+      FullScreenComposerRoute(
+        sourceRect: () {
+          final box = inputBoxKey.currentContext?.findRenderObject();
+          if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+          return box.localToGlobal(Offset.zero) & box.size;
+        },
+        fieldBuilder: fieldBuilder,
+        color: Theme.of(context).colorScheme.surfaceContainer,
+      ),
+    );
+    if (!mounted) return;
+    if (sent == true) {
+      await send();
+    } else {
+      inputFocus.requestFocus();
+    }
   }
 
   Future<void> sendMediaAction({required bool video}) async {

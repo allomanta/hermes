@@ -41,7 +41,9 @@ class ChatView extends StatelessWidget {
     final theme = Theme.of(context);
     final hasActiveGroupCall = controller.room.hasActiveMatrixRtcCall;
 
-    final bottomSheetPadding = PantheonThemes.isColumnMode(context) ? 16.0 : 8.0;
+    final bottomSheetPadding = PantheonThemes.isColumnMode(context)
+        ? 16.0
+        : 8.0;
     final scrollUpBannerEventId = controller.scrollUpBannerEventId;
 
     final accountConfig = Matrix.of(context).client.applicationAccountConfig;
@@ -414,6 +416,7 @@ class ChatView extends StatelessWidget {
                                               Membership.invite
                                     ? const SizedBox.shrink()
                                     : Material(
+                                        key: controller.inputBoxKey,
                                         clipBehavior: Clip.hardEdge,
                                         color:
                                             controller.selectedEvents.isNotEmpty

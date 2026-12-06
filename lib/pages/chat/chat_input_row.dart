@@ -3,9 +3,11 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:emoji_picker_flutter/emoji_picker_flutter.dart' show Emoji;
 import 'package:emoji_picker_flutter/locales/default_emoji_set_locale.dart';
 import 'package:hermes/config/setting_keys.dart';
 import 'package:hermes/l10n/l10n.dart';
+import 'package:hermes/pages/chat/full_screen_composer.dart';
 import 'package:hermes/pages/chat/recording_input_row.dart';
 import 'package:hermes/pages/chat/recording_view_model.dart';
 import 'package:hermes/utils/other_party_can_receive.dart';
@@ -35,6 +37,12 @@ class ChatInputRow extends StatelessWidget {
         controller.sendController.text.isNotEmpty ||
         controller.replyEvent != null ||
         controller.editEvent != null;
+    final hasText = controller.sendController.text.isNotEmpty;
+    final suggestionEmojis = getDefaultEmojiLocale(
+      AppSettings.emojiSuggestionLocale.value.isNotEmpty
+          ? Locale(AppSettings.emojiSuggestionLocale.value)
+          : Localizations.localeOf(context),
+    ).fold(<Emoji>[], (emojis, category) => emojis..addAll(category.emoji));
 
     if (!controller.room.otherPartyCanReceiveMessages) {
       return Center(
@@ -202,23 +210,7 @@ class ChatInputRow extends StatelessWidget {
                               filled: false,
                             ),
                             onChanged: controller.onInputBarChanged,
-                            suggestionEmojis:
-                                getDefaultEmojiLocale(
-                                  AppSettings
-                                          .emojiSuggestionLocale
-                                          .value
-                                          .isNotEmpty
-                                      ? Locale(
-                                          AppSettings
-                                              .emojiSuggestionLocale
-                                              .value,
-                                        )
-                                      : Localizations.localeOf(context),
-                                ).fold(
-                                  [],
-                                  (emojis, category) =>
-                                      emojis..addAll(category.emoji),
-                                ),
+                            suggestionEmojis: suggestionEmojis,
                           ),
                         ),
                       ),
@@ -227,121 +219,194 @@ class ChatInputRow extends StatelessWidget {
                   AnimatedContainer(
                     duration: PantheonThemes.animationDuration,
                     curve: PantheonThemes.animationCurve,
-                    width: textMessageOnly ? 0 : 40,
+                    width: textMessageOnly && !hasText ? 0 : 40,
                     height: height,
                     alignment: Alignment.center,
                     decoration: const BoxDecoration(),
                     clipBehavior: Clip.hardEdge,
-                    child: PopupMenuButton<AddPopupMenuActions>(
-                      useRootNavigator: true,
-                      icon: const Icon(Icons.add_circle_outline),
-                      iconColor: theme.colorScheme.onPrimaryContainer,
-                      onSelected: controller.onAddPopupMenuButtonSelected,
-                      itemBuilder: (BuildContext context) => [
-                        if (PlatformInfos.isMobile)
-                          PopupMenuItem(
-                            value: AddPopupMenuActions.location,
-                            child: ListTile(
-                              leading: CircleAvatar(
-                                backgroundColor:
-                                    theme.colorScheme.onPrimaryContainer,
-                                foregroundColor:
-                                    theme.colorScheme.primaryContainer,
-                                child: const Icon(Icons.gps_fixed_outlined),
-                              ),
-                              title: Text(L10n.of(context).shareLocation),
-                              contentPadding: const EdgeInsets.all(0),
-                            ),
-                          ),
-                        PopupMenuItem(
-                          value: AddPopupMenuActions.poll,
-                          child: ListTile(
-                            leading: CircleAvatar(
-                              backgroundColor:
-                                  theme.colorScheme.onPrimaryContainer,
-                              foregroundColor:
-                                  theme.colorScheme.primaryContainer,
-                              child: const Icon(Icons.poll_outlined),
-                            ),
-                            title: Text(L10n.of(context).startPoll),
-                            contentPadding: const EdgeInsets.all(0),
-                          ),
+                    child: AnimatedSwitcher(
+                      duration: PantheonThemes.animationDuration,
+                      transitionBuilder: (child, animation) => FadeTransition(
+                        opacity: animation,
+                        child: SlideTransition(
+                          position: Tween(
+                            begin: const Offset(0.6, 0),
+                            end: Offset.zero,
+                          ).animate(animation),
+                          child: child,
                         ),
-                        PopupMenuDivider(),
-                        if (PlatformInfos.isMobile) ...[
-                          PopupMenuItem(
-                            value: AddPopupMenuActions.videoCamera,
-                            child: ListTile(
-                              leading: CircleAvatar(
-                                backgroundColor:
-                                    theme.colorScheme.onPrimaryContainer,
-                                foregroundColor:
-                                    theme.colorScheme.primaryContainer,
-                                child: const Icon(Icons.videocam_outlined),
-                              ),
-                              title: Text(L10n.of(context).recordAVideo),
-                              contentPadding: const EdgeInsets.all(0),
+                      ),
+                      child: hasText
+                          ? IconButton(
+                              key: const ValueKey('open_composer'),
+                              tooltip: L10n.of(context).fullScreenEditor,
+                              icon: const Icon(Icons.open_in_full),
+                              color: theme.colorScheme.onPrimaryContainer,
+                              onPressed: () =>
+                                  controller.openFullScreenComposer(
+                                    (focusNode) => InputBar(
+                                      room: controller.room,
+                                      expands: true,
+                                      autofocus: true,
+                                      keyboardType: TextInputType.multiline,
+                                      textInputAction: TextInputAction.newline,
+                                      onSubmitted: (_) {},
+                                      onSubmitImage:
+                                          controller.sendImageFromClipBoard,
+                                      focusNode: focusNode,
+                                      controller: controller.sendController,
+                                      scrollPhysics:
+                                          FullScreenComposer.scrollPhysics,
+                                      optionsViewOpenDirection:
+                                          OptionsViewOpenDirection.down,
+                                      style: theme.textTheme.bodyLarge
+                                          ?.copyWith(height: 1.5),
+                                      decoration: InputDecoration(
+                                        hintText: controller.room.encrypted
+                                            ? L10n.of(context).encryptedMessage
+                                            : L10n.of(
+                                                context,
+                                              ).unencryptedMessage,
+                                        border: InputBorder.none,
+                                        enabledBorder: InputBorder.none,
+                                        filled: false,
+                                        counter: const SizedBox.shrink(),
+                                      ),
+                                      onChanged: controller.onInputBarChanged,
+                                      suggestionEmojis: suggestionEmojis,
+                                    ),
+                                  ),
+                            )
+                          : textMessageOnly
+                          ? const SizedBox.shrink(key: ValueKey('empty'))
+                          : PopupMenuButton<AddPopupMenuActions>(
+                              key: const ValueKey('attach_menu'),
+                              useRootNavigator: true,
+                              icon: const Icon(Icons.add_circle_outline),
+                              iconColor: theme.colorScheme.onPrimaryContainer,
+                              onSelected:
+                                  controller.onAddPopupMenuButtonSelected,
+                              itemBuilder: (BuildContext context) => [
+                                if (PlatformInfos.isMobile)
+                                  PopupMenuItem(
+                                    value: AddPopupMenuActions.location,
+                                    child: ListTile(
+                                      leading: CircleAvatar(
+                                        backgroundColor: theme
+                                            .colorScheme
+                                            .onPrimaryContainer,
+                                        foregroundColor:
+                                            theme.colorScheme.primaryContainer,
+                                        child: const Icon(
+                                          Icons.gps_fixed_outlined,
+                                        ),
+                                      ),
+                                      title: Text(
+                                        L10n.of(context).shareLocation,
+                                      ),
+                                      contentPadding: const EdgeInsets.all(0),
+                                    ),
+                                  ),
+                                PopupMenuItem(
+                                  value: AddPopupMenuActions.poll,
+                                  child: ListTile(
+                                    leading: CircleAvatar(
+                                      backgroundColor:
+                                          theme.colorScheme.onPrimaryContainer,
+                                      foregroundColor:
+                                          theme.colorScheme.primaryContainer,
+                                      child: const Icon(Icons.poll_outlined),
+                                    ),
+                                    title: Text(L10n.of(context).startPoll),
+                                    contentPadding: const EdgeInsets.all(0),
+                                  ),
+                                ),
+                                PopupMenuDivider(),
+                                if (PlatformInfos.isMobile) ...[
+                                  PopupMenuItem(
+                                    value: AddPopupMenuActions.videoCamera,
+                                    child: ListTile(
+                                      leading: CircleAvatar(
+                                        backgroundColor: theme
+                                            .colorScheme
+                                            .onPrimaryContainer,
+                                        foregroundColor:
+                                            theme.colorScheme.primaryContainer,
+                                        child: const Icon(
+                                          Icons.videocam_outlined,
+                                        ),
+                                      ),
+                                      title: Text(
+                                        L10n.of(context).recordAVideo,
+                                      ),
+                                      contentPadding: const EdgeInsets.all(0),
+                                    ),
+                                  ),
+                                  PopupMenuItem(
+                                    value: AddPopupMenuActions.photoCamera,
+                                    child: ListTile(
+                                      leading: CircleAvatar(
+                                        backgroundColor: theme
+                                            .colorScheme
+                                            .onPrimaryContainer,
+                                        foregroundColor:
+                                            theme.colorScheme.primaryContainer,
+                                        child: const Icon(
+                                          Icons.camera_alt_outlined,
+                                        ),
+                                      ),
+                                      title: Text(L10n.of(context).takeAPhoto),
+                                      contentPadding: const EdgeInsets.all(0),
+                                    ),
+                                  ),
+                                  PopupMenuDivider(),
+                                ],
+                                PopupMenuItem(
+                                  value: AddPopupMenuActions.video,
+                                  child: ListTile(
+                                    leading: CircleAvatar(
+                                      backgroundColor:
+                                          theme.colorScheme.onPrimaryContainer,
+                                      foregroundColor:
+                                          theme.colorScheme.primaryContainer,
+                                      child: const Icon(Icons.movie_outlined),
+                                    ),
+                                    title: Text(L10n.of(context).sendVideo),
+                                    contentPadding: const EdgeInsets.all(0),
+                                  ),
+                                ),
+                                PopupMenuItem(
+                                  value: AddPopupMenuActions.image,
+                                  child: ListTile(
+                                    leading: CircleAvatar(
+                                      backgroundColor:
+                                          theme.colorScheme.onPrimaryContainer,
+                                      foregroundColor:
+                                          theme.colorScheme.primaryContainer,
+                                      child: const Icon(Icons.image_outlined),
+                                    ),
+                                    title: Text(L10n.of(context).sendImage),
+                                    contentPadding: const EdgeInsets.all(0),
+                                  ),
+                                ),
+                                PopupMenuItem(
+                                  value: AddPopupMenuActions.file,
+                                  child: ListTile(
+                                    leading: CircleAvatar(
+                                      backgroundColor:
+                                          theme.colorScheme.onPrimaryContainer,
+                                      foregroundColor:
+                                          theme.colorScheme.primaryContainer,
+                                      child: const Icon(
+                                        Icons.attachment_outlined,
+                                      ),
+                                    ),
+                                    title: Text(L10n.of(context).sendFile),
+                                    contentPadding: const EdgeInsets.all(0),
+                                  ),
+                                ),
+                              ],
                             ),
-                          ),
-                          PopupMenuItem(
-                            value: AddPopupMenuActions.photoCamera,
-                            child: ListTile(
-                              leading: CircleAvatar(
-                                backgroundColor:
-                                    theme.colorScheme.onPrimaryContainer,
-                                foregroundColor:
-                                    theme.colorScheme.primaryContainer,
-                                child: const Icon(Icons.camera_alt_outlined),
-                              ),
-                              title: Text(L10n.of(context).takeAPhoto),
-                              contentPadding: const EdgeInsets.all(0),
-                            ),
-                          ),
-                          PopupMenuDivider(),
-                        ],
-                        PopupMenuItem(
-                          value: AddPopupMenuActions.video,
-                          child: ListTile(
-                            leading: CircleAvatar(
-                              backgroundColor:
-                                  theme.colorScheme.onPrimaryContainer,
-                              foregroundColor:
-                                  theme.colorScheme.primaryContainer,
-                              child: const Icon(Icons.movie_outlined),
-                            ),
-                            title: Text(L10n.of(context).sendVideo),
-                            contentPadding: const EdgeInsets.all(0),
-                          ),
-                        ),
-                        PopupMenuItem(
-                          value: AddPopupMenuActions.image,
-                          child: ListTile(
-                            leading: CircleAvatar(
-                              backgroundColor:
-                                  theme.colorScheme.onPrimaryContainer,
-                              foregroundColor:
-                                  theme.colorScheme.primaryContainer,
-                              child: const Icon(Icons.image_outlined),
-                            ),
-                            title: Text(L10n.of(context).sendImage),
-                            contentPadding: const EdgeInsets.all(0),
-                          ),
-                        ),
-                        PopupMenuItem(
-                          value: AddPopupMenuActions.file,
-                          child: ListTile(
-                            leading: CircleAvatar(
-                              backgroundColor:
-                                  theme.colorScheme.onPrimaryContainer,
-                              foregroundColor:
-                                  theme.colorScheme.primaryContainer,
-                              child: const Icon(Icons.attachment_outlined),
-                            ),
-                            title: Text(L10n.of(context).sendFile),
-                            contentPadding: const EdgeInsets.all(0),
-                          ),
-                        ),
-                      ],
                     ),
                   ),
                   Container(
