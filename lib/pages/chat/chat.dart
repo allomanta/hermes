@@ -13,6 +13,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:gal/gal.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hermes/config/setting_keys.dart';
 import 'package:hermes/config/themes.dart';
@@ -1076,19 +1077,8 @@ class ChatController extends State<ChatPageWithRoom>
   Future<void> openCameraAction() async {
     inputFocus.unfocus();
     final file = await ImagePicker().pickImage(source: ImageSource.camera);
-    if (file == null) return;
-    if (!mounted) return;
-
-    await showAdaptiveDialog(
-      context: context,
-      builder: (c) => SendFileDialog(
-        files: [file],
-        room: room,
-        outerContext: context,
-        threadRootEventId: activeThreadId,
-        threadLastEventId: threadLastEventId,
-      ),
-    );
+    if (file == null || !mounted) return;
+    await _sendCameraCapture(file, video: false);
   }
 
   Future<void> _handleClipboardFilePasteWeb(web.Event event) async {
@@ -1181,10 +1171,12 @@ class ChatController extends State<ChatPageWithRoom>
       source: ImageSource.camera,
       maxDuration: const Duration(minutes: 1),
     );
-    if (file == null) return;
-    if (!mounted) return;
+    if (file == null || !mounted) return;
+    await _sendCameraCapture(file, video: true);
+  }
 
-    await showAdaptiveDialog(
+  Future<void> _sendCameraCapture(XFile file, {required bool video}) async {
+    final sent = await showAdaptiveDialog<bool>(
       context: context,
       builder: (c) => SendFileDialog(
         files: [file],
@@ -1194,6 +1186,26 @@ class ChatController extends State<ChatPageWithRoom>
         threadLastEventId: threadLastEventId,
       ),
     );
+    if (sent == true || !mounted) return;
+    final l10n = L10n.of(context);
+    final keep = await showOkCancelAlertDialog(
+      context: context,
+      title: video ? l10n.keepVideoTitle : l10n.keepPhotoTitle,
+      message: l10n.keepCaptureMessage,
+      okLabel: l10n.saveToGallery,
+      cancelLabel: l10n.discard,
+    );
+    if (keep != OkCancelResult.ok || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      video ? await Gal.putVideo(file.path) : await Gal.putImage(file.path);
+      messenger.showSnackBar(SnackBar(content: Text(l10n.savedToGallery)));
+    } catch (e, s) {
+      Logs().w('Unable to save camera capture', e, s);
+      messenger.showSnackBar(
+        SnackBar(content: Text(l10n.oopsSomethingWentWrong)),
+      );
+    }
   }
 
   Future<void> onVoiceMessageSend(

@@ -106,7 +106,7 @@ class SendFileDialogState extends State<SendFileDialog> {
         throw OtherPartyCanNotReceiveMessages();
       }
       if (!mounted) return;
-      Navigator.of(context, rootNavigator: false).pop();
+      Navigator.of(context, rootNavigator: false).pop(true);
       final clientConfig = await Result.capture(widget.room.client.getConfig());
       final maxUploadSize =
           clientConfig.asValue?.value.mUploadSize ?? 100 * 1000 * 1000;

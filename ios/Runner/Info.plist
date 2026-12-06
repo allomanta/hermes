@@ -76,6 +76,8 @@
 	<string>Record voice message and share them with your contacts on Hermes.</string>
 	<key>NSMotionUsageDescription</key>
 	<string>Share motions with your contacts in Hermes.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Save photos and videos you took in Hermes to your library.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Open photos from your gallery and share them with your contacts on Hermes.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
