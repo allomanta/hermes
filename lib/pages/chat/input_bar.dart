@@ -36,6 +36,10 @@ class InputBar extends StatelessWidget {
   final bool? autofocus;
   final bool readOnly;
   final List<Emoji> suggestionEmojis;
+  final bool expands;
+  final TextStyle? style;
+  final ScrollPhysics? scrollPhysics;
+  final OptionsViewOpenDirection optionsViewOpenDirection;
 
   const InputBar({
     required this.room,
@@ -52,6 +56,10 @@ class InputBar extends StatelessWidget {
     this.textInputAction,
     this.readOnly = false,
     required this.suggestionEmojis,
+    this.expands = false,
+    this.style,
+    this.scrollPhysics,
+    this.optionsViewOpenDirection = OptionsViewOpenDirection.up,
     super.key,
   });
 
@@ -444,6 +452,10 @@ class InputBar extends StatelessWidget {
           ),
           minLines: minLines,
           maxLines: maxLines,
+          expands: expands,
+          style: style,
+          scrollPhysics: scrollPhysics,
+          textAlignVertical: expands ? TextAlignVertical.top : null,
           keyboardType: keyboardType,
           textInputAction: textInputAction,
           autofocus: autofocus!,
@@ -486,7 +498,7 @@ class InputBar extends StatelessWidget {
         );
       },
       displayStringForOption: insertSuggestion,
-      optionsViewOpenDirection: OptionsViewOpenDirection.up,
+      optionsViewOpenDirection: optionsViewOpenDirection,
     );
   }
 }
