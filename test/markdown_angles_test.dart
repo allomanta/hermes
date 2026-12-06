@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:flutter_math_fork/flutter_math.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hermes/config/setting_keys.dart';
 import 'package:hermes/l10n/l10n.dart';
@@ -294,5 +295,53 @@ void main() {
     expect(rendered.any((text) => text.contains('List<T> values;')), isTrue);
     expect(rendered.any((text) => text.contains('&lt;T&gt;')), isFalse);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('maths renders as formulas and falls back to its source', (
+    tester,
+  ) async {
+    final room = _Room();
+    await room.sendTextEventWithFormatting(
+      r'Euler: $e^{i\pi}+1=0$',
+      parseCommands: false,
+    );
+    final inline = room.sent!['formatted_body'] as String;
+    await room.sendTextEventWithFormatting(
+      r'$$\int_0^1 x\,dx$$',
+      parseCommands: false,
+    );
+    final display = room.sent!['formatted_body'] as String;
+    const broken = r'<span data-mx-maths="\frac{"><code>\frac{</code></span>';
+
+    for (final (html, style) in [
+      (inline, MathStyle.text),
+      (display, MathStyle.display),
+      (broken, MathStyle.text),
+    ]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: Scaffold(
+            body: HtmlMessage(
+              html: html,
+              room: room,
+              fontSize: 14,
+              linkStyle: const TextStyle(),
+              onOpen: (_) {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final math = tester.widget<Math>(find.byType(Math));
+      expect(math.mathStyle, style, reason: html);
+      expect(math.parseError == null, html != broken, reason: html);
+      expect(tester.takeException(), isNull);
+    }
+    final rendered = tester
+        .widgetList<RichText>(find.byType(RichText))
+        .map((text) => text.text.toPlainText());
+    expect(rendered.any((text) => text.contains(r'\frac{')), isTrue);
   });
 }

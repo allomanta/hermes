@@ -6,6 +6,7 @@
 import 'package:collection/collection.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_linkify/flutter_linkify.dart';
+import 'package:flutter_math_fork/flutter_math.dart';
 import 'package:hermes/config/setting_keys.dart';
 import 'package:hermes/config/themes.dart';
 import 'package:hermes/l10n/l10n.dart';
@@ -177,6 +178,34 @@ class HtmlMessage extends StatelessWidget {
         options: const LinkifyOptions(humanize: false),
         linkStyle: linkStyle,
         onOpen: onOpen,
+      );
+    }
+
+    final maths = node.attributes['data-mx-maths'];
+    if (maths != null && {'span', 'div'}.contains(node.localName)) {
+      final display = node.localName == 'div';
+      final fallback = Text.rich(
+        TextSpan(
+          children: _renderWithLineBreaks(node.nodes, context, depth: depth),
+        ),
+        style: TextStyle(fontSize: fontSize, color: textColor),
+      );
+      final formula = Math.tex(
+        maths,
+        mathStyle: display ? MathStyle.display : MathStyle.text,
+        textStyle: TextStyle(fontSize: fontSize, color: textColor),
+        onErrorFallback: (_) => fallback,
+      );
+      return WidgetSpan(
+        alignment: PlaceholderAlignment.middle,
+        child: display
+            ? Center(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: formula,
+                ),
+              )
+            : formula,
       );
     }
 
