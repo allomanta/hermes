@@ -41,6 +41,7 @@ import 'package:hermes/utils/platform_infos.dart';
 import 'package:hermes/utils/show_scaffold_dialog.dart';
 import 'package:hermes/widgets/adaptive_dialogs/show_ok_cancel_alert_dialog.dart';
 import 'package:hermes/widgets/adaptive_dialogs/show_text_input_dialog.dart';
+import 'package:hermes/widgets/app_lock.dart';
 import 'package:hermes/widgets/future_loading_dialog.dart';
 import 'package:hermes/widgets/matrix.dart';
 import 'package:hermes/widgets/mxc_image.dart';
@@ -1047,13 +1048,18 @@ class ChatController extends State<ChatPageWithRoom>
     );
   }
 
-  Future<void> openGalleryAction() async {
+  Future<void> sendMediaAction({required bool video}) async {
+    if (!PlatformInfos.isMobile) {
+      return sendFileAction(type: video ? FileType.video : FileType.image);
+    }
     inputFocus.unfocus();
-    final files = await ImagePicker().pickMultipleMedia(
-      requestFullMetadata: false,
+    final picker = ImagePicker();
+    final files = await AppLock.of(context).pauseWhile(
+      video
+          ? picker.pickMultiVideo()
+          : picker.pickMultiImage(requestFullMetadata: false),
     );
-    if (files.isEmpty) return;
-    if (!mounted) return;
+    if (files.isEmpty || !mounted) return;
 
     await showAdaptiveDialog(
       context: context,
@@ -1787,10 +1793,10 @@ class ChatController extends State<ChatPageWithRoom>
         sendFileAction();
         return;
       case AddPopupMenuActions.image:
-        sendFileAction(type: FileType.image);
+        sendMediaAction(video: false);
         return;
       case AddPopupMenuActions.video:
-        sendFileAction(type: FileType.video);
+        sendMediaAction(video: true);
         return;
       case AddPopupMenuActions.poll:
         showAdaptiveBottomSheet(

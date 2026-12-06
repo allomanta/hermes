@@ -18,6 +18,8 @@ import 'package:hermes/utils/notifications/background_push.dart';
 import 'package:hermes/utils/notifications/notification_background_handler.dart';
 import 'package:hermes/utils/platform_infos.dart';
 import 'package:hermes/utils/start_push_foreground_service.dart';
+import 'package:image_picker_android/image_picker_android.dart';
+import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:just_audio_media_kit/just_audio_media_kit.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -50,6 +52,10 @@ void main(List<String> args) => runZonedGuarded(() async {
       AppConfig.mainIsolatePortName,
     );
     await waitForPushIsolateDone();
+    final imagePicker = ImagePickerPlatform.instance;
+    if (imagePicker is ImagePickerAndroid) {
+      imagePicker.useAndroidPhotoPicker = true;
+    }
   }
 
   // Sanitize hash for OIDC:
