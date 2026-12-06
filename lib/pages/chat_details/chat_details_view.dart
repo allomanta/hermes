@@ -271,7 +271,7 @@ class ChatDetailsView extends StatelessWidget {
                             children: [
                               _MainChatDetailsButton(
                                 onPressed: () =>
-                                    context.go('/rooms/${room.id}/search'),
+                                    context.push('/rooms/${room.id}/search'),
                                 label: L10n.of(context).search,
                                 icon: Icons.search,
                               ),
