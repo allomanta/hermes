@@ -51,6 +51,7 @@ Added features on top of upstream that need to be maintained through any merges 
 - Drag to reorder spaces in the navigation rail [5373d33b6]
 - Open space actions from navigation rail icons [d96f91ce4]
 - Sort space chats like the all chats list [e74b1a1dd]
+- Photo and Video attachments use the system photo picker on Android and iOS (Android Photo Picker also on Android 12 and older); desktop and web keep the file picker [0dc0c9218]
 - Reply with stickers [799585531]
 - Draggable divider between the chat list and chat, with automatic pane collapse and edge handles to reopen [ac5c524bd]
     - Swipe-back follows single-column mode after divider collapse or window resizing without recreating the current page [a80082096]
