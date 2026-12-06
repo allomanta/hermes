@@ -18,7 +18,17 @@ import 'package:provider/provider.dart';
 
 class ChatSearchPage extends StatefulWidget {
   final String roomId;
-  const ChatSearchPage({required this.roomId, super.key});
+  final int initialTab;
+  const ChatSearchPage({required this.roomId, this.initialTab = 0, super.key});
+
+  static const tabNames = [
+    'messages',
+    'gallery',
+    'files',
+    'links',
+    'gifs',
+    'stickers',
+  ];
 
   @override
   ChatSearchController createState() => ChatSearchController();
@@ -68,7 +78,10 @@ class ChatSearchController extends State<ChatSearchPage>
 
   final TextEditingController searchController = TextEditingController();
   late final TabController tabController;
-  final searches = List.generate(6, (_) => ChatSearchState());
+  final searches = List.generate(
+    ChatSearchPage.tabNames.length,
+    (_) => ChatSearchState(),
+  );
   String searchQuery = '';
   Timer? _debounce;
   ChatSearchHistory? _history;
@@ -480,7 +493,11 @@ class ChatSearchController extends State<ChatSearchPage>
   @override
   void initState() {
     super.initState();
-    tabController = TabController(initialIndex: 0, length: 6, vsync: this);
+    tabController = TabController(
+      initialIndex: widget.initialTab,
+      length: ChatSearchPage.tabNames.length,
+      vsync: this,
+    );
     tabController.addListener(_onTabChanged);
   }
 

@@ -277,6 +277,13 @@ class ChatDetailsView extends StatelessWidget {
                               ),
                               _MainChatDetailsButton(
                                 onPressed: () => context.push(
+                                  '/rooms/${room.id}/search?tab=gallery',
+                                ),
+                                label: L10n.of(context).gallery,
+                                icon: Icons.photo_library_outlined,
+                              ),
+                              _MainChatDetailsButton(
+                                onPressed: () => context.push(
                                   '/rooms/${room.id}/details/emotes',
                                 ),
                                 label: L10n.of(context).stickers,

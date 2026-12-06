@@ -407,7 +407,12 @@ abstract class AppRoutes {
                   pageBuilder: (context, state) => defaultPageBuilder(
                     context,
                     state,
-                    ChatSearchPage(roomId: state.pathParameters['roomid']!),
+                    ChatSearchPage(
+                      roomId: state.pathParameters['roomid']!,
+                      initialTab: ChatSearchPage.tabNames
+                          .indexOf(state.uri.queryParameters['tab'] ?? '')
+                          .clamp(0, ChatSearchPage.tabNames.length - 1),
+                    ),
                   ),
                   redirect: loggedOutRedirect,
                 ),

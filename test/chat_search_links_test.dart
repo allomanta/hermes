@@ -25,9 +25,14 @@ import 'package:matrix/src/utils/cached_stream_controller.dart';
 import 'package:provider/provider.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+Never _mediaNotFound() =>
+    throw MatrixException.fromJson({'errcode': 'M_NOT_FOUND', 'error': ''});
+
 class _Client extends Fake implements Client {
   @override
   bool isLogged() => true;
+  @override
+  MatrixContentScannerConfig? get contentScannerConfig => _mediaNotFound();
   @override
   String clientName = 'scan';
 
@@ -75,8 +80,7 @@ class _Database extends Fake implements DatabaseApi {
   int reads = 0;
   Completer<List<Event>>? pending;
   @override
-  int get maxFileSize =>
-      throw MatrixException.fromJson({'errcode': 'M_NOT_FOUND', 'error': ''});
+  int get maxFileSize => _mediaNotFound();
   @override
   Future<List<Event>> getEventList(
     Room room, {
@@ -208,6 +212,7 @@ Future<_Matrix> _mountSearch(
   WidgetTester tester,
   _Room room, {
   Brightness brightness = Brightness.light,
+  int initialTab = 0,
 }) async {
   final matrix = _Matrix(room.client);
   await tester.pumpWidget(
@@ -217,7 +222,7 @@ Future<_Matrix> _mountSearch(
         theme: ThemeData(brightness: brightness),
         localizationsDelegates: L10n.localizationsDelegates,
         supportedLocales: L10n.supportedLocales,
-        home: ChatSearchPage(roomId: room.id),
+        home: ChatSearchPage(roomId: room.id, initialTab: initialTab),
       ),
     ),
   );
@@ -467,6 +472,26 @@ void main() {
       },
     );
   }
+
+  testWidgets('the page can open on the gallery tab', (tester) async {
+    final room = _Room();
+    room.pages.add([
+      _event(room, 'photo.png', id: 'photo'),
+      _event(room, 'text only', id: 'text'),
+    ]);
+    room.pages.first.first.content
+      ..['msgtype'] = MessageTypes.Image
+      ..['url'] = 'mxc://example.org/photo';
+    await _mountSearch(tester, room, initialTab: 1);
+    final controller = tester.state<ChatSearchController>(
+      find.byType(ChatSearchPage),
+    );
+    expect(controller.tabController.index, 1);
+    expect(controller.images.map((event) => event.eventId), ['photo']);
+    expect(controller.searches[0].initialized, isFalse);
+    expect(ChatSearchPage.tabNames.indexOf('gallery'), 1);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'tab changes preserve results and do not restart completed searches',
