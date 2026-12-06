@@ -23,6 +23,8 @@ class ChatSearchImagesTab extends StatelessWidget {
   final bool endReached, isLoading;
   final bool hasError;
   final DateTime? searchedUntil;
+  final String storageKey;
+  final BoxFit fit;
 
   const ChatSearchImagesTab({
     required this.room,
@@ -32,6 +34,8 @@ class ChatSearchImagesTab extends StatelessWidget {
     required this.isLoading,
     required this.searchedUntil,
     this.hasError = false,
+    this.storageKey = 'chat_search_gallery',
+    this.fit = BoxFit.cover,
     this.onCancel,
     this.autoLoadKey,
     this.localExhausted = false,
@@ -52,7 +56,7 @@ class ChatSearchImagesTab extends StatelessWidget {
     }
     const padding = 2.0;
     return CustomScrollView(
-      key: const PageStorageKey('chat_search_gallery'),
+      key: PageStorageKey(storageKey),
       slivers: [
         for (final month in eventsByMonth.entries) ...[
           SliverToBoxAdapter(
@@ -107,14 +111,14 @@ class ChatSearchImagesTab extends StatelessWidget {
                                 EventVideoPlayer.fallbackBlurHash,
                             width: constraints.maxWidth,
                             height: constraints.maxHeight,
-                            fit: BoxFit.cover,
+                            fit: fit,
                           );
                           if (isVideo && !event.hasThumbnail) return blurHash;
                           return MxcImage(
                             event: event,
                             width: constraints.maxWidth,
                             height: constraints.maxHeight,
-                            fit: BoxFit.cover,
+                            fit: fit,
                             animated: !isVideo,
                             isThumbnail: true,
                             placeholder: (_) => blurHash,

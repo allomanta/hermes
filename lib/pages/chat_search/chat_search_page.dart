@@ -8,6 +8,7 @@ import 'dart:async';
 import 'package:hermes/pages/chat_search/chat_search_history.dart';
 import 'package:hermes/pages/chat_search/chat_search_view.dart';
 import 'package:hermes/utils/matrix_sdk_extensions/event_links_extension.dart';
+import 'package:hermes/utils/matrix_sdk_extensions/event_video_extension.dart';
 import 'package:hermes/utils/search_index/message_search_index.dart';
 import 'package:hermes/utils/search_index/message_search_indexer.dart';
 import 'package:hermes/widgets/matrix.dart';
@@ -67,7 +68,7 @@ class ChatSearchController extends State<ChatSearchPage>
 
   final TextEditingController searchController = TextEditingController();
   late final TabController tabController;
-  final searches = List.generate(4, (_) => ChatSearchState());
+  final searches = List.generate(6, (_) => ChatSearchState());
   String searchQuery = '';
   Timer? _debounce;
   ChatSearchHistory? _history;
@@ -77,6 +78,8 @@ class ChatSearchController extends State<ChatSearchPage>
   List<Event> get images => searches[1].events;
   List<Event> get files => searches[2].events;
   List<Event> get links => searches[3].events;
+  List<Event> get gifs => searches[4].events;
+  List<Event> get stickers => searches[5].events;
 
   static const searchableTabs = {0, 2, 3};
 
@@ -162,16 +165,26 @@ class ChatSearchController extends State<ChatSearchPage>
       return words.every(lower.contains);
     }
 
+    final stickerUrls = index == 5
+        ? {for (final event in state.events) _stickerKey(event)}
+        : const <String>{};
     _addResults(
       state,
       events.where((event) {
-        if (event.type != EventTypes.Message || event.redacted) return false;
+        if (event.redacted) return false;
+        if (event.type == EventTypes.Sticker) {
+          return index == 5 && stickerUrls.add(_stickerKey(event));
+        }
+        if (event.type != EventTypes.Message) return false;
         return switch (index) {
           0 => matches(event.plaintextBody),
-          1 => {
-            MessageTypes.Image,
-            MessageTypes.Video,
-          }.contains(event.messageType),
+          1 =>
+            {
+                  MessageTypes.Image,
+                  MessageTypes.Video,
+                }.contains(event.messageType) &&
+                !event.isGif,
+          4 => event.isGif,
           2 =>
             (event.messageType == MessageTypes.File ||
                     (event.messageType == MessageTypes.Audio &&
@@ -191,6 +204,11 @@ class ChatSearchController extends State<ChatSearchPage>
       }),
     );
   }
+
+  static String _stickerKey(Event event) =>
+      event.content.tryGet<String>('url') ??
+      event.content.tryGetMap<String, Object?>('file')?.tryGet<String>('url') ??
+      event.eventId;
 
   void _addResults(ChatSearchState state, Iterable<Event> events) {
     setState(() {
@@ -248,9 +266,17 @@ class ChatSearchController extends State<ChatSearchPage>
         offset: offset,
         limit: limit,
       ),
-      1 => searchIndex.messagesOfType(
+      1 || 4 => searchIndex.messagesOfType(
         {MessageTypes.Image, MessageTypes.Video},
         roomId: room.id,
+        gifs: tab == 4,
+        offset: offset,
+        limit: limit,
+      ),
+      5 => searchIndex.messagesOfType(
+        {MessageTypes.Sticker},
+        roomId: room.id,
+        distinctUrls: true,
         offset: offset,
         limit: limit,
       ),
@@ -454,7 +480,7 @@ class ChatSearchController extends State<ChatSearchPage>
   @override
   void initState() {
     super.initState();
-    tabController = TabController(initialIndex: 0, length: 4, vsync: this);
+    tabController = TabController(initialIndex: 0, length: 6, vsync: this);
     tabController.addListener(_onTabChanged);
   }
 

@@ -12,6 +12,12 @@ extension EventVideoExtension on Event {
       messageType == MessageTypes.Video &&
       (_infoFlag('fi.mau.gif') || _infoFlag('fi.mau.autoplay'));
 
+  bool get isGif =>
+      isGifVideo ||
+      ((messageType == MessageTypes.Image ||
+              messageType == MessageTypes.Video) &&
+          infoMap['mimetype'] == 'image/gif');
+
   bool? get loopsVideo =>
       infoMap.containsKey('fi.mau.loop') ? _infoFlag('fi.mau.loop') : null;
 

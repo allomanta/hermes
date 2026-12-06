@@ -75,11 +75,15 @@ class ChatSearchView extends StatelessWidget {
             ),
             TabBar(
               controller: controller.tabController,
+              isScrollable: true,
+              tabAlignment: TabAlignment.start,
               tabs: [
                 Tab(child: Text(L10n.of(context).messages)),
                 Tab(child: Text(L10n.of(context).gallery)),
                 Tab(child: Text(L10n.of(context).files)),
                 Tab(child: Text(L10n.of(context).links)),
+                Tab(child: Text(L10n.of(context).gifs)),
+                Tab(child: Text(L10n.of(context).stickers)),
               ],
             ),
             Expanded(
@@ -136,6 +140,24 @@ class ChatSearchView extends StatelessWidget {
                     hasError: controller.searches[3].hasError,
                     searchedUntil: controller.searches[3].searchedUntil,
                   ),
+                  for (final (index, events, fit) in [
+                    (4, controller.gifs, BoxFit.cover),
+                    (5, controller.stickers, BoxFit.contain),
+                  ])
+                    ChatSearchImagesTab(
+                      storageKey: 'chat_search_media_$index',
+                      fit: fit,
+                      room: room,
+                      onStartSearch: () => controller.startSearch(index),
+                      autoLoadKey: controller.autoLoadKey(index),
+                      localExhausted: controller.localExhausted(index),
+                      onCancel: () => controller.stopSearch(index),
+                      events: events,
+                      endReached: controller.searches[index].endReached,
+                      isLoading: controller.searches[index].isLoading,
+                      hasError: controller.searches[index].hasError,
+                      searchedUntil: controller.searches[index].searchedUntil,
+                    ),
                 ],
               ),
             ),

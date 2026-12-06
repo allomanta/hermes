@@ -75,6 +75,9 @@ class _Database extends Fake implements DatabaseApi {
   int reads = 0;
   Completer<List<Event>>? pending;
   @override
+  int get maxFileSize =>
+      throw MatrixException.fromJson({'errcode': 'M_NOT_FOUND', 'error': ''});
+  @override
   Future<List<Event>> getEventList(
     Room room, {
     int start = 0,
@@ -222,6 +225,13 @@ Future<_Matrix> _mountSearch(
   return matrix;
 }
 
+Future<void> _openTab(WidgetTester tester, String name) async {
+  final tab = find.widgetWithText(Tab, name);
+  await tester.ensureVisible(tab);
+  await tester.pump();
+  await tester.tap(tab);
+}
+
 void main() {
   test('extracts plain web links and deduplicates within a message', () {
     final event = _event(
@@ -308,7 +318,7 @@ void main() {
         [first, second],
       ]);
       final matrix = await _mountSearch(tester, room);
-      await tester.tap(find.widgetWithText(Tab, 'Links'));
+      await _openTab(tester, 'Links');
       await tester.pumpAndSettle();
       expect(room.batches, [null]);
       expect(find.text('https://first.org'), findsOneWidget);
@@ -375,7 +385,7 @@ void main() {
       ),
     ]);
     await _mountSearch(tester, room);
-    await tester.tap(find.widgetWithText(Tab, 'Links'));
+    await _openTab(tester, 'Links');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Read this'));
     await tester.pumpAndSettle();
@@ -408,7 +418,7 @@ void main() {
         _event(room, url, id: r'$another-message'),
       ]);
       await _mountSearch(tester, room, brightness: brightness);
-      await tester.tap(find.widgetWithText(Tab, 'Links'));
+      await _openTab(tester, 'Links');
       await tester.pumpAndSettle();
       expect(find.byIcon(Icons.link_outlined), findsNWidgets(3));
       expect(find.text('Second link'), findsOneWidget);
@@ -425,7 +435,7 @@ void main() {
         final room = _Room();
         final pending = room.pending = Completer();
         await _mountSearch(tester, room);
-        await tester.tap(find.widgetWithText(Tab, 'Links'));
+        await _openTab(tester, 'Links');
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
         await tester.pump();
@@ -441,7 +451,7 @@ void main() {
         if (dispose) {
           await tester.pumpWidget(const SizedBox());
         } else {
-          await tester.tap(find.widgetWithText(Tab, 'Messages'));
+          await _openTab(tester, 'Messages');
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 400));
           await tester.pump();
@@ -464,11 +474,11 @@ void main() {
       final room = _Room();
       room.pages.add([_event(room, 'https://kept.org')]);
       await _mountSearch(tester, room);
-      await tester.tap(find.widgetWithText(Tab, 'Links'));
+      await _openTab(tester, 'Links');
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(Tab, 'Messages'));
+      await _openTab(tester, 'Messages');
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(Tab, 'Links'));
+      await _openTab(tester, 'Links');
       await tester.pumpAndSettle();
       expect(room.batches, [null]);
       expect(find.text('https://kept.org'), findsOneWidget);
@@ -493,11 +503,11 @@ void main() {
           find.byType(ChatSearchPage),
         );
         final messageState = controller.searches[0];
-        await tester.tap(find.widgetWithText(Tab, tab));
+        await _openTab(tester, tab);
         await tester.pumpAndSettle();
         expect(tester.widget<TextField>(field).enabled, tab != 'Gallery');
         final requests = room.batches.length;
-        await tester.tap(find.widgetWithText(Tab, 'Messages'));
+        await _openTab(tester, 'Messages');
         await tester.pumpAndSettle();
         expect(tester.widget<TextField>(field).enabled, isTrue);
         expect(identical(controller.searches[0], messageState), isTrue);
@@ -673,7 +683,7 @@ void main() {
       final room = _Room();
       final pending = room.pending = Completer();
       await _mountSearch(tester, room);
-      await tester.tap(find.widgetWithText(Tab, 'Links'));
+      await _openTab(tester, 'Links');
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pump();
@@ -1140,7 +1150,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Gallery, Files and Links scroll through the index first', (
+    testWidgets('media, file and link tabs scroll through the index first', (
       tester,
     ) async {
       final room = _Room();
@@ -1150,12 +1160,14 @@ void main() {
         String msgtype,
         int minute, {
         bool voice = false,
+        String? mimetype,
+        String? url,
       }) {
         final content = {
           'msgtype': msgtype,
           'body': '$id.bin',
-          'url': 'mxc://example.org/$id',
-          'info': {'w': 1920, 'h': 1080, 'size': 2048},
+          'url': url ?? 'mxc://example.org/$id',
+          'info': {'w': 1920, 'h': 1080, 'size': 2048, 'mimetype': ?mimetype},
           if (voice) 'org.matrix.msc3245.voice': {},
         };
         return IndexMessage(
@@ -1180,6 +1192,9 @@ void main() {
         media('report', MessageTypes.File, 30),
         media('song', MessageTypes.Audio, 31),
         media('voice', MessageTypes.Audio, 32, voice: true),
+        media('party', MessageTypes.Image, 33, mimetype: 'image/gif'),
+        media('fox1', MessageTypes.Sticker, 34, url: 'mxc://example.org/fox'),
+        media('fox2', MessageTypes.Sticker, 35, url: 'mxc://example.org/fox'),
         IndexMessage(
           eventId: r'$link',
           roomId: room.id,
@@ -1202,7 +1217,7 @@ void main() {
         find.byType(ChatSearchPage),
       );
 
-      await tester.tap(find.widgetWithText(Tab, 'Gallery'));
+      await _openTab(tester, 'Gallery');
       await tester.pumpAndSettle();
       expect(controller.images, hasLength(21));
       expect(controller.images.first.eventId, 'clip20');
@@ -1213,7 +1228,16 @@ void main() {
       expect(controller.images.last.eventId, 'clip0');
       expect(room.batches, isEmpty);
 
-      await tester.tap(find.widgetWithText(Tab, 'Files'));
+      await _openTab(tester, 'GIFs');
+      await tester.pumpAndSettle();
+      expect(controller.gifs.map((event) => event.eventId), ['party']);
+
+      await _openTab(tester, 'Stickers');
+      await tester.pumpAndSettle();
+      expect(controller.stickers.map((event) => event.eventId), ['fox2']);
+      expect(controller.stickers.single.type, EventTypes.Sticker);
+
+      await _openTab(tester, 'Files');
       await tester.pumpAndSettle();
       expect(
         [for (final event in controller.files) event.eventId],
@@ -1221,7 +1245,7 @@ void main() {
       );
       expect(find.text('report.bin'), findsOneWidget);
 
-      await tester.tap(find.widgetWithText(Tab, 'Links'));
+      await _openTab(tester, 'Links');
       await tester.pumpAndSettle();
       expect(find.text('Read this'), findsOneWidget);
       expect(find.text('https://remote.org'), findsNothing);
