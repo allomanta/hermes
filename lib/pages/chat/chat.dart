@@ -199,6 +199,8 @@ class ChatController extends State<ChatPageWithRoom>
 
   bool _scrolledUp = false;
 
+  bool timelineHasTextSelection = false;
+
   bool get showScrollDownButton =>
       _scrolledUp || timeline?.allowNewEvent == false;
 

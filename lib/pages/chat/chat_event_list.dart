@@ -111,6 +111,8 @@ class ChatEventList extends StatelessWidget {
         controller.room.client.applicationAccountConfig.wallpaperUrl != null;
 
     return SelectionArea(
+      onSelectionChanged: (content) => controller.timelineHasTextSelection =
+          content?.plainText.isNotEmpty == true,
       child: MediaQuery(
         data: MediaQuery.of(context).copyWith(
           textScaler: TextScaler.linear(AppSettings.fontSizeFactor.value),
@@ -236,6 +238,7 @@ class ChatEventList extends StatelessWidget {
                     highlightMarker:
                         controller.scrollToEventIdMarker == event.eventId,
                     onSelect: controller.onSelectMessage,
+                    hasTextSelection: () => controller.timelineHasTextSelection,
                     scrollToEventId: (String eventId) =>
                         controller.scrollToEventId(eventId),
                     longPressSelect: controller.selectedEvents.isNotEmpty,

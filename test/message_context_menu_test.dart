@@ -5,6 +5,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hermes/config/setting_keys.dart';
 import 'package:hermes/l10n/l10n.dart';
@@ -48,6 +49,7 @@ Widget _message(
   void Function()? onEdit,
   void Function()? onReply,
   void Function(Event)? onInfoTab,
+  bool Function()? hasTextSelection,
   Map<String, Object?> content = const {
     'msgtype': MessageTypes.Text,
     'body': 'Hello',
@@ -84,6 +86,7 @@ Widget _message(
     singleSelected: false,
     timeline: timeline,
     enterThread: null,
+    hasTextSelection: hasTextSelection,
   );
 }
 
@@ -97,6 +100,58 @@ Widget _app(Client client, Widget home) => Provider<MatrixState>.value(
 );
 
 void main() {
+  testWidgets(
+    'right clicking a message opens its menu unless text is selected',
+    (tester) async {
+      final client = await _client();
+      var textSelected = false;
+      await tester.pumpWidget(
+        _app(
+          client,
+          Scaffold(
+            body: SelectionArea(
+              child: _message(
+                tester,
+                client,
+                hasTextSelection: () => textSelected,
+                allowedActions: () => (pin: false, edit: true, redact: false),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final selectionMenu = find.textContaining(
+        RegExp('select all', caseSensitive: false),
+      );
+
+      Future<void> rightClick() async {
+        final click = await tester.startGesture(
+          tester.getCenter(find.text('Hello')),
+          kind: PointerDeviceKind.mouse,
+          buttons: kSecondaryMouseButton,
+        );
+        await tester.pump(const Duration(milliseconds: 200));
+        await click.up();
+        await tester.pumpAndSettle();
+      }
+
+      await rightClick();
+      expect(find.text('Edit'), findsOneWidget);
+      expect(selectionMenu, findsNothing);
+      await tester.tapAt(const Offset(4, 4));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit'), findsNothing);
+
+      textSelected = true;
+      await rightClick();
+      expect(find.text('Edit'), findsNothing);
+      expect(selectionMenu, findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.linux),
+  );
+
   testWidgets('message actions are checked when the menu opens', (
     tester,
   ) async {
