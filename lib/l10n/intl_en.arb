@@ -2165,6 +2165,19 @@
     },
     "addEmojis": "Add emojis",
     "useEmojiName": "Use emoji name",
+    "myEmotePack": "My emojis and stickers",
+    "roomEmotePacks": "Packs from rooms",
+    "roomEmotePacksEmpty": "Packs you enable for all chats from a room show up here, so you can turn them on and off later",
+    "removeFromList": "Remove from list",
+    "emotePackImageCount": "{count, plural, =1{1 image} other{{count} images}}",
+    "@emotePackImageCount": {
+        "type": "String",
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
     "fullScreenEditor": "Full screen editor",
     "keepPhotoTitle": "Keep this photo?",
     "keepVideoTitle": "Keep this video?",

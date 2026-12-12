@@ -1,0 +1,86 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hermes/utils/emote_pack_list.dart';
+import 'package:matrix/matrix.dart';
+
+class _Client extends Fake implements Client {
+  @override
+  final Map<String, BasicEvent> accountData = {};
+
+  @override
+  String? get userID => '@me:example.org';
+
+  final writes = <String>[];
+
+  @override
+  Future<void> setAccountData(
+    String userId,
+    String type,
+    Map<String, Object?> content,
+  ) async {
+    writes.add(type);
+  }
+}
+
+const _a = (roomId: '!a:example.org', stateKey: '');
+const _b = (roomId: '!b:example.org', stateKey: 'cats');
+
+void main() {
+  late _Client client;
+
+  setUp(() {
+    client = _Client();
+    client.accountData[enabledEmotePacksType] = BasicEvent(
+      type: enabledEmotePacksType,
+      content: {
+        'rooms': {
+          '!a:example.org': {
+            '': {'custom': true},
+          },
+        },
+        'other': 'kept',
+      },
+    );
+  });
+
+  Map<String, Object?> rooms(String type) =>
+      client.accountData[type]!.content['rooms'] as Map<String, Object?>;
+
+  test('packs enabled before this list existed are listed', () {
+    expect(listedEmotePacks(client), {_a});
+    expect(enabledEmotePacks(client), {_a});
+  });
+
+  test('turning a pack off keeps it in the list', () async {
+    await setEmotePackEnabled(client, _a, false);
+    expect(enabledEmotePacks(client), isEmpty);
+    expect(listedEmotePacks(client), {_a});
+    expect(client.accountData[enabledEmotePacksType]!.content['other'], 'kept');
+
+    await setEmotePackEnabled(client, _a, true);
+    expect(enabledEmotePacks(client), {_a});
+  });
+
+  test('enabling a pack adds it to both lists', () async {
+    await setEmotePackEnabled(client, _b, true);
+    expect(enabledEmotePacks(client), {_a, _b});
+    expect(listedEmotePacks(client), {_a, _b});
+    expect(rooms(enabledEmotePacksType)['!a:example.org'], {
+      '': {'custom': true},
+    });
+    expect(rooms(knownEmotePacksType), {
+      '!b:example.org': {'cats': <String, Object?>{}},
+    });
+  });
+
+  test('removing a pack turns it off and forgets it', () async {
+    await setEmotePackEnabled(client, _b, true);
+    client.writes.clear();
+    await forgetEmotePack(client, _b);
+    expect(listedEmotePacks(client), {_a});
+    expect(client.writes, [enabledEmotePacksType, knownEmotePacksType]);
+
+    client.writes.clear();
+    await forgetEmotePack(client, _b);
+    expect(client.writes, isEmpty);
+  });
+}

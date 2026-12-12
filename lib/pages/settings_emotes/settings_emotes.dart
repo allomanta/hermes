@@ -11,6 +11,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/utils/client_manager.dart';
+import 'package:hermes/utils/emote_pack_list.dart';
 import 'package:hermes/utils/file_selector.dart';
 import 'package:hermes/utils/matrix_sdk_extensions/matrix_file_extension.dart';
 import 'package:hermes/utils/sticker_names.dart';
@@ -29,7 +30,8 @@ import 'sticker_emoji_dialog.dart';
 
 class EmotesSettings extends StatefulWidget {
   final String? roomId;
-  const EmotesSettings({required this.roomId, super.key});
+  final String? initialStateKey;
+  const EmotesSettings({required this.roomId, this.initialStateKey, super.key});
 
   @override
   EmotesSettingsController createState() => EmotesSettingsController();
@@ -54,7 +56,13 @@ class EmotesSettingsController extends State<EmotesSettings> {
     room = widget.roomId != null
         ? Matrix.of(context).client.getRoomById(widget.roomId!)
         : null;
-    setStateKey(packKeys?.firstOrNull, reset: false);
+    final initialStateKey = widget.initialStateKey;
+    setStateKey(
+      packKeys?.contains(initialStateKey) == true
+          ? initialStateKey
+          : packKeys?.firstOrNull,
+      reset: false,
+    );
   }
 
   void setStateKey(String? key, {reset = true}) {
@@ -122,36 +130,16 @@ class EmotesSettingsController extends State<EmotesSettings> {
   }
 
   Future<void> setIsGloballyActive(bool active) async {
-    if (room == null) {
-      return;
-    }
-    final client = Matrix.of(context).client;
-    final content =
-        client.accountData['im.ponies.emote_rooms']?.content ??
-        <String, dynamic>{};
-    if (active) {
-      if (content['rooms'] is! Map) {
-        content['rooms'] = <String, dynamic>{};
-      }
-      if (content['rooms'][room!.id] is! Map) {
-        content['rooms'][room!.id] = <String, dynamic>{};
-      }
-      if (content['rooms'][room!.id][stateKey ?? ''] is! Map) {
-        content['rooms'][room!.id][stateKey ?? ''] = <String, dynamic>{};
-      }
-    } else if (content['rooms'] is Map && content['rooms'][room!.id] is Map) {
-      content['rooms'][room!.id].remove(stateKey ?? '');
-    }
-    // and save
+    final room = this.room;
+    if (room == null) return;
     await showFutureLoadingDialog(
       context: context,
-      future: () => client.setAccountData(
-        client.userID!,
-        'im.ponies.emote_rooms',
-        content,
-      ),
+      future: () => setEmotePackEnabled(Matrix.of(context).client, (
+        roomId: room.id,
+        stateKey: stateKey ?? '',
+      ), active),
     );
-    setState(() {});
+    if (mounted) setState(() {});
   }
 
   final TextEditingController packDisplayNameController =

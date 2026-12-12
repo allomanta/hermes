@@ -27,6 +27,7 @@ import 'package:hermes/pages/new_private_chat/new_private_chat.dart';
 import 'package:hermes/pages/settings/settings.dart';
 import 'package:hermes/pages/settings_3pid/settings_3pid.dart';
 import 'package:hermes/pages/settings_chat/settings_chat.dart';
+import 'package:hermes/pages/settings_emotes/emote_packs_overview.dart';
 import 'package:hermes/pages/settings_emotes/settings_emotes.dart';
 import 'package:hermes/pages/settings_homeserver/settings_homeserver.dart';
 import 'package:hermes/pages/settings_ignore_list/settings_ignore_list.dart';
@@ -275,10 +276,33 @@ abstract class AppRoutes {
                           pageBuilder: (context, state) => defaultPageBuilder(
                             context,
                             state,
-                            EmotesSettings(
-                              roomId: state.pathParameters['roomid'],
-                            ),
+                            const EmotePacksOverview(),
                           ),
+                          routes: [
+                            GoRoute(
+                              path: 'mine',
+                              pageBuilder: (context, state) =>
+                                  defaultPageBuilder(
+                                    context,
+                                    state,
+                                    const EmotesSettings(roomId: null),
+                                  ),
+                            ),
+                            GoRoute(
+                              path: 'pack',
+                              pageBuilder: (context, state) =>
+                                  defaultPageBuilder(
+                                    context,
+                                    state,
+                                    EmotesSettings(
+                                      key: ValueKey(state.uri),
+                                      roomId: state.uri.queryParameters['room'],
+                                      initialStateKey:
+                                          state.uri.queryParameters['key'],
+                                    ),
+                                  ),
+                            ),
+                          ],
                         ),
                       ],
                       redirect: loggedOutRedirect,
