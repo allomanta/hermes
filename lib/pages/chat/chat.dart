@@ -917,6 +917,7 @@ class ChatController extends State<ChatPageWithRoom>
     }
     timeline?.cancelSubscriptions();
     timeline = null;
+    if (_storeInputTimeoutTimer?.isActive == true) _storePendingDraft?.call();
     _storeInputTimeoutTimer?.cancel();
     typingCoolDown?.cancel();
     typingTimeout?.cancel();
@@ -1890,6 +1891,7 @@ class ChatController extends State<ChatPageWithRoom>
   }
 
   Timer? _storeInputTimeoutTimer;
+  void Function()? _storePendingDraft;
   static const Duration _storeInputTimeout = Duration(milliseconds: 500);
 
   double? inputBarHeight;
@@ -1916,10 +1918,10 @@ class ChatController extends State<ChatPageWithRoom>
     }
 
     _storeInputTimeoutTimer?.cancel();
-    _storeInputTimeoutTimer = Timer(_storeInputTimeout, () async {
-      final prefs = Matrix.of(context).store;
-      await prefs.setString('draft_$roomId', text);
-    });
+    final prefs = Matrix.of(context).store;
+    final draftKey = 'draft_$roomId';
+    _storePendingDraft = () => unawaited(prefs.setString(draftKey, text));
+    _storeInputTimeoutTimer = Timer(_storeInputTimeout, _storePendingDraft!);
     if (text.endsWith(' ') && Matrix.of(context).hasComplexBundles) {
       final clients = currentRoomBundle;
       for (final client in clients) {
