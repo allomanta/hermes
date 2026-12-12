@@ -4,6 +4,7 @@ import 'package:hermes/pages/chat_search/search_footer.dart';
 import 'package:hermes/utils/date_time_extension.dart';
 import 'package:hermes/utils/matrix_sdk_extensions/event_extension.dart';
 import 'package:hermes/widgets/matrix.dart';
+import 'package:hermes/widgets/mxc_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
@@ -100,14 +101,32 @@ class ChatSearchFilesTab extends StatelessWidget {
                   color: theme.colorScheme.onInverseSurface,
                   clipBehavior: Clip.hardEdge,
                   child: ListTile(
-                    leading: const Icon(Icons.file_present_outlined),
+                    leading: event.hasThumbnail
+                        ? ClipRRect(
+                            borderRadius: BorderRadius.circular(
+                              AppConfig.borderRadius / 4,
+                            ),
+                            child: MxcImage(
+                              key: const Key('file_thumbnail'),
+                              event: event,
+                              width: 40,
+                              height: 40,
+                              fit: BoxFit.cover,
+                              alignment: Alignment.topCenter,
+                            ),
+                          )
+                        : Icon(
+                            event.opensInOtherApp
+                                ? Icons.picture_as_pdf_outlined
+                                : Icons.file_present_outlined,
+                          ),
                     title: Text(
                       filename,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                     subtitle: Text('$sizeString | $filetype'),
-                    onTap: () => event.saveFile(context),
+                    onTap: () => event.openFile(context),
                     trailing: IconButton(
                       icon: const Icon(Icons.chevron_right_outlined),
                       onPressed: () => Matrix.of(context).openEventInChat(
