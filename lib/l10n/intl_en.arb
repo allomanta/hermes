@@ -2170,6 +2170,22 @@
     "roomEmotePacksEmpty": "Packs you enable for all chats from a room show up here, so you can turn them on and off later",
     "removeFromList": "Remove from list",
     "openChat": "Open chat",
+    "back": "Back",
+    "chooseEmotePack": "Choose a pack",
+    "copyEmotePackTo": "Copy to…",
+    "moveEmotePackTo": "Move to…",
+    "emotePackCopied": "{count, plural, =1{1 image copied to {name}} other{{count} images copied to {name}}}",
+    "@emotePackCopied": {
+        "type": "String",
+        "placeholders": {
+            "count": {
+                "type": "int"
+            },
+            "name": {
+                "type": "String"
+            }
+        }
+    },
     "emotePackImageCount": "{count, plural, =1{1 image} other{{count} images}}",
     "@emotePackImageCount": {
         "type": "String",

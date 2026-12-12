@@ -17,7 +17,7 @@ import 'package:matrix/matrix.dart';
 import '../../widgets/matrix.dart';
 import 'settings_emotes.dart';
 
-enum PopupMenuEmojiActions { import, export }
+enum PopupMenuEmojiActions { import, export, copy, move }
 
 class EmotesSettingsView extends StatelessWidget {
   final EmotesSettingsController controller;
@@ -79,6 +79,12 @@ class EmotesSettingsView extends StatelessWidget {
                   case PopupMenuEmojiActions.import:
                     controller.importEmojiZip();
                     break;
+                  case PopupMenuEmojiActions.copy:
+                    controller.copyPackTo(move: false);
+                    break;
+                  case PopupMenuEmojiActions.move:
+                    controller.copyPackTo(move: true);
+                    break;
                 }
               },
               itemBuilder: (context) => [
@@ -91,6 +97,16 @@ class EmotesSettingsView extends StatelessWidget {
                   PopupMenuItem(
                     value: PopupMenuEmojiActions.export,
                     child: Text(L10n.of(context).exportEmotePack),
+                  ),
+                if (imageKeys.isNotEmpty)
+                  PopupMenuItem(
+                    value: PopupMenuEmojiActions.copy,
+                    child: Text(L10n.of(context).copyEmotePackTo),
+                  ),
+                if (imageKeys.isNotEmpty && !controller.readonly)
+                  PopupMenuItem(
+                    value: PopupMenuEmojiActions.move,
+                    child: Text(L10n.of(context).moveEmotePackTo),
                   ),
               ],
             ),
