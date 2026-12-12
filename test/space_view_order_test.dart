@@ -2,7 +2,10 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'dart:math';
+
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/pages/chat_list/space_view.dart';
@@ -172,4 +175,59 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('right clicking a room in a space opens its menu there', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final store = await SharedPreferences.getInstance();
+    final client = _Client();
+    addTearDown(client.onSync.close);
+    final opened = <String>[];
+
+    await tester.pumpWidget(
+      Provider<MatrixState>.value(
+        value: _Matrix(client, store),
+        child: MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: SpaceView(
+            spaceId: '!space:example.org',
+            activeChat: null,
+            onBack: () {},
+            onUnreadChanged: () {},
+            onChatTab: (room) => opened.add(room.id),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final at = tester.getCenter(find.text('Recent One'));
+    final click = await tester.startGesture(
+      at,
+      kind: PointerDeviceKind.mouse,
+      buttons: kSecondaryMouseButton,
+    );
+    await click.up();
+    await tester.pumpAndSettle();
+    expect(find.text('Leave'), findsOneWidget);
+    expect(opened, isEmpty);
+    final menu = tester.getRect(
+      find
+          .ancestor(of: find.text('Leave'), matching: find.byType(Material))
+          .first,
+    );
+    expect(
+      [menu.left, menu.right].map((x) => (x - at.dx).abs()).reduce(min),
+      lessThan(1),
+    );
+
+    await tester.tapAt(const Offset(2, 2));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Recent One'));
+    await tester.pumpAndSettle();
+    expect(opened, ['!recent1:example.org']);
+    expect(tester.takeException(), isNull);
+  });
 }

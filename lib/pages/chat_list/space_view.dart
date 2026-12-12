@@ -183,8 +183,9 @@ class _SpaceViewState extends State<SpaceView> {
 
   Future<void> _showSpaceChildEditMenu(
     BuildContext posContext,
-    String roomId,
-  ) async {
+    String roomId, {
+    Offset? at,
+  }) async {
     final client = Matrix.of(context).client;
     final space = client.getRoomById(widget.spaceId);
     final room = client.getRoomById(roomId);
@@ -194,16 +195,21 @@ class _SpaceViewState extends State<SpaceView> {
 
     final button = posContext.findRenderObject() as RenderBox;
 
-    final position = RelativeRect.fromRect(
-      Rect.fromPoints(
-        button.localToGlobal(const Offset(0, -65), ancestor: overlay),
-        button.localToGlobal(
-          button.size.bottomRight(Offset.zero) + const Offset(-50, 0),
-          ancestor: overlay,
-        ),
-      ),
-      Offset.zero & overlay.size,
-    );
+    final position = at != null
+        ? RelativeRect.fromRect(
+            overlay.globalToLocal(at) & Size.zero,
+            Offset.zero & overlay.size,
+          )
+        : RelativeRect.fromRect(
+            Rect.fromPoints(
+              button.localToGlobal(const Offset(0, -65), ancestor: overlay),
+              button.localToGlobal(
+                button.size.bottomRight(Offset.zero) + const Offset(-50, 0),
+                ancestor: overlay,
+              ),
+            ),
+            Offset.zero & overlay.size,
+          );
 
     final action = await showMenu<SpaceChildAction>(
       context: posContext,
@@ -525,116 +531,131 @@ class _SpaceViewState extends State<SpaceView> {
                                 ? theme.colorScheme.secondaryContainer
                                 : Colors.transparent,
                             child: HoverBuilder(
-                              builder: (context, hovered) => ListTile(
-                                visualDensity: const VisualDensity(
-                                  vertical: -0.5,
-                                ),
-                                contentPadding: EdgeInsets.only(
-                                  left: 8,
-                                  right: joinedRoom == null ? 0 : 8,
-                                ),
-                                onTap: joinedRoom != null
-                                    ? () => widget.onChatTab(joinedRoom!)
-                                    : null,
-                                onLongPress: joinedRoom != null
-                                    ? () => _showSpaceChildEditMenu(
+                              builder: (context, hovered) => GestureDetector(
+                                key: Key('space_child_${item.roomId}'),
+                                onSecondaryTapUp: isAdmin || joinedRoom != null
+                                    ? (details) => _showSpaceChildEditMenu(
                                         context,
                                         item.roomId,
+                                        at: details.globalPosition,
                                       )
                                     : null,
-                                leading:
-                                    hovered && (isAdmin || joinedRoom != null)
-                                    ? SizedBox.square(
-                                        dimension: avatarSize,
-                                        child: IconButton(
-                                          splashRadius: avatarSize,
-                                          iconSize: 14,
-                                          style: IconButton.styleFrom(
-                                            foregroundColor: theme
-                                                .colorScheme
-                                                .onTertiaryContainer,
-                                            backgroundColor: theme
-                                                .colorScheme
-                                                .tertiaryContainer,
-                                          ),
-                                          onPressed: () =>
-                                              _showSpaceChildEditMenu(
-                                                context,
-                                                item.roomId,
-                                              ),
-                                          icon: const Icon(Icons.edit_outlined),
-                                        ),
-                                      )
-                                    : Avatar(
-                                        size: avatarSize,
-                                        mxContent: avatarUrl,
-                                        name: '#',
-                                        backgroundColor:
-                                            theme.colorScheme.surfaceContainer,
-                                        textColor:
-                                            item.name?.colorScheme.primary ??
-                                            theme.colorScheme.onSurface,
-                                        shapeBorder: item.roomType == 'm.space'
-                                            ? RoundedSuperellipseBorder(
-                                                side: BorderSide(
-                                                  color: theme
-                                                      .colorScheme
-                                                      .surfaceContainerHighest,
+                                child: ListTile(
+                                  visualDensity: const VisualDensity(
+                                    vertical: -0.5,
+                                  ),
+                                  contentPadding: EdgeInsets.only(
+                                    left: 8,
+                                    right: joinedRoom == null ? 0 : 8,
+                                  ),
+                                  onTap: joinedRoom != null
+                                      ? () => widget.onChatTab(joinedRoom!)
+                                      : null,
+                                  onLongPress: joinedRoom != null
+                                      ? () => _showSpaceChildEditMenu(
+                                          context,
+                                          item.roomId,
+                                        )
+                                      : null,
+                                  leading:
+                                      hovered && (isAdmin || joinedRoom != null)
+                                      ? SizedBox.square(
+                                          dimension: avatarSize,
+                                          child: IconButton(
+                                            splashRadius: avatarSize,
+                                            iconSize: 14,
+                                            style: IconButton.styleFrom(
+                                              foregroundColor: theme
+                                                  .colorScheme
+                                                  .onTertiaryContainer,
+                                              backgroundColor: theme
+                                                  .colorScheme
+                                                  .tertiaryContainer,
+                                            ),
+                                            onPressed: () =>
+                                                _showSpaceChildEditMenu(
+                                                  context,
+                                                  item.roomId,
                                                 ),
-                                                borderRadius:
-                                                    BorderRadius.circular(
-                                                      AppConfig.borderRadius /
-                                                          4,
-                                                    ),
-                                              )
-                                            : null,
-                                        borderRadius: item.roomType == 'm.space'
-                                            ? BorderRadius.circular(
-                                                AppConfig.borderRadius / 4,
-                                              )
-                                            : null,
-                                      ),
-                                title: Row(
-                                  children: [
-                                    if (joinedRoom != null &&
-                                        joinedRoom.hasActiveMatrixRtcCall ==
-                                            true)
-                                      Padding(
-                                        padding: const EdgeInsets.only(
-                                          right: 4.0,
+                                            icon: const Icon(
+                                              Icons.edit_outlined,
+                                            ),
+                                          ),
+                                        )
+                                      : Avatar(
+                                          size: avatarSize,
+                                          mxContent: avatarUrl,
+                                          name: '#',
+                                          backgroundColor: theme
+                                              .colorScheme
+                                              .surfaceContainer,
+                                          textColor:
+                                              item.name?.colorScheme.primary ??
+                                              theme.colorScheme.onSurface,
+                                          shapeBorder:
+                                              item.roomType == 'm.space'
+                                              ? RoundedSuperellipseBorder(
+                                                  side: BorderSide(
+                                                    color: theme
+                                                        .colorScheme
+                                                        .surfaceContainerHighest,
+                                                  ),
+                                                  borderRadius:
+                                                      BorderRadius.circular(
+                                                        AppConfig.borderRadius /
+                                                            4,
+                                                      ),
+                                                )
+                                              : null,
+                                          borderRadius:
+                                              item.roomType == 'm.space'
+                                              ? BorderRadius.circular(
+                                                  AppConfig.borderRadius / 4,
+                                                )
+                                              : null,
                                         ),
-                                        child: ActiveCallIndicator(
-                                          room: joinedRoom,
+                                  title: Row(
+                                    children: [
+                                      if (joinedRoom != null &&
+                                          joinedRoom.hasActiveMatrixRtcCall ==
+                                              true)
+                                        Padding(
+                                          padding: const EdgeInsets.only(
+                                            right: 4.0,
+                                          ),
+                                          child: ActiveCallIndicator(
+                                            room: joinedRoom,
+                                          ),
+                                        ),
+                                      Expanded(
+                                        child: Opacity(
+                                          opacity: joinedRoom == null ? 0.5 : 1,
+                                          child: Text(
+                                            displayname,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
                                         ),
                                       ),
-                                    Expanded(
-                                      child: Opacity(
-                                        opacity: joinedRoom == null ? 0.5 : 1,
-                                        child: Text(
-                                          displayname,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
+                                      if (joinedRoom != null &&
+                                          joinedRoom.pushRuleState !=
+                                              PushRuleState.notify)
+                                        const Padding(
+                                          padding: EdgeInsets.only(left: 4.0),
+                                          child: Icon(
+                                            Icons.notifications_off_outlined,
+                                            size: 16,
+                                          ),
                                         ),
-                                      ),
-                                    ),
-                                    if (joinedRoom != null &&
-                                        joinedRoom.pushRuleState !=
-                                            PushRuleState.notify)
-                                      const Padding(
-                                        padding: EdgeInsets.only(left: 4.0),
-                                        child: Icon(
-                                          Icons.notifications_off_outlined,
-                                          size: 16,
+                                      if (joinedRoom != null)
+                                        UnreadBubble(room: joinedRoom)
+                                      else
+                                        TextButton(
+                                          onPressed: () => _joinChildRoom(item),
+                                          child: Text(L10n.of(context).join),
                                         ),
-                                      ),
-                                    if (joinedRoom != null)
-                                      UnreadBubble(room: joinedRoom)
-                                    else
-                                      TextButton(
-                                        onPressed: () => _joinChildRoom(item),
-                                        child: Text(L10n.of(context).join),
-                                      ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
