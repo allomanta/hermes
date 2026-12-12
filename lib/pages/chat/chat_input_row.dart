@@ -192,10 +192,12 @@ class ChatInputRow extends StatelessWidget {
                                 : null,
                             onSubmitted: controller.onInputBarSubmitted,
                             onSubmitImage: controller.sendImageFromClipBoard,
-                            onStickerSelected: (sticker) {
-                              controller.onInputBarChanged('');
-                              controller.sendSticker(context, sticker);
-                            },
+                            onStickerSelected: controller.editEvent != null
+                                ? null
+                                : (sticker) {
+                                    controller.onInputBarChanged('');
+                                    controller.sendSticker(context, sticker);
+                                  },
                             focusNode: controller.inputFocus,
                             controller: controller.sendController,
                             decoration: InputDecoration(

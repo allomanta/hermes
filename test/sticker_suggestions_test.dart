@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hermes/config/setting_keys.dart';
 import 'package:hermes/l10n/l10n.dart';
@@ -20,6 +21,7 @@ class _Matrix extends Fake with Diagnosticable implements MatrixState {
 void main() {
   late TextEditingController controller;
   late List<ImagePackImageContent> sent;
+  late List<String> submitted;
 
   Future<void> mount(WidgetTester tester) async {
     SharedPreferences.setMockInitialValues({});
@@ -74,6 +76,7 @@ void main() {
     final focusNode = FocusNode();
     addTearDown(focusNode.dispose);
     sent = [];
+    submitted = [];
     await tester.pumpWidget(
       Provider<MatrixState>.value(
         value: _Matrix(client),
@@ -92,7 +95,7 @@ void main() {
                   suggestionEmojis: const [],
                   decoration: const InputDecoration(),
                   autofocus: false,
-                  onSubmitted: (_) {},
+                  onSubmitted: submitted.add,
                   onChanged: (_) {},
                   onStickerSelected: sent.add,
                 ),
@@ -164,5 +167,18 @@ void main() {
       );
     }
     expect(sent, isEmpty);
+  });
+
+  testWidgets('submitting a lone emoji still sends the emoji', (tester) async {
+    await mount(tester);
+    await type(tester, '😂');
+    expect(find.byKey(const Key('sticker_suggestions')), findsOneWidget);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(sent, isEmpty);
+    expect(submitted, isNotEmpty);
+    expect(submitted, everyElement('😂'));
   });
 }
