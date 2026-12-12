@@ -240,7 +240,7 @@ class ChatInputRow extends StatelessWidget {
                           ? IconButton(
                               key: const ValueKey('open_composer'),
                               tooltip: L10n.of(context).fullScreenEditor,
-                              icon: const Icon(Icons.open_in_full, size: 20),
+                              icon: const Icon(Icons.open_in_full, size: 18),
                               color: theme.colorScheme.onPrimaryContainer,
                               onPressed: () =>
                                   controller.openFullScreenComposer(

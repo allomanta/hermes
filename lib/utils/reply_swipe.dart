@@ -94,7 +94,7 @@ class _ReplySwipeState extends State<ReplySwipe>
         child: Opacity(
           opacity: progress,
           child: Transform.scale(
-            scale: 0.5 + progress / 2,
+            scale: 0.1 + progress * 0.6,
             child: Material(
               color: theme.colorScheme.primaryContainer,
               shape: const CircleBorder(),
