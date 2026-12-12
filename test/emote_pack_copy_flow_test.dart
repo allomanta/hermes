@@ -101,6 +101,7 @@ void main() {
       },
     );
     room('!c:example.org', 'Read only room', 0);
+    room('!d:example.org', 'Dog room', 100);
     client.accountData['im.ponies.user_emotes'] = BasicEvent(
       type: 'im.ponies.user_emotes',
       content: {
@@ -155,6 +156,10 @@ void main() {
   ) async {
     await mount(tester);
     await choose(tester, 'Copy to…');
+    expect(find.text('Dog room'), findsOneWidget);
+    tester.testTextInput.enterText('cat');
+    await settle(tester);
+    expect(find.text('Dog room'), findsNothing);
     expect(find.text('Cat room'), findsOneWidget);
     expect(find.text('Read only room'), findsNothing);
     expect(find.text('My emojis and stickers'), findsNothing);
@@ -164,8 +169,8 @@ void main() {
     expect(find.text('Cats'), findsOneWidget);
     await tester.tap(find.text('New sticker pack'));
     await settle(tester);
-    await tester.enterText(find.byType(TextField).last, 'Party Pack');
-    await tester.tap(find.text('Create'));
+    tester.testTextInput.enterText('Party Pack');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
     await settle(tester);
 
     final (roomId, stateKey, content) = client.stateWrites.single;

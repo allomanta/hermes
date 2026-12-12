@@ -83,7 +83,7 @@ class _EmotePackTargetDialogState extends State<EmotePackTargetDialog> {
     return Column(
       children: [
         TextField(
-          autofocus: false,
+          autofocus: true,
           decoration: InputDecoration(
             prefixIcon: const Icon(Icons.search_outlined),
             hintText: l10n.search,

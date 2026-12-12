@@ -30,6 +30,7 @@ Future<String?> showTextInputDialog({
   TextInputType? keyboardType,
   int? maxLength,
   bool autocorrect = true,
+  bool autofocusField = false,
 }) {
   // TODO: Dispose this somewhere
   final controller = TextEditingController(text: initialText);
@@ -38,6 +39,16 @@ Future<String?> showTextInputDialog({
     useRootNavigator: useRootNavigator,
     builder: (context) {
       final error = ValueNotifier<String?>(null);
+      void submit() {
+        final input = controller.text;
+        final errorText = validator?.call(input);
+        if (errorText != null) {
+          error.value = errorText;
+          return;
+        }
+        Navigator.of(context).pop<String>(input);
+      }
+
       return AlertDialog.adaptive(
         title: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 256),
@@ -79,6 +90,8 @@ Future<String?> showTextInputDialog({
                     maxLength: maxLength,
                     keyboardType: keyboardType,
                     obscureText: obscureText,
+                    autofocus: autofocusField,
+                    onSubmitted: autofocusField ? (_) => submit() : null,
                   );
                 },
               ),
@@ -91,16 +104,8 @@ Future<String?> showTextInputDialog({
             child: Text(cancelLabel ?? L10n.of(context).cancel),
           ),
           AdaptiveDialogAction(
-            onPressed: () {
-              final input = controller.text;
-              final errorText = validator?.call(input);
-              if (errorText != null) {
-                error.value = errorText;
-                return;
-              }
-              Navigator.of(context).pop<String>(input);
-            },
-            autofocus: true,
+            onPressed: submit,
+            autofocus: !autofocusField,
             child: Text(
               okLabel ?? L10n.of(context).ok,
               style: isDestructive

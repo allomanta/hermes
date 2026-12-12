@@ -295,6 +295,7 @@ class EmotesSettingsController extends State<EmotesSettings> {
       title: L10n.of(context).newStickerPack,
       hintText: L10n.of(context).name,
       okLabel: L10n.of(context).create,
+      autofocusField: true,
     );
     final name = input?.trim();
     if (name == null || name.isEmpty) return;
@@ -467,6 +468,7 @@ class EmotesSettingsController extends State<EmotesSettings> {
         hintText: l10n.name,
         initialText: source.pack.displayName,
         okLabel: l10n.create,
+        autofocusField: true,
       ))?.trim();
       if (newName == null || newName.isEmpty || !mounted) return;
       targetKey = newEmotePackStateKey(
