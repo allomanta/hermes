@@ -30,7 +30,8 @@ class ImageViewer extends StatefulWidget {
   ImageViewerController createState() => ImageViewerController();
 }
 
-class ImageViewerController extends State<ImageViewer> {
+class ImageViewerController extends State<ImageViewer>
+    with SingleTickerProviderStateMixin {
   final FocusNode focusNode = FocusNode();
 
   @override
@@ -74,6 +75,40 @@ class ImageViewerController extends State<ImageViewer> {
   }
 
   void onPageChanged(int _) => _updateZoomed();
+
+  static const doubleTapScale = 2.5;
+
+  late final _zoomAnimation = AnimationController(
+    vsync: this,
+    duration: PantheonThemes.animationDuration,
+  );
+
+  VoidCallback? _zoomUpdate;
+
+  void stopZoomAnimation(_) => _zoomAnimation.stop();
+
+  void toggleZoom(Event event, Offset focalPoint) {
+    final zoom = zoomFor(event);
+    final end = zoom.value.getMaxScaleOnAxis() > 1.01
+        ? Matrix4.identity()
+        : Matrix4.translationValues(
+            -focalPoint.dx * (doubleTapScale - 1),
+            -focalPoint.dy * (doubleTapScale - 1),
+            0,
+          ).multiplied(
+            Matrix4.diagonal3Values(doubleTapScale, doubleTapScale, 1),
+          );
+    final tween = Matrix4Tween(
+      begin: zoom.value,
+      end: end,
+    ).chain(CurveTween(curve: PantheonThemes.animationCurve));
+    final previous = _zoomUpdate;
+    if (previous != null) _zoomAnimation.removeListener(previous);
+    _zoomUpdate = () => zoom.value = tween.evaluate(_zoomAnimation);
+    _zoomAnimation
+      ..addListener(_zoomUpdate!)
+      ..forward(from: 0);
+  }
 
   KeyEventResult onKeyEvent(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent || ModalRoute.of(context)?.isCurrent != true) {
@@ -154,6 +189,7 @@ class ImageViewerController extends State<ImageViewer> {
   void dispose() {
     focusNode.dispose();
     pageController.dispose();
+    _zoomAnimation.dispose();
     zoomed.dispose();
     for (final zoom in _zoom.values) {
       zoom.dispose();

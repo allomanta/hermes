@@ -109,26 +109,40 @@ class ImageViewerView extends StatelessWidget {
                               case MessageTypes.Image:
                               case MessageTypes.Sticker:
                               default:
-                                return InteractiveViewer(
-                                  transformationController: controller.zoomFor(
-                                    event,
-                                  ),
-                                  minScale: 1.0,
-                                  maxScale: 10.0,
-                                  onInteractionEnd:
-                                      controller.onInteractionEnds,
-                                  child: Center(
-                                    child: Hero(
-                                      tag: event.eventId,
-                                      child: GestureDetector(
-                                        // Ignore taps to not go back here:
-                                        onTap: () {},
-                                        child: MxcImage(
-                                          key: ValueKey(event.eventId),
-                                          event: event,
-                                          fit: BoxFit.contain,
-                                          isThumbnail: false,
-                                          animated: true,
+                                return Builder(
+                                  builder: (viewerContext) => InteractiveViewer(
+                                    transformationController: controller
+                                        .zoomFor(event),
+                                    minScale: 1.0,
+                                    maxScale: 10.0,
+                                    onInteractionStart:
+                                        controller.stopZoomAnimation,
+                                    onInteractionEnd:
+                                        controller.onInteractionEnds,
+                                    child: Center(
+                                      child: Hero(
+                                        tag: event.eventId,
+                                        child: GestureDetector(
+                                          // Ignore taps to not go back here:
+                                          onTap: () {},
+                                          onDoubleTapDown: (details) =>
+                                              controller.toggleZoom(
+                                                event,
+                                                (viewerContext
+                                                            .findRenderObject()
+                                                        as RenderBox)
+                                                    .globalToLocal(
+                                                      details.globalPosition,
+                                                    ),
+                                              ),
+                                          onDoubleTap: () {},
+                                          child: MxcImage(
+                                            key: ValueKey(event.eventId),
+                                            event: event,
+                                            fit: BoxFit.contain,
+                                            isThumbnail: false,
+                                            animated: true,
+                                          ),
                                         ),
                                       ),
                                     ),
