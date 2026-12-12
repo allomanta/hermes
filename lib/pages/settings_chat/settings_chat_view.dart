@@ -133,6 +133,11 @@ class SettingsChatView extends StatelessWidget {
                 setting: AppSettings.sendOnEnter,
               ),
               SettingsSwitchListTile.adaptive(
+                title: L10n.of(context).sendLoneEmoteAsSticker,
+                subtitle: L10n.of(context).sendLoneEmoteAsStickerDescription,
+                setting: AppSettings.sendLoneEmoteAsSticker,
+              ),
+              SettingsSwitchListTile.adaptive(
                 title: L10n.of(context).swipeRightToLeftToReply,
                 setting: AppSettings.swipeRightToLeftToReply,
               ),

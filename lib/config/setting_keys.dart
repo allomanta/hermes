@@ -62,6 +62,10 @@ enum AppSettings<T> {
   ),
 
   sendOnEnter<bool>('chat.pantheon.send_on_enter', false),
+  sendLoneEmoteAsSticker<bool>(
+    'chat.pantheon.send_lone_emote_as_sticker',
+    false,
+  ),
   displayNavigationRail<bool>('chat.pantheon.display_navigation_rail', false),
   alwaysShowNavigationRail<bool>(
     'chat.pantheon.always_show_navigation_rail',

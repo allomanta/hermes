@@ -2151,6 +2151,8 @@
     "gifs": "GIFs",
     "alwaysShowNavigationRail": "Always show navigation rail",
     "alwaysShowNavigationRailDescription": "When off, swipe right on the chat list to show it",
+    "sendLoneEmoteAsSticker": "Send lone emotes as stickers",
+    "sendLoneEmoteAsStickerDescription": "A message with only a custom emote like :name: is sent as a sticker",
     "fullScreenEditor": "Full screen editor",
     "keepPhotoTitle": "Keep this photo?",
     "keepVideoTitle": "Keep this video?",

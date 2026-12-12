@@ -29,6 +29,7 @@ import 'package:hermes/utils/adaptive_bottom_sheet.dart';
 import 'package:hermes/utils/android_share_shortcuts.dart';
 import 'package:hermes/utils/error_reporter.dart';
 import 'package:hermes/utils/file_selector.dart';
+import 'package:hermes/utils/lone_emote_sticker.dart';
 import 'package:hermes/utils/matrix_live_kit_calls/matrix_live_kit_call.dart';
 import 'package:hermes/utils/matrix_sdk_extensions/event_extension.dart';
 import 'package:hermes/utils/matrix_sdk_extensions/filtered_timeline_extension.dart';
@@ -991,14 +992,29 @@ class ChatController extends State<ChatPageWithRoom>
       room.setTyping(false);
     }
 
-    // ignore: unawaited_futures
-    room.sendTextEventWithFormatting(
-      sendController.text,
-      inReplyTo: replyEvent,
-      editEventId: editEvent?.eventId,
-      parseCommands: parseCommands,
-      threadRootEventId: activeThreadId,
-    );
+    final sticker =
+        editEvent == null && AppSettings.sendLoneEmoteAsSticker.value
+        ? loneEmoteSticker(room, sendController.text)
+        : null;
+    if (sticker != null) {
+      unawaited(
+        _sendStickerEvent(
+          sticker,
+          reply: replyEvent,
+          threadId: activeThreadId,
+          replyId: replyEvent?.eventId ?? threadLastEventId,
+        ),
+      );
+    } else {
+      // ignore: unawaited_futures
+      room.sendTextEventWithFormatting(
+        sendController.text,
+        inReplyTo: replyEvent,
+        editEventId: editEvent?.eventId,
+        parseCommands: parseCommands,
+        threadRootEventId: activeThreadId,
+      );
+    }
     sendController.value = TextEditingValue(
       text: pendingText,
       selection: const TextSelection.collapsed(offset: 0),
@@ -1011,6 +1027,57 @@ class ChatController extends State<ChatPageWithRoom>
       editEvent = null;
       pendingText = '';
     });
+  }
+
+  Future<String?> _sendStickerEvent(
+    ImagePackImageContent sticker, {
+    required Event? reply,
+    required String? threadId,
+    required String? replyId,
+  }) {
+    return room.sendEvent({
+      'body': sticker.body,
+      'info': sticker.info ?? {},
+      'url': sticker.url.toString(),
+      // SDK reply options add text fallbacks to the
+      // sticker's description. Only add relations.
+      if (replyId != null || threadId != null)
+        'm.relates_to': {
+          if (threadId != null) ...{
+            'event_id': threadId,
+            'rel_type': RelationshipTypes.thread,
+            'is_falling_back': reply == null,
+          },
+          if (replyId != null) 'm.in_reply_to': {'event_id': replyId},
+        },
+      if (reply != null)
+        'm.mentions': {
+          'user_ids': [reply.senderId],
+        },
+    }, type: EventTypes.Sticker);
+  }
+
+  Future<void> sendSticker(
+    BuildContext dialogContext,
+    ImagePackImageContent sticker,
+  ) async {
+    final reply = replyEvent;
+    final threadId = activeThreadId;
+    final replyId = reply?.eventId ?? threadLastEventId;
+    final proceed = await showTrustUserInRoomDialog(dialogContext, room);
+    if (!proceed || !dialogContext.mounted) return;
+    final eventId = await _sendStickerEvent(
+      sticker,
+      reply: reply,
+      threadId: threadId,
+      replyId: replyId,
+    );
+    if (eventId != null &&
+        mounted &&
+        reply != null &&
+        identical(replyEvent, reply)) {
+      cancelReplyEventAction();
+    }
   }
 
   Future<void> sendFileAction({FileType type = FileType.any}) async {
