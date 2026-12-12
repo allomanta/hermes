@@ -9,7 +9,7 @@ Added features on top of upstream that need to be maintained through any merges 
     - Only the bubble slides; the timestamp, name, reactions and avatar stay put and the reply icon is centred on the bubble [c933aa21b]
 - Use Alt+j/k/arrows to jump between chats, escape generally acts more like a back button (closes chats, images, pickers, edits etc) [3fb8e1e76, 55173656a, 9c2dd20e3, cf1910a39, ffd9eda27]
     - Inside a space, Alt+j/k follows the locally joined chats of the space and its direct subspaces in chat-list order, without a hierarchy request [558e65697]
-- "Always show navigation rail" setting: when off, the rail is hidden on phones and a right swipe on the chat list pushes it in, following the finger; a left swipe hides it [764cb5369]
+- "Always show navigation rail" setting: when off, the rail is hidden on phones and a right swipe on the chat list pushes it in, following the finger; a left swipe or opening any page hides it [764cb5369, 1acc049bc]
 - Hide nested spaces from navigation rail [349c0db97, 42f34548c]
 - Tapping on a message shows a popup instead of selecting it [789fa6efb, 50aa402ef, 304d2bc04, 281cf98b9, e3bab1225, 7f3bb0eca]
     - One popup route on every platform: stays above the keyboard at any interface scale and while the keyboard moves, keeps the input focused, closes on back and when the chat is left [cfc76e7e1]
