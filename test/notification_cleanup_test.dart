@@ -19,6 +19,24 @@ class _Room extends Fake implements Room {
 
   @override
   bool isUnreadOrInvited;
+
+  @override
+  Event? lastEvent;
+}
+
+class _Event extends Fake implements Event {
+  _Event(this.eventId);
+
+  @override
+  final String eventId;
+}
+
+class _Database extends Fake implements DatabaseApi {
+  final seen = <String>{r'$event', r'$new'};
+
+  @override
+  Future<Event?> getEventById(String eventId, Room room) async =>
+      seen.contains(eventId) ? _Event(eventId) : null;
 }
 
 class _Client extends Fake implements Client {
@@ -29,6 +47,9 @@ class _Client extends Fake implements Client {
 
   @override
   String get clientName => 'account';
+
+  @override
+  final _Database database = _Database();
 
   final List<Room> _rooms;
   var roomScans = 0;
@@ -73,7 +94,14 @@ class _Notifications extends Fake implements FlutterLocalNotificationsPlugin {
     String? payload,
   }) async {
     shown.add(id);
+    summaryLines.add(
+      (notificationDetails?.android?.styleInformation as InboxStyleInformation?)
+              ?.lines ??
+          const [],
+    );
   }
+
+  final summaryLines = <List<String>>[];
 }
 
 void main() {
@@ -358,5 +386,156 @@ void main() {
 
     expect(notifications.cancelled, isEmpty);
     expect(notifications.shown, [clientName.hashCode]);
+  });
+
+  group('on Android', () {
+    setUp(() => debugDefaultTargetPlatformOverride = TargetPlatform.android);
+
+    ActiveNotification chat(Room room, String eventId, {String? body}) =>
+        ActiveNotification(
+          id: 'account_${room.id}'.hashCode,
+          groupKey: 'account',
+          body: body,
+          payload: HermesPushPayload('account', room.id, eventId).toString(),
+        );
+
+    test(
+      'a notification for a message that has not synced yet is kept',
+      () async {
+        final synced = _Room('!synced:example.org', isUnreadOrInvited: false);
+        final behind = _Room('!behind:example.org', isUnreadOrInvited: false);
+        final latest = _Room('!latest:example.org', isUnreadOrInvited: false)
+          ..lastEvent = _Event(r'$latest');
+        final client = _Client([synced, behind, latest]);
+        final notifications = _Notifications()
+          ..active.addAll([
+            chat(synced, r'$event'),
+            chat(behind, r'$not-synced-yet'),
+            chat(latest, r'$latest'),
+          ]);
+
+        await clearReadNotifications(
+          client: client,
+          l10n: await L10n.delegate.load(const Locale('en')),
+          flutterLocalNotificationsPlugin: notifications,
+        );
+
+        expect(notifications.cancelled, [
+          'account_${synced.id}'.hashCode,
+          'account_${latest.id}'.hashCode,
+        ]);
+
+        client.database.seen.add(r'$not-synced-yet');
+        await clearReadNotifications(
+          client: client,
+          l10n: await L10n.delegate.load(const Locale('en')),
+          flutterLocalNotificationsPlugin: notifications,
+        );
+        expect(
+          notifications.cancelled,
+          contains('account_${behind.id}'.hashCode),
+        );
+      },
+    );
+
+    test('opening a chat clears it even before its message syncs', () async {
+      final room = _Room('!room:example.org');
+      final client = _Client([room]);
+      final notifications = _Notifications()
+        ..active.add(chat(room, r'$not-synced-yet'));
+
+      await clearReadNotifications(
+        client: client,
+        openedRoomId: room.id,
+        l10n: await L10n.delegate.load(const Locale('en')),
+        flutterLocalNotificationsPlugin: notifications,
+      );
+
+      expect(notifications.cancelled.first, 'account_${room.id}'.hashCode);
+    });
+
+    test(
+      'the summary is rebuilt from what is left, not a fresh list',
+      () async {
+        final read = _Room('!read:example.org', isUnreadOrInvited: false);
+        final unread = _Room('!unread:example.org');
+        final client = _Client([read, unread]);
+        final summaryId = client.clientName.hashCode;
+        final notifications = _Notifications()
+          ..active.addAll([
+            ActiveNotification(id: summaryId, groupKey: client.clientName),
+            chat(read, r'$event', body: 'read message'),
+            chat(unread, r'$event', body: 'unread message'),
+          ]);
+        final stale = [...notifications.active];
+        notifications.onEnumerate = () {
+          if (notifications.enumerationCalls > 1) {
+            notifications.active
+              ..clear()
+              ..addAll(stale);
+          }
+        };
+
+        await clearReadNotifications(
+          client: client,
+          l10n: await L10n.delegate.load(const Locale('en')),
+          flutterLocalNotificationsPlugin: notifications,
+        );
+
+        expect(notifications.cancelled, ['account_${read.id}'.hashCode]);
+        expect(notifications.shown, [summaryId]);
+        expect(notifications.summaryLines.single, ['unread message']);
+      },
+    );
+
+    test('the summary is removed with the last chat notification', () async {
+      final room = _Room('!room:example.org', isUnreadOrInvited: false);
+      final client = _Client([room]);
+      final summaryId = client.clientName.hashCode;
+      final notifications = _Notifications()
+        ..active.addAll([
+          ActiveNotification(id: summaryId, groupKey: client.clientName),
+          chat(room, r'$event'),
+        ]);
+      final stale = [...notifications.active];
+      notifications.onEnumerate = () {
+        if (notifications.enumerationCalls > 1) {
+          notifications.active
+            ..clear()
+            ..addAll(stale);
+        }
+      };
+
+      await clearReadNotifications(
+        client: client,
+        l10n: await L10n.delegate.load(const Locale('en')),
+        flutterLocalNotificationsPlugin: notifications,
+      );
+
+      expect(notifications.cancelled, [
+        'account_${room.id}'.hashCode,
+        summaryId,
+      ]);
+      expect(notifications.shown, isEmpty);
+    });
+
+    test('a summary left on its own is removed on the next pass', () async {
+      final client = _Client([
+        _Room('!read:example.org', isUnreadOrInvited: false),
+      ]);
+      final summaryId = client.clientName.hashCode;
+      final notifications = _Notifications()
+        ..active.add(
+          ActiveNotification(id: summaryId, groupKey: client.clientName),
+        );
+
+      await clearReadNotifications(
+        client: client,
+        l10n: await L10n.delegate.load(const Locale('en')),
+        flutterLocalNotificationsPlugin: notifications,
+      );
+
+      expect(notifications.cancelled, [summaryId]);
+    });
   });
 }

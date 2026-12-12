@@ -87,6 +87,11 @@ Future<void> pushHelper(
         id: notification.notificationId,
         title: l10n.newMessageInHermes,
         body: l10n.openAppToReadMessages,
+        payload: HermesPushPayload(
+          notification.clientName,
+          notification.roomId,
+          notification.eventId,
+        ).toString(),
         notificationDetails: NotificationDetails(
           iOS: DarwinNotificationDetails(
             threadIdentifier:
@@ -202,6 +207,14 @@ Future<void> _tryPushHelper(
       event.tryParseRtcNotificationContent()?.notificationType == .ring &&
       PlatformInfos.isMobile) {
     _showIncomingCall(event, l10n);
+    return;
+  }
+
+  final lastEvent = event.room.lastEvent;
+  if (!event.room.isUnreadOrInvited &&
+      lastEvent != null &&
+      !lastEvent.originServerTs.isBefore(event.originServerTs)) {
+    Logs().v('Push helper: event has already been read.');
     return;
   }
 
@@ -458,7 +471,7 @@ Future<void> clearReadNotifications({
                 ),
           ]
         : await flutterLocalNotificationsPlugin.getActiveNotifications();
-    var removedNotification = false;
+    final removedIds = <int>{};
     for (final notification in notifications) {
       if (notification.id == null) continue;
       final payload = HermesPushPayload.fromString(notification.payload ?? '');
@@ -478,35 +491,63 @@ Future<void> clearReadNotifications({
             );
       if (room == null) continue;
       if (!readRoomIds.contains(room.id)) continue;
-      if (openedRoomId == null && room.isUnreadOrInvited) continue;
+      if (openedRoomId == null &&
+          (room.isUnreadOrInvited ||
+              !await _hasSeenEvent(client, room, payload.eventId))) {
+        continue;
+      }
       await flutterLocalNotificationsPlugin.cancel(
         id: notification.id!,
         tag: notification.tag,
       );
       trackedRoomNotifications.remove(notification.id);
-      removedNotification = true;
+      removedIds.add(notification.id!);
     }
-    if (removedNotification && PlatformInfos.isAndroid) {
-      await updateSummaryNotification(
-        clientName: client.clientName,
-        l10n: l10n ?? await lookupL10n(PlatformDispatcher.instance.locale),
-        flutterLocalNotificationsPlugin: flutterLocalNotificationsPlugin,
-      );
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      final remaining = [
+        for (final notification in notifications)
+          if (!removedIds.contains(notification.id)) notification,
+      ];
+      final summaryId = client.clientName.hashCode;
+      final orphanedSummary =
+          remaining.any((n) => n.id == summaryId) &&
+          !remaining.any(
+            (n) => n.groupKey == client.clientName && n.id != summaryId,
+          );
+      if (removedIds.isNotEmpty || orphanedSummary) {
+        await updateSummaryNotification(
+          clientName: client.clientName,
+          l10n: l10n ?? await lookupL10n(PlatformDispatcher.instance.locale),
+          flutterLocalNotificationsPlugin: flutterLocalNotificationsPlugin,
+          activeNotifications: remaining,
+        );
+      }
     }
   } catch (e, s) {
     Logs().w('Unable to clear read notifications', e, s);
   }
 }
 
+Future<bool> _hasSeenEvent(Client client, Room room, String? eventId) async {
+  if (eventId == null || eventId.isEmpty || eventId == 'null') return true;
+  if (room.lastEvent?.eventId == eventId) return true;
+  return await client.database.getEventById(eventId, room) != null;
+}
+
 Future<void> updateSummaryNotification({
   required FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin,
   required String clientName,
   required L10n l10n,
+  List<ActiveNotification>? activeNotifications,
 }) async {
-  final activeNotifications =
-      (await flutterLocalNotificationsPlugin.getActiveNotifications())
-          .where((n) => n.groupKey == clientName && n.id != clientName.hashCode)
-          .toList();
+  activeNotifications = [
+    for (final notification
+        in activeNotifications ??
+            await flutterLocalNotificationsPlugin.getActiveNotifications())
+      if (notification.groupKey == clientName &&
+          notification.id != clientName.hashCode)
+        notification,
+  ];
 
   if (activeNotifications.isEmpty) {
     await flutterLocalNotificationsPlugin.cancel(id: clientName.hashCode);
