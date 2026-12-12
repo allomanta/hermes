@@ -118,6 +118,7 @@ Added features on top of upstream that need to be maintained through any merges 
 - Read notifications are only cleared once their message has synced, so opening the app no longer removes other chats' notifications; the Android summary is rebuilt from the remaining notifications instead of reappearing on its own, and late pushes for already read messages are skipped [b388aa6a8, bd400fdbd]
 - Text typed just before a chat closes is still saved as its draft [2bd65c3f3]
 - Opening a chat from a notification or Direct Share no longer rebuilds it when it is already open, so typed text is kept [7ccaa72da]
+- Right clicking a room or subspace in a space's list opens its menu at the pointer, like chats in the chat list [4b82ac907]
 - Right clicking a message on desktop opens its menu instead of the text selection menu, unless text is selected [3d3618ae2]
 - The input's right click menu on desktop always offers formatting; without a selection it inserts the markers around the cursor [75170b961]
 - The files search tab opens PDFs the same way and shows sender thumbnails [f0187ced7]
