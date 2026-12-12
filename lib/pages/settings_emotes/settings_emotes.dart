@@ -13,6 +13,7 @@ import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/utils/client_manager.dart';
 import 'package:hermes/utils/file_selector.dart';
 import 'package:hermes/utils/matrix_sdk_extensions/matrix_file_extension.dart';
+import 'package:hermes/utils/sticker_names.dart';
 import 'package:hermes/widgets/adaptive_dialogs/show_ok_cancel_alert_dialog.dart';
 import 'package:hermes/widgets/adaptive_dialogs/show_text_input_dialog.dart';
 import 'package:hermes/widgets/future_loading_dialog.dart';
@@ -24,6 +25,7 @@ import 'package:mime/mime.dart';
 import '../../widgets/matrix.dart';
 import 'import_archive_dialog.dart';
 import 'settings_emotes_view.dart';
+import 'sticker_emoji_dialog.dart';
 
 class EmotesSettings extends StatefulWidget {
   final String? roomId;
@@ -201,18 +203,12 @@ class EmotesSettingsController extends State<EmotesSettings> {
     TextEditingController controller,
   ) {
     controller.text = controller.text.trim().replaceAll(' ', '-');
-    final imageCode = controller.text;
-    if (imageCode == oldImageCode) return;
-    if (pack!.images.keys.any((k) => k == imageCode && k != oldImageCode)) {
-      controller.text = oldImageCode;
-      showOkAlertDialog(
-        useRootNavigator: false,
-        context: context,
-        title: L10n.of(context).emoteExists,
-        okLabel: L10n.of(context).ok,
-      );
-      return;
-    }
+    if (controller.text == oldImageCode) return;
+    final imageCode = uniqueStickerName(
+      controller.text,
+      pack!.images.keys.where((k) => k != oldImageCode),
+    );
+    controller.text = imageCode;
     if (!RegExp(r'^[-\w]+$').hasMatch(imageCode)) {
       controller.text = oldImageCode;
       showOkAlertDialog(
@@ -224,8 +220,59 @@ class EmotesSettingsController extends State<EmotesSettings> {
       return;
     }
     setState(() {
-      pack!.images[imageCode] = image;
-      pack!.images.remove(oldImageCode);
+      _renameImage(oldImageCode, imageCode);
+      showSave = true;
+    });
+  }
+
+  void _renameImage(String oldImageCode, String newImageCode) {
+    if (oldImageCode == newImageCode) return;
+    pack!.images = {
+      for (final entry in pack!.images.entries)
+        entry.key == oldImageCode ? newImageCode : entry.key: entry.value,
+    };
+  }
+
+  void _setEmojis(
+    String imageCode,
+    List<String> emojis, {
+    required bool rename,
+  }) {
+    pack!.images[imageCode]!.body = emojis.isEmpty ? null : emojis.join();
+    final name = emojiStickerName(emojis);
+    if (!rename || name == null) return;
+    _renameImage(
+      imageCode,
+      uniqueStickerName(name, pack!.images.keys.where((k) => k != imageCode)),
+    );
+  }
+
+  Future<void> chooseEmojis(String imageCode) async {
+    final image = pack!.images[imageCode]!;
+    final current = stickerEmojis(image.body);
+    final emojis = await showDialog<List<String>>(
+      context: context,
+      useRootNavigator: false,
+      builder: (_) =>
+          StickerEmojiDialog(image: image.url, initial: current ?? const []),
+    );
+    if (emojis == null || !mounted) return;
+    if (emojis.isEmpty && current == null) return;
+    setState(() {
+      _setEmojis(
+        imageCode,
+        emojis,
+        rename: isEmojiStickerName(imageCode, current),
+      );
+      showSave = true;
+    });
+  }
+
+  void useEmojiName(String imageCode) {
+    final emojis = stickerEmojis(pack!.images[imageCode]?.body);
+    if (emojis == null) return;
+    setState(() {
+      _setEmojis(imageCode, emojis, rename: true);
       showSave = true;
     });
   }
@@ -308,6 +355,7 @@ class EmotesSettingsController extends State<EmotesSettings> {
     if (pickedFiles.isEmpty) return;
     if (!mounted) return;
 
+    final created = <(String, Uri)>[];
     await showFutureLoadingDialog(
       context: context,
       futureWithProgress: (setProgress) async {
@@ -341,10 +389,14 @@ class EmotesSettingsController extends State<EmotesSettings> {
                 info['w'] = (ratio * 256.0).round();
               }
             }
-            final imageCode = pickedFile.name.split('.').first;
+            final imageCode = uniqueStickerName(
+              pickedFile.name.split('.').first,
+              pack!.images.keys,
+            );
             pack!.images[imageCode] = ImagePackImageContent.fromJson(
               <String, dynamic>{'url': uri.toString(), 'info': info},
             );
+            created.add((imageCode, uri));
           });
         }
       },
@@ -353,6 +405,17 @@ class EmotesSettingsController extends State<EmotesSettings> {
     setState(() {
       showSave = true;
     });
+
+    for (final (imageCode, uri) in created) {
+      if (!mounted) return;
+      final emojis = await showDialog<List<String>>(
+        context: context,
+        useRootNavigator: false,
+        builder: (_) => StickerEmojiDialog(image: uri, skippable: true),
+      );
+      if (emojis == null || emojis.isEmpty || !mounted) continue;
+      setState(() => _setEmojis(imageCode, emojis, rename: true));
+    }
   }
 
   @override

@@ -2153,6 +2153,18 @@
     "alwaysShowNavigationRailDescription": "When off, swipe right on the chat list to show it",
     "sendLoneEmoteAsSticker": "Send lone emotes as stickers",
     "sendLoneEmoteAsStickerDescription": "A message with only a custom emote like :name: is sent as a sticker",
+    "stickerEmojisTitle": "Which emojis fit this sticker?",
+    "stickerEmojisHint": "Pick up to {count} emojis",
+    "@stickerEmojisHint": {
+        "type": "String",
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "addEmojis": "Add emojis",
+    "useEmojiName": "Use emoji name",
     "fullScreenEditor": "Full screen editor",
     "keepPhotoTitle": "Keep this photo?",
     "keepVideoTitle": "Keep this video?",

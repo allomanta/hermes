@@ -6,6 +6,7 @@
 import 'package:flutter/services.dart';
 import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/utils/platform_infos.dart';
+import 'package:hermes/utils/sticker_names.dart';
 import 'package:hermes/utils/url_launcher.dart';
 import 'package:hermes/widgets/layouts/max_width_body.dart';
 import 'package:hermes/widgets/mxc_image.dart';
@@ -336,6 +337,17 @@ class EmotesSettingsView extends StatelessWidget {
                               ),
                           ],
                         ),
+                        subtitle: _StickerEmojis(
+                          emojis: stickerEmojis(image.body),
+                          customName: !isEmojiStickerName(
+                            imageCode,
+                            stickerEmojis(image.body),
+                          ),
+                          readonly: controller.readonly,
+                          onEdit: () => controller.chooseEmojis(imageCode),
+                          onUseEmojiName: () =>
+                              controller.useEmojiName(imageCode),
+                        ),
                         leading: _EmoteImage(image.url),
                         trailing: controller.readonly
                             ? null
@@ -383,3 +395,51 @@ class _EmoteImage extends StatelessWidget {
 }
 
 class SubmitLineIntent extends Intent {}
+
+class _StickerEmojis extends StatelessWidget {
+  const _StickerEmojis({
+    required this.emojis,
+    required this.customName,
+    required this.readonly,
+    required this.onEdit,
+    required this.onUseEmojiName,
+  });
+
+  final List<String>? emojis;
+  final bool customName;
+  final bool readonly;
+  final VoidCallback onEdit;
+  final VoidCallback onUseEmojiName;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final emojis = this.emojis;
+    return Wrap(
+      spacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        if (emojis != null)
+          InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: readonly ? null : onEdit,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+              child: Text(
+                emojis.join(' '),
+                style: const TextStyle(fontSize: 20),
+              ),
+            ),
+          )
+        else if (!readonly)
+          TextButton.icon(
+            onPressed: onEdit,
+            icon: const Icon(Icons.add_reaction_outlined),
+            label: Text(l10n.addEmojis),
+          ),
+        if (emojis != null && customName && !readonly)
+          TextButton(onPressed: onUseEmojiName, child: Text(l10n.useEmojiName)),
+      ],
+    );
+  }
+}
