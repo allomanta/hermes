@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:hermes/utils/emoji_groups.dart';
 import 'package:hermes/utils/emoji_shortcodes.dart';
 
 const maxStickerEmojis = 3;
@@ -41,4 +42,24 @@ bool isEmojiStickerName(String name, List<String>? emojis) {
   if (base == null) return false;
   return name == base ||
       RegExp('^${RegExp.escape(base)}-[0-9]+\$').hasMatch(name);
+}
+
+final _gender = RegExp('\u200D[\u2640\u2642]\uFE0F?');
+
+String? emojiMatchKey(String emoji) =>
+    emojiShortcode(emoji.replaceAll(_gender, '')) ?? emojiShortcode(emoji);
+
+final Map<String, int> _groupOf = {
+  for (final (i, group) in emojiGroups.indexed)
+    for (final emoji in group.characters) ?emojiMatchKey(emoji): i,
+};
+
+int stickerEmojiMatch(String emoji, List<String>? stickerEmojis) {
+  final key = emojiMatchKey(emoji);
+  if (key == null || stickerEmojis == null) return 0;
+  final keys = stickerEmojis.map(emojiMatchKey).toSet();
+  if (keys.contains(key)) return 2;
+  final group = _groupOf[key];
+  if (group != null && keys.any((other) => _groupOf[other] == group)) return 1;
+  return 0;
 }

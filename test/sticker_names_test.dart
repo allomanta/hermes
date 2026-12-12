@@ -1,5 +1,7 @@
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hermes/utils/emoji_groups.dart';
 import 'package:hermes/utils/sticker_names.dart';
 
 void main() {
@@ -49,5 +51,30 @@ void main() {
           if (emojiShortcode(emoji.emoji) == null) emoji.name,
     ];
     expect(missing, isEmpty);
+  });
+
+  test('every grouped emoji is known and in one group only', () {
+    final seen = <String, int>{};
+    for (final (i, group) in emojiGroups.indexed) {
+      for (final emoji in group.characters) {
+        final key = emojiMatchKey(emoji);
+        expect(key, isNotNull, reason: emoji);
+        expect(seen[key], anyOf(isNull, i), reason: emoji);
+        seen[key!] = i;
+      }
+    }
+  });
+
+  test('stickers match exactly, by gender or skin tone, or by group', () {
+    expect(stickerEmojiMatch('😂', ['😹', '😂']), 2);
+    expect(stickerEmojiMatch('🤦‍♂️', ['🤦‍♀️']), 2);
+    expect(stickerEmojiMatch('🤦', ['🤦🏽‍♂️']), 2);
+    expect(stickerEmojiMatch('😂', ['🤣']), 1);
+    expect(stickerEmojiMatch('❤️', ['🥰']), 1);
+    expect(stickerEmojiMatch('😂', ['😢']), 0);
+    expect(stickerEmojiMatch('👍', ['👎']), 0);
+    expect(stickerEmojiMatch('🍕', ['🍕']), 2);
+    expect(stickerEmojiMatch('🍕', ['🍔']), 0);
+    expect(stickerEmojiMatch('😂', null), 0);
   });
 }

@@ -58,6 +58,7 @@ void main() {
       ['sticker'],
       {
         'joy_cat-joy': {'url': 'mxc://example.org/cat', 'body': '😹😂'},
+        'rofl': {'url': 'mxc://example.org/rofl', 'body': '🤣'},
         'joy': {'url': 'mxc://example.org/joy', 'body': '😂'},
         'thumbsup': {'url': 'mxc://example.org/thumb', 'body': '👍'},
         'waving': {'url': 'mxc://example.org/wave', 'body': 'Waving 😂'},
@@ -131,6 +132,14 @@ void main() {
     expect(shownStickers(tester), [
       'mxc://example.org/cat',
       'mxc://example.org/joy',
+      'mxc://example.org/rofl',
+    ]);
+
+    await type(tester, '🤣');
+    expect(shownStickers(tester), [
+      'mxc://example.org/rofl',
+      'mxc://example.org/cat',
+      'mxc://example.org/joy',
     ]);
 
     await type(tester, '👍🏽');
@@ -148,7 +157,7 @@ void main() {
             of: find.byKey(const Key('sticker_suggestions')),
             matching: find.byType(MxcImage),
           )
-          .last,
+          .at(1),
     );
     await tester.pump(const Duration(milliseconds: 100));
     expect(sent.single.url.toString(), 'mxc://example.org/joy');

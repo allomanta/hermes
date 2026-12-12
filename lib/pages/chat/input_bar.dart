@@ -3,6 +3,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:collection/collection.dart';
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:flutter/services.dart';
 import 'package:hermes/config/app_config.dart';
@@ -70,22 +71,24 @@ class InputBar extends StatelessWidget {
     if (onStickerSelected == null) return const [];
     final emojis = text.trim().characters;
     if (emojis.length != 1) return const [];
-    final code = emojiShortcode(emojis.single);
-    if (code == null) return const [];
-    return [
+    final matches = [
       for (final pack in room.getImagePacks(ImagePackUsage.sticker).entries)
         for (final image in pack.value.images.entries)
-          if (stickerEmojis(
-                image.value.body,
-              )?.any((emoji) => emojiShortcode(emoji) == code) ??
-              false)
-            {
+          (
+            match: stickerEmojiMatch(
+              emojis.single,
+              stickerEmojis(image.value.body),
+            ),
+            suggestion: {
               'type': 'sticker',
               'pack': pack.key,
               'name': image.key,
               'mxc': image.value.url.toString(),
             },
-    ];
+          ),
+    ].where((entry) => entry.match > 0).toList();
+    mergeSort(matches, compare: (a, b) => b.match.compareTo(a.match));
+    return [for (final entry in matches) entry.suggestion];
   }
 
   List<Map<String, String?>> getSuggestions(TextEditingValue text) {

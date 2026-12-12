@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 
@@ -5,6 +6,7 @@ import 'package:hermes/config/app_config.dart';
 import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/utils/mxc_image_cache.dart';
 import 'package:hermes/utils/platform_infos.dart';
+import 'package:hermes/utils/sticker_names.dart';
 import 'package:hermes/utils/url_launcher.dart';
 import 'package:hermes/widgets/mxc_image.dart';
 import 'package:material_ui/material_ui.dart';
@@ -83,8 +85,29 @@ class StickerPickerDialogState extends State<StickerPickerDialog> {
     // ignore: prefer_function_declarations_over_variables
     final packBuilder = (BuildContext context, int packIndex) {
       final pack = stickerPacks[packSlugs[packIndex]]!;
-      final filteredImagePackImageEntried = pack.images.entries.toList();
-      if (searchFilter?.isNotEmpty ?? false) {
+      var filteredImagePackImageEntried = pack.images.entries.toList();
+      final searchEmoji = searchFilter?.trim().characters;
+      if (searchEmoji?.length == 1 &&
+          emojiMatchKey(searchEmoji!.single) != null) {
+        final matches = [
+          for (final entry in filteredImagePackImageEntried)
+            (
+              match:
+                  entry.key.contains(searchEmoji.single) ||
+                      (entry.value.body?.contains(searchEmoji.single) ?? false)
+                  ? 2
+                  : stickerEmojiMatch(
+                      searchEmoji.single,
+                      stickerEmojis(entry.value.body),
+                    ),
+              entry: entry,
+            ),
+        ].where((match) => match.match > 0).toList();
+        mergeSort(matches, compare: (a, b) => b.match.compareTo(a.match));
+        filteredImagePackImageEntried = [
+          for (final match in matches) match.entry,
+        ];
+      } else if (searchFilter?.isNotEmpty ?? false) {
         filteredImagePackImageEntried.removeWhere(
           (e) =>
               !(e.key.toLowerCase().contains(searchFilter!.toLowerCase()) ||

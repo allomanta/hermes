@@ -77,6 +77,36 @@ class _Room extends Fake implements Room {
   };
 }
 
+class _EmojiRoom extends Fake implements Room {
+  @override
+  final _Client client = _Client();
+  @override
+  final Map<String, Map<String, StrippedStateEvent>> states = {
+    'im.ponies.room_emotes': {
+      '': StrippedStateEvent(
+        type: 'im.ponies.room_emotes',
+        stateKey: '',
+        senderId: '@me:example.org',
+        content: {
+          'pack': {
+            'display_name': 'Mixed',
+            'avatar_url': 'https://example.org/avatar.png',
+          },
+          'images': {
+            for (final (name, body) in [
+              ('rofl', '🤣'),
+              ('sad', '😢'),
+              ('joy', '😂'),
+              ('described', 'Laughing 😂'),
+            ])
+              name: {'url': 'mxc://example.org/$name', 'body': body},
+          },
+        },
+      ),
+    },
+  };
+}
+
 Future<void> _mountPicker(
   WidgetTester tester,
   Room room, {
@@ -263,4 +293,26 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('searching an emoji shows exact then related stickers', (
+    tester,
+  ) async {
+    await _mountPicker(tester, _EmojiRoom());
+    await tester.enterText(find.byType(TextField), '😂');
+    await tester.pumpAndSettle();
+    final shown = [
+      for (final image in tester.widgetList<MxcImage>(
+        find.byWidgetPredicate(
+          (widget) => widget is MxcImage && !widget.isThumbnail,
+        ),
+      ))
+        image.uri.toString(),
+    ];
+    expect(shown, [
+      'mxc://example.org/joy',
+      'mxc://example.org/described',
+      'mxc://example.org/rofl',
+    ]);
+    expect(tester.takeException(), isNull);
+  });
 }
