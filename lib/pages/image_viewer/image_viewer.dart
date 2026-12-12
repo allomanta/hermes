@@ -60,6 +60,21 @@ class ImageViewerController extends State<ImageViewer> {
 
   late final List<Event> allEvents;
 
+  final zoomed = ValueNotifier<bool>(false);
+  final _zoom = <String, TransformationController>{};
+
+  TransformationController zoomFor(Event event) =>
+      _zoom[event.eventId] ??= TransformationController()
+        ..addListener(_updateZoomed);
+
+  void _updateZoomed() {
+    final current = allEvents.elementAtOrNull(_index);
+    zoomed.value =
+        (_zoom[current?.eventId]?.value.getMaxScaleOnAxis() ?? 1) > 1.01;
+  }
+
+  void onPageChanged(int _) => _updateZoomed();
+
   KeyEventResult onKeyEvent(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent || ModalRoute.of(context)?.isCurrent != true) {
       return KeyEventResult.ignored;
@@ -139,6 +154,10 @@ class ImageViewerController extends State<ImageViewer> {
   void dispose() {
     focusNode.dispose();
     pageController.dispose();
+    zoomed.dispose();
+    for (final zoom in _zoom.values) {
+      zoom.dispose();
+    }
     super.dispose();
   }
 

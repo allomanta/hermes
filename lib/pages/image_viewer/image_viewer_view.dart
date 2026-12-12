@@ -81,54 +81,63 @@ class ImageViewerView extends StatelessWidget {
             builder: (context, hovered) => Stack(
               children: [
                 PointersListener(
-                  builder: (context, moreThanOnePointer) => PageView.builder(
-                    physics: !moreThanOnePointer
-                        ? BouncingScrollPhysics()
-                        : NeverScrollableScrollPhysics(),
-                    scrollDirection: Axis.vertical,
-                    controller: controller.pageController,
-                    itemCount: controller.allEvents.length,
-                    itemBuilder: (context, i) {
-                      final event = controller.allEvents[i];
-                      switch (event.messageType) {
-                        case MessageTypes.Video:
-                          return Padding(
-                            padding: const EdgeInsets.only(top: 52.0),
-                            child: Center(
-                              child: GestureDetector(
-                                // Ignore taps to not go back here:
-                                onTap: () {},
-                                child: EventVideoPlayer(event),
-                              ),
-                            ),
-                          );
-                        case MessageTypes.Image:
-                        case MessageTypes.Sticker:
-                        default:
-                          return InteractiveViewer(
-                            minScale: 1.0,
-                            maxScale: 10.0,
-                            onInteractionEnd: controller.onInteractionEnds,
-                            child: Center(
-                              child: Hero(
-                                tag: event.eventId,
-                                child: GestureDetector(
-                                  // Ignore taps to not go back here:
-                                  onTap: () {},
-                                  child: MxcImage(
-                                    key: ValueKey(event.eventId),
-                                    event: event,
-                                    fit: BoxFit.contain,
-                                    isThumbnail: false,
-                                    animated: true,
+                  builder: (context, moreThanOnePointer) =>
+                      ValueListenableBuilder(
+                        valueListenable: controller.zoomed,
+                        builder: (context, zoomed, _) => PageView.builder(
+                          physics: !moreThanOnePointer && !zoomed
+                              ? BouncingScrollPhysics()
+                              : NeverScrollableScrollPhysics(),
+                          scrollDirection: Axis.vertical,
+                          controller: controller.pageController,
+                          onPageChanged: controller.onPageChanged,
+                          itemCount: controller.allEvents.length,
+                          itemBuilder: (context, i) {
+                            final event = controller.allEvents[i];
+                            switch (event.messageType) {
+                              case MessageTypes.Video:
+                                return Padding(
+                                  padding: const EdgeInsets.only(top: 52.0),
+                                  child: Center(
+                                    child: GestureDetector(
+                                      // Ignore taps to not go back here:
+                                      onTap: () {},
+                                      child: EventVideoPlayer(event),
+                                    ),
                                   ),
-                                ),
-                              ),
-                            ),
-                          );
-                      }
-                    },
-                  ),
+                                );
+                              case MessageTypes.Image:
+                              case MessageTypes.Sticker:
+                              default:
+                                return InteractiveViewer(
+                                  transformationController: controller.zoomFor(
+                                    event,
+                                  ),
+                                  minScale: 1.0,
+                                  maxScale: 10.0,
+                                  onInteractionEnd:
+                                      controller.onInteractionEnds,
+                                  child: Center(
+                                    child: Hero(
+                                      tag: event.eventId,
+                                      child: GestureDetector(
+                                        // Ignore taps to not go back here:
+                                        onTap: () {},
+                                        child: MxcImage(
+                                          key: ValueKey(event.eventId),
+                                          event: event,
+                                          fit: BoxFit.contain,
+                                          isThumbnail: false,
+                                          animated: true,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                );
+                            }
+                          },
+                        ),
+                      ),
                 ),
                 if (hovered)
                   Align(
