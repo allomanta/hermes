@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hermes/config/setting_keys.dart';
 import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/pages/chat/events/message.dart';
+import 'package:hermes/pages/chat/events/message_timestamp.dart';
 import 'package:hermes/widgets/interface_scale.dart';
 import 'package:hermes/widgets/matrix.dart';
 import 'package:material_ui/material_ui.dart';
@@ -45,6 +46,7 @@ Widget _message(
   Client client, {
   required _Allowed Function() allowedActions,
   void Function()? onEdit,
+  void Function()? onReply,
   void Function(Event)? onInfoTab,
   Map<String, Object?> content = const {
     'msgtype': MessageTypes.Text,
@@ -71,7 +73,7 @@ Widget _message(
     onSelect: (_) {},
     onInfoTab: onInfoTab ?? (_) {},
     scrollToEventId: (_) {},
-    onReply: () {},
+    onReply: onReply ?? () {},
     onForward: () {},
     onCopy: () {},
     onPin: () {},
@@ -301,6 +303,45 @@ void main() {
     tester.view.viewInsets = const FakeViewPadding(bottom: 900);
     await tester.pumpAndSettle();
     expect(menuBottom(tester), lessThanOrEqualTo(keyboardTop(tester)));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('swiping to reply moves the bubble but not the timestamp', (
+    tester,
+  ) async {
+    final client = await _client();
+    var replies = 0;
+    await tester.pumpWidget(
+      _app(
+        client,
+        Scaffold(
+          body: _message(
+            tester,
+            client,
+            onReply: () => replies++,
+            allowedActions: () => (pin: false, edit: false, redact: false),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final bubble = find.text('Hello');
+    final timestamp = find.byType(MessageTimestamp);
+    final bubbleStart = tester.getTopLeft(bubble);
+    final timestampStart = tester.getTopLeft(timestamp);
+
+    final gesture = await tester.startGesture(tester.getCenter(bubble));
+    for (var i = 0; i < 6; i++) {
+      await gesture.moveBy(const Offset(-10, 0));
+      await tester.pump();
+    }
+    expect(tester.getTopLeft(bubble).dx, lessThan(bubbleStart.dx - 20));
+    expect(tester.getTopLeft(timestamp), timestampStart);
+    await gesture.moveBy(const Offset(-60, 0));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(replies, 1);
+    expect(tester.getTopLeft(bubble), bubbleStart);
     expect(tester.takeException(), isNull);
   });
 }

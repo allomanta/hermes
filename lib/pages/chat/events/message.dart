@@ -346,203 +346,195 @@ class Message extends StatelessWidget {
     final eventStateTextColor = theme.colorScheme.onSurface;
 
     return Center(
-      child: ReplySwipe(
-        key: ValueKey(event.transactionId ?? event.eventId),
-        rightToLeft: AppSettings.swipeRightToLeftToReply.value,
-        onReply: onReply,
-        child: Container(
-          constraints: const BoxConstraints(
-            maxWidth: PantheonThemes.maxTimelineWidth,
-          ),
-          padding: EdgeInsets.only(
-            left: 8.0,
-            right: 8.0,
-            top: nextEventSameSender ? 1.0 : 8.0,
-            bottom: previousEventSameSender || previousEvent == null
-                ? 1.0
-                : 8.0,
-          ),
-          child: Column(
-            mainAxisSize: .min,
-            crossAxisAlignment: ownMessage ? .end : .start,
-            children: <Widget>[
-              if (displayDate)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8.0),
-                  child: Center(
-                    child: Material(
-                      borderRadius: BorderRadius.circular(
-                        AppConfig.borderRadius * 2,
+      child: Container(
+        constraints: const BoxConstraints(
+          maxWidth: PantheonThemes.maxTimelineWidth,
+        ),
+        padding: EdgeInsets.only(
+          left: 8.0,
+          right: 8.0,
+          top: nextEventSameSender ? 1.0 : 8.0,
+          bottom: previousEventSameSender || previousEvent == null ? 1.0 : 8.0,
+        ),
+        child: Column(
+          mainAxisSize: .min,
+          crossAxisAlignment: ownMessage ? .end : .start,
+          children: <Widget>[
+            if (displayDate)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8.0),
+                child: Center(
+                  child: Material(
+                    borderRadius: BorderRadius.circular(
+                      AppConfig.borderRadius * 2,
+                    ),
+                    color: theme.colorScheme.surface.withAlpha(128),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8.0,
+                        vertical: 2.0,
                       ),
-                      color: theme.colorScheme.surface.withAlpha(128),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8.0,
-                          vertical: 2.0,
+                      child: Text(
+                        event.originServerTs.localizedDate(
+                          context,
+                          alwaysShowYear: true,
                         ),
-                        child: Text(
-                          event.originServerTs.localizedDate(
-                            context,
-                            alwaysShowYear: true,
-                          ),
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: theme.colorScheme.secondary,
-                          ),
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: theme.colorScheme.secondary,
                         ),
                       ),
                     ),
                   ),
                 ),
-              Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Positioned(
-                    top: 0,
-                    bottom: 0,
-                    left: 0,
-                    right: 0,
-                    child: InkWell(
-                      hoverColor: longPressSelect ? Colors.transparent : null,
-                      enableFeedback: !selected,
-                      onLongPress: () => onSelect(event),
-                      onTapUp: longPressSelect
-                          ? (_) => onSelect(event)
-                          : (details) => _showContextMenu(
-                              context,
-                              details.globalPosition,
-                            ),
-                      onSecondaryTapUp: (details) =>
-                          _showContextMenu(context, details.globalPosition),
+              ),
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned(
+                  top: 0,
+                  bottom: 0,
+                  left: 0,
+                  right: 0,
+                  child: InkWell(
+                    hoverColor: longPressSelect ? Colors.transparent : null,
+                    enableFeedback: !selected,
+                    onLongPress: () => onSelect(event),
+                    onTapUp: longPressSelect
+                        ? (_) => onSelect(event)
+                        : (details) =>
+                              _showContextMenu(context, details.globalPosition),
+                    onSecondaryTapUp: (details) =>
+                        _showContextMenu(context, details.globalPosition),
+                    borderRadius: BorderRadius.circular(
+                      AppConfig.borderRadius / 2,
+                    ),
+                    child: Material(
                       borderRadius: BorderRadius.circular(
                         AppConfig.borderRadius / 2,
                       ),
-                      child: Material(
-                        borderRadius: BorderRadius.circular(
-                          AppConfig.borderRadius / 2,
-                        ),
-                        color: selected || highlightMarker
-                            ? theme.colorScheme.secondaryContainer.withAlpha(
-                                128,
-                              )
-                            : Colors.transparent,
-                      ),
+                      color: selected || highlightMarker
+                          ? theme.colorScheme.secondaryContainer.withAlpha(128)
+                          : Colors.transparent,
                     ),
                   ),
-                  Row(
-                    crossAxisAlignment: .start,
-                    mainAxisAlignment: rowMainAxisAlignment,
-                    children: [
-                      if (longPressSelect && !event.redacted)
-                        SizedBox(
-                          height: avatarSize,
-                          width: avatarSize,
-                          child: IconButton(
-                            padding: EdgeInsets.zero,
-                            tooltip: L10n.of(context).select,
-                            icon: Icon(
-                              selected
-                                  ? Icons.check_circle
-                                  : Icons.circle_outlined,
-                            ),
-                            onPressed: () => onSelect(event),
+                ),
+                Row(
+                  crossAxisAlignment: .start,
+                  mainAxisAlignment: rowMainAxisAlignment,
+                  children: [
+                    if (longPressSelect && !event.redacted)
+                      SizedBox(
+                        height: avatarSize,
+                        width: avatarSize,
+                        child: IconButton(
+                          padding: EdgeInsets.zero,
+                          tooltip: L10n.of(context).select,
+                          icon: Icon(
+                            selected
+                                ? Icons.check_circle
+                                : Icons.circle_outlined,
                           ),
-                        )
-                      else if (nextEventSameSender || ownMessage)
-                        SizedBox(width: avatarSize)
-                      else
-                        FutureBuilder<User?>(
-                          future: event.fetchSenderUser(),
-                          builder: (context, snapshot) {
-                            final user = snapshot.data ?? sender;
-                            return Avatar(
-                              mxContent: user.avatarUrl,
-                              name: user.calcDisplayname(),
-                              onTap: () => showMemberActionsPopupMenu(
-                                context: context,
-                                user: user,
-                                onMention: onMention,
-                              ),
-                              size: avatarSize,
-                              presenceUserId: user.stateKey,
-                              presenceBackgroundColor: wallpaperMode
-                                  ? Colors.transparent
-                                  : null,
-                            );
-                          },
+                          onPressed: () => onSelect(event),
                         ),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: .start,
-                          mainAxisSize: .min,
-                          children: [
-                            Padding(
-                              padding: EdgeInsets.only(left: 8.0),
-                              child: Row(
-                                mainAxisAlignment: ownMessage ? .end : .start,
-                                children: [
-                                  if (sender.powerLevel.role !=
-                                          PowerLevelRole.user &&
-                                      !nextEventSameSender &&
-                                      !ownMessage &&
-                                      !event.room.isDirectChat)
-                                    Padding(
-                                      padding: const EdgeInsets.only(
-                                        right: 2.0,
-                                      ),
-                                      child: Icon(
-                                        sender.powerLevel.role ==
-                                                PowerLevelRole.moderator
-                                            ? Icons.add_moderator_outlined
-                                            : Icons.admin_panel_settings,
-                                        size: 14,
-                                        color: theme
-                                            .colorScheme
-                                            .onPrimaryContainer,
-                                      ),
-                                    ),
-                                  if ((!nextEventSameSender) && !ownMessage)
-                                    FutureBuilder<User?>(
-                                      future: event.fetchSenderUser(),
-                                      builder: (context, snapshot) {
-                                        final displayname =
-                                            snapshot.data?.calcDisplayname() ??
-                                            sender.calcDisplayname();
-                                        return ConstrainedBox(
-                                          constraints: BoxConstraints(
-                                            maxWidth: 200,
-                                          ),
-                                          child: Text(
-                                            displayname,
-                                            style: TextStyle(
-                                              fontWeight: FontWeight.bold,
-                                              color: event.room.isDirectChat
-                                                  ? Colors.transparent
-                                                  : (theme.brightness ==
-                                                            Brightness.light
-                                                        ? displayname
-                                                              .colorScheme
-                                                              .primary
-                                                        : displayname
-                                                              .colorScheme
-                                                              .primaryContainer),
-                                              fontSize: 11,
-                                              shadows: event.room.isDirectChat
-                                                  ? null
-                                                  : wallpaperTextShadow,
-                                            ),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        );
-                                      },
-                                    ),
-                                ],
-                              ),
+                      )
+                    else if (nextEventSameSender || ownMessage)
+                      SizedBox(width: avatarSize)
+                    else
+                      FutureBuilder<User?>(
+                        future: event.fetchSenderUser(),
+                        builder: (context, snapshot) {
+                          final user = snapshot.data ?? sender;
+                          return Avatar(
+                            mxContent: user.avatarUrl,
+                            name: user.calcDisplayname(),
+                            onTap: () => showMemberActionsPopupMenu(
+                              context: context,
+                              user: user,
+                              onMention: onMention,
                             ),
+                            size: avatarSize,
+                            presenceUserId: user.stateKey,
+                            presenceBackgroundColor: wallpaperMode
+                                ? Colors.transparent
+                                : null,
+                          );
+                        },
+                      ),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: .start,
+                        mainAxisSize: .min,
+                        children: [
+                          Padding(
+                            padding: EdgeInsets.only(left: 8.0),
+                            child: Row(
+                              mainAxisAlignment: ownMessage ? .end : .start,
+                              children: [
+                                if (sender.powerLevel.role !=
+                                        PowerLevelRole.user &&
+                                    !nextEventSameSender &&
+                                    !ownMessage &&
+                                    !event.room.isDirectChat)
+                                  Padding(
+                                    padding: const EdgeInsets.only(right: 2.0),
+                                    child: Icon(
+                                      sender.powerLevel.role ==
+                                              PowerLevelRole.moderator
+                                          ? Icons.add_moderator_outlined
+                                          : Icons.admin_panel_settings,
+                                      size: 14,
+                                      color:
+                                          theme.colorScheme.onPrimaryContainer,
+                                    ),
+                                  ),
+                                if ((!nextEventSameSender) && !ownMessage)
+                                  FutureBuilder<User?>(
+                                    future: event.fetchSenderUser(),
+                                    builder: (context, snapshot) {
+                                      final displayname =
+                                          snapshot.data?.calcDisplayname() ??
+                                          sender.calcDisplayname();
+                                      return ConstrainedBox(
+                                        constraints: BoxConstraints(
+                                          maxWidth: 200,
+                                        ),
+                                        child: Text(
+                                          displayname,
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                            color: event.room.isDirectChat
+                                                ? Colors.transparent
+                                                : (theme.brightness ==
+                                                          Brightness.light
+                                                      ? displayname
+                                                            .colorScheme
+                                                            .primary
+                                                      : displayname
+                                                            .colorScheme
+                                                            .primaryContainer),
+                                            fontSize: 11,
+                                            shadows: event.room.isDirectChat
+                                                ? null
+                                                : wallpaperTextShadow,
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      );
+                                    },
+                                  ),
+                              ],
+                            ),
+                          ),
 
-                            Container(
+                          ReplySwipe(
+                            key: ValueKey(event.transactionId ?? event.eventId),
+                            rightToLeft:
+                                AppSettings.swipeRightToLeftToReply.value,
+                            onReply: onReply,
+                            child: Container(
                               alignment: alignment,
                               padding: const EdgeInsets.only(left: 8),
                               child: GestureDetector(
@@ -714,396 +706,396 @@ class Message extends StatelessWidget {
                                 ),
                               ),
                             ),
+                          ),
 
-                            AnimatedSize(
-                              duration: PantheonThemes.animationDuration,
-                              curve: PantheonThemes.animationCurve,
-                              alignment: Alignment.bottomCenter,
-                              child: !hasReactions
-                                  ? const SizedBox.shrink()
-                                  : Container(
-                                      alignment: ownMessage
-                                          ? Alignment.centerRight
-                                          : Alignment.centerLeft,
-                                      padding: EdgeInsets.only(
-                                        top: 1.0,
-                                        left: 8.0,
-                                        right: ownMessage ? 0 : 12.0,
-                                      ),
-                                      child: MessageReactions(event, timeline),
+                          AnimatedSize(
+                            duration: PantheonThemes.animationDuration,
+                            curve: PantheonThemes.animationCurve,
+                            alignment: Alignment.bottomCenter,
+                            child: !hasReactions
+                                ? const SizedBox.shrink()
+                                : Container(
+                                    alignment: ownMessage
+                                        ? Alignment.centerRight
+                                        : Alignment.centerLeft,
+                                    padding: EdgeInsets.only(
+                                      top: 1.0,
+                                      left: 8.0,
+                                      right: ownMessage ? 0 : 12.0,
                                     ),
-                            ),
-                            Row(
-                              mainAxisAlignment: ownMessage ? .end : .start,
-                              children: [
-                                const SizedBox(width: 8),
-                                if (event.status.isSent &&
-                                    (!previousEventSameSender || selected))
-                                  MessageTimestamp(
-                                    event: event,
-                                    timeline: timeline,
-                                    detailed: selected,
+                                    child: MessageReactions(event, timeline),
+                                  ),
+                          ),
+                          Row(
+                            mainAxisAlignment: ownMessage ? .end : .start,
+                            children: [
+                              const SizedBox(width: 8),
+                              if (event.status.isSent &&
+                                  (!previousEventSameSender || selected))
+                                MessageTimestamp(
+                                  event: event,
+                                  timeline: timeline,
+                                  detailed: selected,
+                                  color: eventStateTextColor,
+                                  shadows: wallpaperTextShadow,
+                                ),
+                              if (isEdited) ...[
+                                Text(' ', style: TextStyle(fontSize: 11)),
+                                Text(
+                                  L10n.of(context).edited,
+                                  style: TextStyle(
                                     color: eventStateTextColor,
+                                    fontSize: 11,
                                     shadows: wallpaperTextShadow,
                                   ),
-                                if (isEdited) ...[
-                                  Text(' ', style: TextStyle(fontSize: 11)),
-                                  Text(
-                                    L10n.of(context).edited,
-                                    style: TextStyle(
-                                      color: eventStateTextColor,
-                                      fontSize: 11,
-                                      shadows: wallpaperTextShadow,
-                                    ),
-                                  ),
-                                ],
-                                if (event.status == EventStatus.error) ...[
-                                  Text(' ', style: TextStyle(fontSize: 11)),
-                                  Text(
-                                    L10n.of(context).couldNotBeSent,
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: theme.colorScheme.error,
-                                      shadows: wallpaperTextShadow,
-                                    ),
-                                  ),
-                                  Text(' ', style: TextStyle(fontSize: 11)),
-                                  Icon(
-                                    Icons.error_outlined,
-                                    size: 14,
+                                ),
+                              ],
+                              if (event.status == EventStatus.error) ...[
+                                Text(' ', style: TextStyle(fontSize: 11)),
+                                Text(
+                                  L10n.of(context).couldNotBeSent,
+                                  style: TextStyle(
+                                    fontSize: 11,
                                     color: theme.colorScheme.error,
                                     shadows: wallpaperTextShadow,
                                   ),
-                                ],
-                                if (event.status == EventStatus.sending &&
-                                    (!previousEventSameSender || selected)) ...[
-                                  Text(
-                                    switch (event.fileSendingStatus) {
-                                      null => L10n.of(context).sending,
-                                      FileSendingStatus.generatingThumbnail =>
-                                        L10n.of(context).generatingThumbnail,
-                                      FileSendingStatus.encrypting => L10n.of(
-                                        context,
-                                      ).encrypting,
-                                      FileSendingStatus.uploading => L10n.of(
-                                        context,
-                                      ).uploading,
-                                    },
-                                    style: TextStyle(
-                                      color: eventStateTextColor,
-                                      fontSize: 11,
-                                      shadows: wallpaperTextShadow,
-                                    ),
-                                  ),
-                                  Text(' ', style: TextStyle(fontSize: 11)),
-                                  SizedBox.square(
-                                    dimension: 11,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 1,
-                                    ),
-                                  ),
-                                ],
+                                ),
+                                Text(' ', style: TextStyle(fontSize: 11)),
+                                Icon(
+                                  Icons.error_outlined,
+                                  size: 14,
+                                  color: theme.colorScheme.error,
+                                  shadows: wallpaperTextShadow,
+                                ),
                               ],
-                            ),
-                            Align(
-                              alignment: ownMessage
-                                  ? Alignment.bottomRight
-                                  : Alignment.bottomLeft,
-                              child: AnimatedSize(
-                                duration: PantheonThemes.animationDuration,
-                                curve: PantheonThemes.animationCurve,
-                                child: showReactionPicker
-                                    ? Padding(
-                                        padding: const EdgeInsets.all(4.0),
-                                        child: Material(
-                                          elevation: 4,
-                                          borderRadius: BorderRadius.circular(
-                                            AppConfig.borderRadius,
-                                          ),
-                                          shadowColor: theme.colorScheme.surface
-                                              .withAlpha(128),
-                                          child: SingleChildScrollView(
-                                            scrollDirection: Axis.horizontal,
-                                            child: Row(
-                                              mainAxisSize: .min,
-                                              children: [
-                                                ...AppConfig.defaultReactions.map(
-                                                  (emoji) => IconButton(
-                                                    padding: EdgeInsets.zero,
-                                                    icon: Center(
-                                                      child: Opacity(
-                                                        opacity:
-                                                            sentReactions
-                                                                .contains(emoji)
-                                                            ? 0.33
-                                                            : 1,
-                                                        child: Text(
-                                                          emoji,
-                                                          style:
-                                                              const TextStyle(
-                                                                fontSize: 20,
-                                                              ),
-                                                          textAlign:
-                                                              TextAlign.center,
+                              if (event.status == EventStatus.sending &&
+                                  (!previousEventSameSender || selected)) ...[
+                                Text(
+                                  switch (event.fileSendingStatus) {
+                                    null => L10n.of(context).sending,
+                                    FileSendingStatus.generatingThumbnail =>
+                                      L10n.of(context).generatingThumbnail,
+                                    FileSendingStatus.encrypting => L10n.of(
+                                      context,
+                                    ).encrypting,
+                                    FileSendingStatus.uploading => L10n.of(
+                                      context,
+                                    ).uploading,
+                                  },
+                                  style: TextStyle(
+                                    color: eventStateTextColor,
+                                    fontSize: 11,
+                                    shadows: wallpaperTextShadow,
+                                  ),
+                                ),
+                                Text(' ', style: TextStyle(fontSize: 11)),
+                                SizedBox.square(
+                                  dimension: 11,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 1,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                          Align(
+                            alignment: ownMessage
+                                ? Alignment.bottomRight
+                                : Alignment.bottomLeft,
+                            child: AnimatedSize(
+                              duration: PantheonThemes.animationDuration,
+                              curve: PantheonThemes.animationCurve,
+                              child: showReactionPicker
+                                  ? Padding(
+                                      padding: const EdgeInsets.all(4.0),
+                                      child: Material(
+                                        elevation: 4,
+                                        borderRadius: BorderRadius.circular(
+                                          AppConfig.borderRadius,
+                                        ),
+                                        shadowColor: theme.colorScheme.surface
+                                            .withAlpha(128),
+                                        child: SingleChildScrollView(
+                                          scrollDirection: Axis.horizontal,
+                                          child: Row(
+                                            mainAxisSize: .min,
+                                            children: [
+                                              ...AppConfig.defaultReactions.map(
+                                                (emoji) => IconButton(
+                                                  padding: EdgeInsets.zero,
+                                                  icon: Center(
+                                                    child: Opacity(
+                                                      opacity:
+                                                          sentReactions
+                                                              .contains(emoji)
+                                                          ? 0.33
+                                                          : 1,
+                                                      child: Text(
+                                                        emoji,
+                                                        style: const TextStyle(
+                                                          fontSize: 20,
                                                         ),
+                                                        textAlign:
+                                                            TextAlign.center,
                                                       ),
                                                     ),
-                                                    onPressed:
-                                                        sentReactions.contains(
-                                                          emoji,
-                                                        )
-                                                        ? null
-                                                        : () {
-                                                            onSelect(event);
-                                                            event.room
-                                                                .sendReaction(
-                                                                  event.eventId,
-                                                                  emoji,
-                                                                );
-                                                          },
                                                   ),
+                                                  onPressed:
+                                                      sentReactions.contains(
+                                                        emoji,
+                                                      )
+                                                      ? null
+                                                      : () {
+                                                          onSelect(event);
+                                                          event.room
+                                                              .sendReaction(
+                                                                event.eventId,
+                                                                emoji,
+                                                              );
+                                                        },
                                                 ),
-                                                IconButton(
-                                                  icon: const Icon(
-                                                    Icons.add_reaction_outlined,
-                                                  ),
-                                                  tooltip: L10n.of(
-                                                    context,
-                                                  ).customReaction,
-                                                  onPressed: () async {
-                                                    final emoji = await showAdaptiveBottomSheet<String>(
-                                                      context: context,
-                                                      builder: (context) => Scaffold(
-                                                        appBar: AppBar(
-                                                          title: Text(
-                                                            L10n.of(
-                                                              context,
-                                                            ).customReaction,
-                                                          ),
-                                                          leading: CloseButton(
-                                                            onPressed: () =>
-                                                                Navigator.of(
-                                                                  context,
-                                                                ).pop(null),
-                                                          ),
+                                              ),
+                                              IconButton(
+                                                icon: const Icon(
+                                                  Icons.add_reaction_outlined,
+                                                ),
+                                                tooltip: L10n.of(
+                                                  context,
+                                                ).customReaction,
+                                                onPressed: () async {
+                                                  final emoji = await showAdaptiveBottomSheet<String>(
+                                                    context: context,
+                                                    builder: (context) => Scaffold(
+                                                      appBar: AppBar(
+                                                        title: Text(
+                                                          L10n.of(
+                                                            context,
+                                                          ).customReaction,
                                                         ),
-                                                        body: SizedBox(
-                                                          height:
-                                                              double.infinity,
-                                                          child: DefaultTabController(
-                                                            length: 2,
-                                                            child: Column(
-                                                              children: [
-                                                                TabBar(
-                                                                  tabs: [
-                                                                    Tab(
-                                                                      text: L10n.of(
-                                                                        context,
-                                                                      ).emojis,
+                                                        leading: CloseButton(
+                                                          onPressed: () =>
+                                                              Navigator.of(
+                                                                context,
+                                                              ).pop(null),
+                                                        ),
+                                                      ),
+                                                      body: SizedBox(
+                                                        height: double.infinity,
+                                                        child: DefaultTabController(
+                                                          length: 2,
+                                                          child: Column(
+                                                            children: [
+                                                              TabBar(
+                                                                tabs: [
+                                                                  Tab(
+                                                                    text: L10n.of(
+                                                                      context,
+                                                                    ).emojis,
+                                                                  ),
+                                                                  Tab(
+                                                                    text: L10n.of(
+                                                                      context,
+                                                                    ).stickers,
+                                                                  ),
+                                                                ],
+                                                              ),
+                                                              Expanded(
+                                                                child: TabBarView(
+                                                                  children: [
+                                                                    EmojiPicker(
+                                                                      onEmojiSelected: (_, emoji) =>
+                                                                          Navigator.of(
+                                                                            context,
+                                                                          ).pop(
+                                                                            emoji.emoji,
+                                                                          ),
+                                                                      config: Config(
+                                                                        locale: Localizations.localeOf(
+                                                                          context,
+                                                                        ),
+                                                                        emojiViewConfig: const EmojiViewConfig(
+                                                                          backgroundColor:
+                                                                              Colors.transparent,
+                                                                        ),
+                                                                        bottomActionBarConfig: const BottomActionBarConfig(
+                                                                          enabled:
+                                                                              false,
+                                                                        ),
+                                                                        searchViewConfig: SearchViewConfig(
+                                                                          customSearchView:
+                                                                              EmojiSearchView.new,
+                                                                          backgroundColor: theme
+                                                                              .colorScheme
+                                                                              .surface,
+                                                                          buttonIconColor: theme
+                                                                              .colorScheme
+                                                                              .primary,
+                                                                          hintText: L10n.of(
+                                                                            context,
+                                                                          ).search,
+                                                                        ),
+                                                                        categoryViewConfig: CategoryViewConfig(
+                                                                          extraTab:
+                                                                              CategoryExtraTab.SEARCH,
+                                                                          initCategory:
+                                                                              Category.SMILEYS,
+                                                                          backspaceColor: theme
+                                                                              .colorScheme
+                                                                              .primary,
+                                                                          iconColor: theme
+                                                                              .colorScheme
+                                                                              .primary
+                                                                              .withAlpha(
+                                                                                128,
+                                                                              ),
+                                                                          iconColorSelected: theme
+                                                                              .colorScheme
+                                                                              .primary,
+                                                                          indicatorColor: theme
+                                                                              .colorScheme
+                                                                              .primary,
+                                                                          backgroundColor: theme
+                                                                              .colorScheme
+                                                                              .surface,
+                                                                        ),
+                                                                        skinToneConfig: SkinToneConfig(
+                                                                          dialogBackgroundColor: Color.lerp(
+                                                                            theme.colorScheme.surface,
+                                                                            theme.colorScheme.primaryContainer,
+                                                                            0.75,
+                                                                          )!,
+                                                                          indicatorColor: theme
+                                                                              .colorScheme
+                                                                              .onSurface,
+                                                                        ),
+                                                                      ),
                                                                     ),
-                                                                    Tab(
-                                                                      text: L10n.of(
-                                                                        context,
-                                                                      ).stickers,
+                                                                    StickerPickerDialog(
+                                                                      room: event
+                                                                          .room,
+                                                                      usage: ImagePackUsage
+                                                                          .emoticon,
+                                                                      onSelected: (sticker) =>
+                                                                          Navigator.of(
+                                                                            context,
+                                                                          ).pop(
+                                                                            sticker.url.toString(),
+                                                                          ),
                                                                     ),
                                                                   ],
                                                                 ),
-                                                                Expanded(
-                                                                  child: TabBarView(
-                                                                    children: [
-                                                                      EmojiPicker(
-                                                                        onEmojiSelected:
-                                                                            (
-                                                                              _,
-                                                                              emoji,
-                                                                            ) =>
-                                                                                Navigator.of(
-                                                                                  context,
-                                                                                ).pop(
-                                                                                  emoji.emoji,
-                                                                                ),
-                                                                        config: Config(
-                                                                          locale: Localizations.localeOf(
-                                                                            context,
-                                                                          ),
-                                                                          emojiViewConfig: const EmojiViewConfig(
-                                                                            backgroundColor:
-                                                                                Colors.transparent,
-                                                                          ),
-                                                                          bottomActionBarConfig: const BottomActionBarConfig(
-                                                                            enabled:
-                                                                                false,
-                                                                          ),
-                                                                          searchViewConfig: SearchViewConfig(
-                                                                            customSearchView:
-                                                                                EmojiSearchView.new,
-                                                                            backgroundColor:
-                                                                                theme.colorScheme.surface,
-                                                                            buttonIconColor:
-                                                                                theme.colorScheme.primary,
-                                                                            hintText: L10n.of(
-                                                                              context,
-                                                                            ).search,
-                                                                          ),
-                                                                          categoryViewConfig: CategoryViewConfig(
-                                                                            extraTab:
-                                                                                CategoryExtraTab.SEARCH,
-                                                                            initCategory:
-                                                                                Category.SMILEYS,
-                                                                            backspaceColor:
-                                                                                theme.colorScheme.primary,
-                                                                            iconColor: theme.colorScheme.primary.withAlpha(
-                                                                              128,
-                                                                            ),
-                                                                            iconColorSelected:
-                                                                                theme.colorScheme.primary,
-                                                                            indicatorColor:
-                                                                                theme.colorScheme.primary,
-                                                                            backgroundColor:
-                                                                                theme.colorScheme.surface,
-                                                                          ),
-                                                                          skinToneConfig: SkinToneConfig(
-                                                                            dialogBackgroundColor: Color.lerp(
-                                                                              theme.colorScheme.surface,
-                                                                              theme.colorScheme.primaryContainer,
-                                                                              0.75,
-                                                                            )!,
-                                                                            indicatorColor:
-                                                                                theme.colorScheme.onSurface,
-                                                                          ),
-                                                                        ),
-                                                                      ),
-                                                                      StickerPickerDialog(
-                                                                        room: event
-                                                                            .room,
-                                                                        usage: ImagePackUsage
-                                                                            .emoticon,
-                                                                        onSelected:
-                                                                            (
-                                                                              sticker,
-                                                                            ) =>
-                                                                                Navigator.of(
-                                                                                  context,
-                                                                                ).pop(
-                                                                                  sticker.url.toString(),
-                                                                                ),
-                                                                      ),
-                                                                    ],
-                                                                  ),
-                                                                ),
-                                                              ],
-                                                            ),
+                                                              ),
+                                                            ],
                                                           ),
                                                         ),
                                                       ),
-                                                    );
-                                                    if (emoji == null) {
-                                                      return;
-                                                    }
-                                                    if (sentReactions.contains(
-                                                      emoji,
-                                                    )) {
-                                                      return;
-                                                    }
-                                                    onSelect(event);
+                                                    ),
+                                                  );
+                                                  if (emoji == null) {
+                                                    return;
+                                                  }
+                                                  if (sentReactions.contains(
+                                                    emoji,
+                                                  )) {
+                                                    return;
+                                                  }
+                                                  onSelect(event);
 
-                                                    await event.room
-                                                        .sendReaction(
-                                                          event.eventId,
-                                                          emoji,
-                                                        );
-                                                  },
-                                                ),
-                                              ],
-                                            ),
+                                                  await event.room.sendReaction(
+                                                    event.eventId,
+                                                    emoji,
+                                                  );
+                                                },
+                                              ),
+                                            ],
                                           ),
                                         ),
-                                      )
-                                    : const SizedBox.shrink(),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-              if (enterThread != null)
-                AnimatedSize(
-                  duration: PantheonThemes.animationDuration,
-                  curve: PantheonThemes.animationCurve,
-                  alignment: Alignment.bottomCenter,
-                  child: threadChildren.isEmpty
-                      ? const SizedBox.shrink()
-                      : Padding(
-                          padding: const EdgeInsets.only(
-                            top: 2.0,
-                            bottom: 8.0,
-                            left: avatarSize + 8,
-                          ),
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(
-                              maxWidth: PantheonThemes.columnWidth * 1.5,
-                            ),
-                            child: TextButton.icon(
-                              style: TextButton.styleFrom(
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(4),
-                                ),
-                                foregroundColor:
-                                    theme.colorScheme.onSecondaryContainer,
-                                backgroundColor:
-                                    theme.colorScheme.secondaryContainer,
-                              ),
-                              onPressed: () => enterThread(event.eventId),
-                              icon: const Icon(Icons.message),
-                              label: Text(
-                                '${L10n.of(context).countReplies(threadChildren.length)} | ${L10n.of(context).senderMessage(threadChildren.first.senderId == event.room.client.userID ? L10n.of(context).you : threadChildren.first.senderFromMemoryOrFallback.calcDisplayname(), threadChildren.first.calcLocalizedBody(MatrixLocals(L10n.of(context))))}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
+                                      ),
+                                    )
+                                  : const SizedBox.shrink(),
                             ),
                           ),
-                        ),
-                ),
-              if (displayReadMarker)
-                Row(
-                  children: [
-                    Expanded(
-                      child: Divider(
-                        color: theme.colorScheme.surfaceContainerHighest,
-                      ),
-                    ),
-                    Container(
-                      margin: const EdgeInsets.symmetric(
-                        horizontal: 4,
-                        vertical: 16.0,
-                      ),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(
-                          AppConfig.borderRadius / 3,
-                        ),
-                        color: theme.colorScheme.surface.withAlpha(128),
-                      ),
-                      child: Text(
-                        L10n.of(context).readUpToHere,
-                        style: TextStyle(fontSize: 11),
-                      ),
-                    ),
-                    Expanded(
-                      child: Divider(
-                        color: theme.colorScheme.surfaceContainerHighest,
+                        ],
                       ),
                     ),
                   ],
                 ),
-            ],
-          ),
+              ],
+            ),
+            if (enterThread != null)
+              AnimatedSize(
+                duration: PantheonThemes.animationDuration,
+                curve: PantheonThemes.animationCurve,
+                alignment: Alignment.bottomCenter,
+                child: threadChildren.isEmpty
+                    ? const SizedBox.shrink()
+                    : Padding(
+                        padding: const EdgeInsets.only(
+                          top: 2.0,
+                          bottom: 8.0,
+                          left: avatarSize + 8,
+                        ),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            maxWidth: PantheonThemes.columnWidth * 1.5,
+                          ),
+                          child: TextButton.icon(
+                            style: TextButton.styleFrom(
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              foregroundColor:
+                                  theme.colorScheme.onSecondaryContainer,
+                              backgroundColor:
+                                  theme.colorScheme.secondaryContainer,
+                            ),
+                            onPressed: () => enterThread(event.eventId),
+                            icon: const Icon(Icons.message),
+                            label: Text(
+                              '${L10n.of(context).countReplies(threadChildren.length)} | ${L10n.of(context).senderMessage(threadChildren.first.senderId == event.room.client.userID ? L10n.of(context).you : threadChildren.first.senderFromMemoryOrFallback.calcDisplayname(), threadChildren.first.calcLocalizedBody(MatrixLocals(L10n.of(context))))}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ),
+                      ),
+              ),
+            if (displayReadMarker)
+              Row(
+                children: [
+                  Expanded(
+                    child: Divider(
+                      color: theme.colorScheme.surfaceContainerHighest,
+                    ),
+                  ),
+                  Container(
+                    margin: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 16.0,
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(
+                        AppConfig.borderRadius / 3,
+                      ),
+                      color: theme.colorScheme.surface.withAlpha(128),
+                    ),
+                    child: Text(
+                      L10n.of(context).readUpToHere,
+                      style: TextStyle(fontSize: 11),
+                    ),
+                  ),
+                  Expanded(
+                    child: Divider(
+                      color: theme.colorScheme.surfaceContainerHighest,
+                    ),
+                  ),
+                ],
+              ),
+          ],
         ),
       ),
     );
