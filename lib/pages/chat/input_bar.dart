@@ -11,6 +11,7 @@ import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/pages/chat/trust_user_key_dialog.dart';
 import 'package:hermes/utils/markdown_context_builder.dart';
 import 'package:hermes/utils/platform_infos.dart';
+import 'package:hermes/utils/sticker_names.dart';
 import 'package:hermes/widgets/mxc_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -40,6 +41,7 @@ class InputBar extends StatelessWidget {
   final TextStyle? style;
   final ScrollPhysics? scrollPhysics;
   final OptionsViewOpenDirection optionsViewOpenDirection;
+  final ValueChanged<ImagePackImageContent>? onStickerSelected;
 
   const InputBar({
     required this.room,
@@ -60,8 +62,31 @@ class InputBar extends StatelessWidget {
     this.style,
     this.scrollPhysics,
     this.optionsViewOpenDirection = OptionsViewOpenDirection.up,
+    this.onStickerSelected,
     super.key,
   });
+
+  List<Map<String, String?>> _stickerSuggestions(String text) {
+    if (onStickerSelected == null) return const [];
+    final emojis = text.trim().characters;
+    if (emojis.length != 1) return const [];
+    final code = emojiShortcode(emojis.single);
+    if (code == null) return const [];
+    return [
+      for (final pack in room.getImagePacks(ImagePackUsage.sticker).entries)
+        for (final image in pack.value.images.entries)
+          if (stickerEmojis(
+                image.value.body,
+              )?.any((emoji) => emojiShortcode(emoji) == code) ??
+              false)
+            {
+              'type': 'sticker',
+              'pack': pack.key,
+              'name': image.key,
+              'mxc': image.value.url.toString(),
+            },
+    ];
+  }
 
   List<Map<String, String?>> getSuggestions(TextEditingValue text) {
     if (text.selection.baseOffset != text.selection.extentOffset ||
@@ -71,6 +96,11 @@ class InputBar extends StatelessWidget {
     final searchText = text.text.substring(0, text.selection.baseOffset);
     final ret = <Map<String, String?>>[];
     const maxResults = 30;
+
+    if (searchText == text.text) {
+      final stickers = _stickerSuggestions(searchText);
+      if (stickers.isNotEmpty) return stickers.take(maxResults).toList();
+    }
 
     final commandMatch = RegExp(r'^/(\w*)$').firstMatch(searchText);
     if (commandMatch != null) {
@@ -330,6 +360,7 @@ class InputBar extends StatelessWidget {
   }
 
   String insertSuggestion(Map<String, String?> suggestion) {
+    if (suggestion['type'] == 'sticker') return '';
     // baseOffset is -1 when there is no valid selection.
     final cursor = controller!.selection.baseOffset < 0
         ? controller!.text.length
@@ -477,8 +508,21 @@ class InputBar extends StatelessWidget {
           textCapitalization: TextCapitalization.sentences,
         ),
       ),
+      onSelected: (suggestion) {
+        if (suggestion['type'] != 'sticker') return;
+        final sticker = room
+            .getImagePacks(ImagePackUsage.sticker)[suggestion['pack']]
+            ?.images[suggestion['name']];
+        if (sticker != null) onStickerSelected?.call(sticker);
+      },
       optionsViewBuilder: (c, onSelected, s) {
         final suggestions = s.toList();
+        if (suggestions.firstOrNull?['type'] == 'sticker') {
+          return _StickerSuggestions(
+            suggestions: suggestions,
+            onSelected: onSelected,
+          );
+        }
         return Material(
           elevation: theme.appBarTheme.scrolledUnderElevation ?? 4,
           shadowColor: theme.appBarTheme.shadowColor,
@@ -499,6 +543,56 @@ class InputBar extends StatelessWidget {
       },
       displayStringForOption: insertSuggestion,
       optionsViewOpenDirection: optionsViewOpenDirection,
+    );
+  }
+}
+
+class _StickerSuggestions extends StatelessWidget {
+  const _StickerSuggestions({
+    required this.suggestions,
+    required this.onSelected,
+  });
+
+  final List<Map<String, String?>> suggestions;
+  final void Function(Map<String, String?>) onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    const size = 72.0;
+    return Material(
+      elevation: theme.appBarTheme.scrolledUnderElevation ?? 4,
+      shadowColor: theme.appBarTheme.shadowColor,
+      borderRadius: BorderRadius.circular(AppConfig.borderRadius),
+      clipBehavior: Clip.hardEdge,
+      child: SizedBox(
+        height: size + 16,
+        child: ListView.builder(
+          key: const Key('sticker_suggestions'),
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.all(8),
+          itemCount: suggestions.length,
+          itemBuilder: (context, i) {
+            final suggestion = suggestions[i];
+            return Tooltip(
+              message: ':${suggestion['name']}:',
+              child: InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: () => onSelected(suggestion),
+                child: MxcImage(
+                  key: ValueKey('${suggestion['pack']}~${suggestion['name']}'),
+                  uri: Uri.tryParse(suggestion['mxc'] ?? ''),
+                  width: size,
+                  height: size,
+                  fit: BoxFit.contain,
+                  isThumbnail: true,
+                  animated: true,
+                ),
+              ),
+            );
+          },
+        ),
+      ),
     );
   }
 }

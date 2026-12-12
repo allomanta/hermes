@@ -1,0 +1,168 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hermes/config/setting_keys.dart';
+import 'package:hermes/l10n/l10n.dart';
+import 'package:hermes/pages/chat/input_bar.dart';
+import 'package:hermes/widgets/matrix.dart';
+import 'package:hermes/widgets/mxc_image.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:matrix/matrix.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+class _Matrix extends Fake with Diagnosticable implements MatrixState {
+  _Matrix(this.client);
+  @override
+  final Client client;
+}
+
+void main() {
+  late TextEditingController controller;
+  late List<ImagePackImageContent> sent;
+
+  Future<void> mount(WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await AppSettings.init(loadWebConfigFile: false);
+    final client = Client(
+      'suggestions test',
+      database: await MatrixSdkDatabase.init(
+        'suggestions test',
+        database: await databaseFactoryFfiNoIsolate.openDatabase(
+          inMemoryDatabasePath,
+        ),
+      ),
+    );
+    final room = Room(id: '!room:example.org', client: client);
+    void pack(String stateKey, List<String> usage, Map<String, Object> images) {
+      room.setState(
+        Event(
+          content: {
+            'pack': {'usage': usage},
+            'images': images,
+          },
+          type: 'im.ponies.room_emotes',
+          stateKey: stateKey,
+          eventId: '\$$stateKey',
+          senderId: '@alice:example.org',
+          originServerTs: DateTime(2026, 12, 12),
+          room: room,
+        ),
+      );
+    }
+
+    pack(
+      'cats',
+      ['sticker'],
+      {
+        'joy_cat-joy': {'url': 'mxc://example.org/cat', 'body': '😹😂'},
+        'joy': {'url': 'mxc://example.org/joy', 'body': '😂'},
+        'thumbsup': {'url': 'mxc://example.org/thumb', 'body': '👍'},
+        'waving': {'url': 'mxc://example.org/wave', 'body': 'Waving 😂'},
+      },
+    );
+    pack(
+      'emotes',
+      ['emoticon'],
+      {
+        'laugh': {'url': 'mxc://example.org/laugh', 'body': '😂'},
+      },
+    );
+
+    controller = TextEditingController();
+    addTearDown(controller.dispose);
+    final focusNode = FocusNode();
+    addTearDown(focusNode.dispose);
+    sent = [];
+    await tester.pumpWidget(
+      Provider<MatrixState>.value(
+        value: _Matrix(client),
+        child: MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.bottomCenter,
+              child: SizedBox(
+                width: 400,
+                child: InputBar(
+                  room: room,
+                  controller: controller,
+                  focusNode: focusNode,
+                  suggestionEmojis: const [],
+                  decoration: const InputDecoration(),
+                  autofocus: false,
+                  onSubmitted: (_) {},
+                  onChanged: (_) {},
+                  onStickerSelected: sent.add,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+
+  Future<void> type(WidgetTester tester, String text) async {
+    await tester.enterText(find.byType(TextField), text);
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+
+  List<String> shownStickers(WidgetTester tester) => [
+    for (final image in tester.widgetList<MxcImage>(
+      find.descendant(
+        of: find.byKey(const Key('sticker_suggestions')),
+        matching: find.byType(MxcImage),
+      ),
+    ))
+      image.uri.toString(),
+  ];
+
+  testWidgets('a lone emoji suggests the stickers tagged with it', (
+    tester,
+  ) async {
+    await mount(tester);
+    await type(tester, '😂');
+    expect(shownStickers(tester), [
+      'mxc://example.org/cat',
+      'mxc://example.org/joy',
+    ]);
+
+    await type(tester, '👍🏽');
+    expect(shownStickers(tester), ['mxc://example.org/thumb']);
+  });
+
+  testWidgets('choosing a sticker sends it and clears the input', (
+    tester,
+  ) async {
+    await mount(tester);
+    await type(tester, '😂');
+    await tester.tap(
+      find
+          .descendant(
+            of: find.byKey(const Key('sticker_suggestions')),
+            matching: find.byType(MxcImage),
+          )
+          .last,
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(sent.single.url.toString(), 'mxc://example.org/joy');
+    expect(controller.text, isEmpty);
+    expect(find.byKey(const Key('sticker_suggestions')), findsNothing);
+  });
+
+  testWidgets('other text gets no sticker suggestions', (tester) async {
+    await mount(tester);
+    for (final text in ['hi 😂', '😂😂', 'a', '🫨']) {
+      await type(tester, text);
+      expect(
+        find.byKey(const Key('sticker_suggestions')),
+        findsNothing,
+        reason: text,
+      );
+    }
+    expect(sent, isEmpty);
+  });
+}
