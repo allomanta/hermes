@@ -110,6 +110,9 @@ Added features on top of upstream that need to be maintained through any merges 
     - Clear the Activity's share intent after capture and ignore shares restored from recent-apps history
     - Keep SEND/SEND_MULTIPLE content URIs out of Flutter navigation
 - Restart stalled desktop sync after sleep or network loss [ec3867fab, 74398aa56, 2687eec6e]
+- Right clicking a message on desktop opens its menu instead of the text selection menu, unless text is selected [3d3618ae2]
+- The input's right click menu on desktop always offers formatting; without a selection it inserts the markers around the cursor [75170b961]
+- The files search tab opens PDFs the same way and shows sender thumbnails [f0187ced7]
 - Tapping a PDF on Android, iOS or macOS opens it in another app instead of saving it, and file messages show the sender's thumbnail when there is one [dd23461c8]
 - Double tap or double click an image in the media viewer to zoom in around that point, and again to zoom back out [3f28cb1fb]
 - A zoomed-in image in the media viewer no longer swipes to the previous or next media; zoom back out to swipe [61e4b5853]
