@@ -47,8 +47,27 @@ void main() {
         ),
       ),
     );
-    Room room(String id, String stateKey, String name, int images) {
+    Room room(
+      String id,
+      String stateKey,
+      String name,
+      int images, {
+      bool space = false,
+    }) {
       final room = Room(id: id, client: client);
+      if (space) {
+        room.setState(
+          Event(
+            content: {'type': 'm.space'},
+            type: EventTypes.RoomCreate,
+            stateKey: '',
+            eventId: '\$${id}create',
+            senderId: '@alice:example.org',
+            originServerTs: DateTime(2026, 12, 12),
+            room: room,
+          ),
+        );
+      }
       room.setState(
         Event(
           content: {
@@ -72,6 +91,7 @@ void main() {
 
     room('!a:example.org', '', 'Party', 2);
     room('!b:example.org', 'cats', 'Cats', 1);
+    room('!s:example.org', '', 'Space pack', 1, space: true);
     client.accountData[enabledEmotePacksType] = BasicEvent(
       type: enabledEmotePacksType,
       content: {
@@ -86,6 +106,7 @@ void main() {
         'rooms': {
           '!b:example.org': {'cats': {}},
           '!gone:example.org': {'': {}},
+          '!s:example.org': {'': {}},
         },
       },
     );
@@ -101,6 +122,11 @@ void main() {
     router = GoRouter(
       initialLocation: '/rooms/settings/chat/emotes',
       routes: [
+        GoRoute(
+          path: '/rooms',
+          builder: (_, state) =>
+              Text('space ${state.uri.queryParameters['spaceId']}'),
+        ),
         GoRoute(
           path: '/rooms/:roomid',
           builder: (_, state) => Text('chat ${state.pathParameters['roomid']}'),
@@ -159,7 +185,7 @@ void main() {
   ) async {
     await mount(tester);
     expect(find.text('1 image'), findsOneWidget);
-    expect(find.textContaining('· 1 image'), findsOneWidget);
+    expect(find.textContaining('· 1 image'), findsNWidgets(2));
     expect(find.textContaining('· 2 images'), findsOneWidget);
     expect(switchOf(tester, 'Party'), isTrue);
     expect(switchOf(tester, 'Cats'), isFalse);
@@ -181,6 +207,7 @@ void main() {
       '!gone:example.org',
       'Cats',
       'Party',
+      'Space pack',
     ]);
   });
 
@@ -242,5 +269,13 @@ void main() {
     await tester.tap(find.text('Open chat'));
     await settle(tester);
     expect(find.text('chat !b:example.org'), findsOneWidget);
+
+    router.go('/rooms/settings/chat/emotes');
+    await settle(tester);
+    await openMenu('Space pack');
+    expect(find.text('Open chat'), findsNothing);
+    await tester.tap(find.text('Open space'));
+    await settle(tester);
+    expect(find.text('space !s:example.org'), findsOneWidget);
   });
 }

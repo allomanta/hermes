@@ -175,7 +175,11 @@ class _PackTile extends StatelessWidget {
           ),
           PopupMenuButton<_PackAction>(
             onSelected: (action) => switch (action) {
-              _PackAction.openChat => context.go('/rooms/${pack.ref.roomId}'),
+              _PackAction.openChat => context.go(
+                room?.isSpace == true
+                    ? '/rooms?spaceId=${pack.ref.roomId}'
+                    : '/rooms/${pack.ref.roomId}',
+              ),
               _PackAction.remove => onUpdate(
                 () => forgetEmotePack(pack.client, pack.ref),
               ),
@@ -184,7 +188,7 @@ class _PackTile extends StatelessWidget {
               if (room?.membership == Membership.join)
                 PopupMenuItem(
                   value: _PackAction.openChat,
-                  child: Text(l10n.openChat),
+                  child: Text(room!.isSpace ? l10n.openSpace : l10n.openChat),
                 ),
               PopupMenuItem(
                 value: _PackAction.remove,

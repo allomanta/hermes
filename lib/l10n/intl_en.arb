@@ -2170,6 +2170,7 @@
     "roomEmotePacksEmpty": "Packs you enable for all chats from a room show up here, so you can turn them on and off later",
     "removeFromList": "Remove from list",
     "openChat": "Open chat",
+    "openSpace": "Open space",
     "back": "Back",
     "chooseEmotePack": "Choose a pack",
     "copyEmotePackTo": "Copy to…",
