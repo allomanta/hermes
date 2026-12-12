@@ -6,6 +6,7 @@
 import 'dart:async';
 
 import 'package:go_router/go_router.dart';
+import 'package:hermes/config/chat_route_parameters.dart';
 import 'package:hermes/config/themes.dart';
 import 'package:hermes/pages/archive/archive.dart';
 import 'package:hermes/pages/bootstrap/bootstrap_page.dart';
@@ -157,17 +158,20 @@ abstract class AppRoutes {
               routes: [
                 GoRoute(
                   path: ':roomid',
-                  pageBuilder: (context, state) => defaultPageBuilder(
-                    context,
-                    state,
-                    ChatPage(
-                      key: ValueKey(state.uri),
-                      roomId: state.pathParameters['roomid']!,
-                      eventId: state.uri.queryParameters['event'],
-                      timeline: state.extra as Timeline?,
-                      action: state.uri.queryParameters['action'],
-                    ),
-                  ),
+                  pageBuilder: (context, state) {
+                    final chat = ChatRouteParameters.of(state);
+                    return defaultPageBuilder(
+                      context,
+                      state,
+                      ChatPage(
+                        key: chat.pageKey,
+                        roomId: chat.roomId,
+                        eventId: chat.eventId,
+                        timeline: state.extra as Timeline?,
+                        action: chat.action,
+                      ),
+                    );
+                  },
                   redirect: loggedOutRedirect,
                 ),
               ],
@@ -380,7 +384,8 @@ abstract class AppRoutes {
             GoRoute(
               path: ':roomid',
               pageBuilder: (context, state) {
-                final body = state.uri.queryParameters['body'];
+                final chat = ChatRouteParameters.of(state);
+                final body = chat.body;
                 var shareItems = state.extra is List<ShareItem>
                     ? state.extra as List<ShareItem>
                     : null;
@@ -392,11 +397,11 @@ abstract class AppRoutes {
                   context,
                   state,
                   ChatPage(
-                    key: ValueKey(state.uri),
-                    roomId: state.pathParameters['roomid']!,
+                    key: chat.pageKey,
+                    roomId: chat.roomId,
                     shareItems: shareItems,
-                    eventId: state.uri.queryParameters['event'],
-                    action: state.uri.queryParameters['action'],
+                    eventId: chat.eventId,
+                    action: chat.action,
                   ),
                 );
               },
