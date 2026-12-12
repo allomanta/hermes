@@ -2149,6 +2149,8 @@
     },
     "searchMore": "Search more...",
     "gifs": "GIFs",
+    "alwaysShowNavigationRail": "Always show navigation rail",
+    "alwaysShowNavigationRailDescription": "When off, swipe right on the chat list to show it",
     "fullScreenEditor": "Full screen editor",
     "keepPhotoTitle": "Keep this photo?",
     "keepVideoTitle": "Keep this video?",

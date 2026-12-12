@@ -9,6 +9,7 @@ import 'package:hermes/config/themes.dart';
 import 'package:hermes/pages/chat_list/chat_list.dart';
 import 'package:hermes/pages/chat_list/navigation_rail.dart';
 import 'package:hermes/pages/chat_list/start_chat_fab.dart';
+import 'package:hermes/pages/chat_list/swipe_reveal_rail.dart';
 import 'package:hermes/widgets/matrix.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -35,72 +36,74 @@ class ChatListView extends StatelessWidget {
           return;
         }
       },
-      child: Row(
-        children: [
-          Material(
-            color: Theme.of(context).colorScheme.surface,
-            child: AnimatedSize(
-              duration: PantheonThemes.animationDuration,
-              curve: PantheonThemes.animationCurve,
-              child: SpacesNavigationRail(
-                key: ValueKey(Matrix.of(context).client.userID),
-                activeSpaceId: controller.activeSpaceId,
-                unreadSelected: controller.activeFilter == ActiveFilter.unread,
-                onGoToChats: controller.showAllChats,
-                onGoToUnread: controller.showUnreadChats,
-                onGoToSpaceId: controller.setActiveSpace,
-              ),
-            ),
-          ),
-          if (PantheonThemes.isColumnMode(context))
-            Container(width: 1, color: Theme.of(context).dividerColor),
-
-          Expanded(
-            child: GestureDetector(
-              onTap: FocusManager.instance.primaryFocus?.unfocus,
-              excludeFromSemantics: true,
-              behavior: HitTestBehavior.translucent,
-              child: Scaffold(
-                backgroundColor: oneColumnSpacesMode
-                    ? Theme.of(context).colorScheme.surfaceContainer
-                    : null,
-                body: SafeArea(
-                  top: oneColumnSpacesMode,
-                  bottom: false,
-                  left: false,
-                  right: false,
-                  child: Material(
-                    clipBehavior: oneColumnSpacesMode
-                        ? Clip.hardEdge
-                        : Clip.none,
-                    borderRadius: oneColumnSpacesMode
-                        ? BorderRadius.only(
-                            topLeft: Radius.circular(AppConfig.borderRadius),
-                          )
-                        : null,
-                    color: oneColumnSpacesMode
-                        ? Theme.of(context).colorScheme.surface
-                        : null,
-                    child: ChatListViewBody(controller),
-                  ),
+      child: SwipeRevealRail(
+        swipeToReveal:
+            !PantheonThemes.isColumnMode(context) &&
+            !AppSettings.alwaysShowNavigationRail.value,
+        rail: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Material(
+              color: Theme.of(context).colorScheme.surface,
+              child: AnimatedSize(
+                duration: PantheonThemes.animationDuration,
+                curve: PantheonThemes.animationCurve,
+                child: SpacesNavigationRail(
+                  key: ValueKey(Matrix.of(context).client.userID),
+                  activeSpaceId: controller.activeSpaceId,
+                  unreadSelected:
+                      controller.activeFilter == ActiveFilter.unread,
+                  onGoToChats: controller.showAllChats,
+                  onGoToUnread: controller.showUnreadChats,
+                  onGoToSpaceId: controller.setActiveSpace,
                 ),
-                floatingActionButton:
-                    !controller.isSearchMode &&
-                        controller.activeSpaceId == null &&
-                        !PantheonThemes.isColumnMode(context)
-                    ? ValueListenableBuilder(
-                        valueListenable: controller.scrolledToTop,
-                        builder: (context, scrolledToTop, _) => StartChatFab(
-                          extended:
-                              scrolledToTop &&
-                              !AppSettings.displayNavigationRail.value,
-                        ),
-                      )
-                    : const SizedBox.shrink(),
               ),
             ),
+            if (PantheonThemes.isColumnMode(context))
+              Container(width: 1, color: Theme.of(context).dividerColor),
+          ],
+        ),
+        child: GestureDetector(
+          onTap: FocusManager.instance.primaryFocus?.unfocus,
+          excludeFromSemantics: true,
+          behavior: HitTestBehavior.translucent,
+          child: Scaffold(
+            backgroundColor: oneColumnSpacesMode
+                ? Theme.of(context).colorScheme.surfaceContainer
+                : null,
+            body: SafeArea(
+              top: oneColumnSpacesMode,
+              bottom: false,
+              left: false,
+              right: false,
+              child: Material(
+                clipBehavior: oneColumnSpacesMode ? Clip.hardEdge : Clip.none,
+                borderRadius: oneColumnSpacesMode
+                    ? BorderRadius.only(
+                        topLeft: Radius.circular(AppConfig.borderRadius),
+                      )
+                    : null,
+                color: oneColumnSpacesMode
+                    ? Theme.of(context).colorScheme.surface
+                    : null,
+                child: ChatListViewBody(controller),
+              ),
+            ),
+            floatingActionButton:
+                !controller.isSearchMode &&
+                    controller.activeSpaceId == null &&
+                    !PantheonThemes.isColumnMode(context)
+                ? ValueListenableBuilder(
+                    valueListenable: controller.scrolledToTop,
+                    builder: (context, scrolledToTop, _) => StartChatFab(
+                      extended:
+                          scrolledToTop &&
+                          !AppSettings.displayNavigationRail.value,
+                    ),
+                  )
+                : const SizedBox.shrink(),
           ),
-        ],
+        ),
       ),
     );
   }

@@ -36,6 +36,11 @@ class SettingsChatView extends StatelessWidget {
           child: Column(
             children: [
               SettingsSwitchListTile.adaptive(
+                title: L10n.of(context).alwaysShowNavigationRail,
+                subtitle: L10n.of(context).alwaysShowNavigationRailDescription,
+                setting: AppSettings.alwaysShowNavigationRail,
+              ),
+              SettingsSwitchListTile.adaptive(
                 title: L10n.of(context).enableFullScreenSwipe,
                 subtitle: L10n.of(context).enableFullScreenSwipeDescription,
                 setting: AppSettings.swipePopEnableFullScreenDrag,

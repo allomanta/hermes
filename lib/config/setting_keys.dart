@@ -63,6 +63,10 @@ enum AppSettings<T> {
 
   sendOnEnter<bool>('chat.pantheon.send_on_enter', false),
   displayNavigationRail<bool>('chat.pantheon.display_navigation_rail', false),
+  alwaysShowNavigationRail<bool>(
+    'chat.pantheon.always_show_navigation_rail',
+    true,
+  ),
   shareKeysWith<String>('chat.pantheon.share_keys_with_2', 'all'),
   noEncryptionWarningShown<bool>(
     'chat.pantheon.no_encryption_warning_shown',
