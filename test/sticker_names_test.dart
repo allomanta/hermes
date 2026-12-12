@@ -1,0 +1,43 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hermes/utils/sticker_names.dart';
+
+void main() {
+  test('emojis get their short codes, ignoring skin tones', () {
+    expect(emojiShortcode('😂'), 'joy');
+    expect(emojiShortcode('😹'), 'joy_cat');
+    expect(emojiShortcode('👍'), 'thumbsup');
+    expect(emojiShortcode('👍🏽'), 'thumbsup');
+    expect(emojiShortcode('❤️'), 'heart');
+    expect(emojiShortcode('👩🏽‍💻'), 'woman_technologist');
+    expect(emojiShortcode('a'), isNull);
+  });
+
+  test('a body made only of emojis is read as the sticker emojis', () {
+    expect(stickerEmojis('😹😂'), ['😹', '😂']);
+    expect(stickerEmojis(' 👍🏽 ❤️ '), ['👍🏽', '❤️']);
+    expect(stickerEmojis('Waving cat'), isNull);
+    expect(stickerEmojis('cat 😹'), isNull);
+    expect(stickerEmojis(''), isNull);
+    expect(stickerEmojis(null), isNull);
+  });
+
+  test('names join the short codes', () {
+    expect(emojiStickerName(['😹', '😂']), 'joy_cat-joy');
+    expect(emojiStickerName(['👍🏽']), 'thumbsup');
+    expect(emojiStickerName([]), isNull);
+  });
+
+  test('taken names get a number instead of an error', () {
+    expect(uniqueStickerName('joy', ['heart']), 'joy');
+    expect(uniqueStickerName('joy', ['joy']), 'joy-2');
+    expect(uniqueStickerName('joy', ['joy', 'joy-2', 'joy-3']), 'joy-4');
+  });
+
+  test('generated names are told apart from custom ones', () {
+    expect(isEmojiStickerName('joy_cat-joy', ['😹', '😂']), isTrue);
+    expect(isEmojiStickerName('joy_cat-joy-2', ['😹', '😂']), isTrue);
+    expect(isEmojiStickerName('laughing-cat', ['😹', '😂']), isFalse);
+    expect(isEmojiStickerName('joy', ['😹']), isFalse);
+    expect(isEmojiStickerName('joy', null), isFalse);
+  });
+}
