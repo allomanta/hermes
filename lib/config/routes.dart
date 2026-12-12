@@ -164,7 +164,7 @@ abstract class AppRoutes {
                       context,
                       state,
                       ChatPage(
-                        key: chat.pageKey,
+                        key: chat.pageKey(Matrix.of(context).client.clientName),
                         roomId: chat.roomId,
                         eventId: chat.eventId,
                         timeline: state.extra as Timeline?,
@@ -397,7 +397,7 @@ abstract class AppRoutes {
                   context,
                   state,
                   ChatPage(
-                    key: chat.pageKey,
+                    key: chat.pageKey(Matrix.of(context).client.clientName),
                     roomId: chat.roomId,
                     shareItems: shareItems,
                     eventId: chat.eventId,

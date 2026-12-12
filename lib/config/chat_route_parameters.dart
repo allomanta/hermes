@@ -28,5 +28,6 @@ class ChatRouteParameters {
   String? get body => onTop ? _query['body'] : null;
   String? get client => _query['client'];
 
-  Key get pageKey => ValueKey('$roomId|$client');
+  Key pageKey(String activeClientName) =>
+      ValueKey('$roomId|${client ?? activeClientName}');
 }

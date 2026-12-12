@@ -50,7 +50,7 @@ void main() {
                 return MaterialPage(
                   key: state.pageKey,
                   child: _Chat(
-                    key: chat.pageKey,
+                    key: chat.pageKey('main'),
                     eventId: chat.eventId,
                     body: chat.body,
                   ),
@@ -89,9 +89,17 @@ void main() {
     expect(_Chat.created, 1);
     expect(_Chat.seen.last, ('e2', null));
 
-    router.go('/rooms/!b');
+    router.go('/rooms/!a?event=e2&client=main');
+    await tester.pumpAndSettle();
+    expect(_Chat.created, 1);
+
+    router.go('/rooms/!a?event=e2&client=other');
     await tester.pumpAndSettle();
     expect(_Chat.created, 2);
+
+    router.go('/rooms/!b');
+    await tester.pumpAndSettle();
+    expect(_Chat.created, 3);
     expect(tester.takeException(), isNull);
   });
 }
