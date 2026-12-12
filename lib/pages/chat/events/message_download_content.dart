@@ -4,6 +4,7 @@ import 'package:hermes/pages/chat/events/file_send_status_indicator.dart';
 import 'package:hermes/utils/file_description.dart';
 import 'package:hermes/utils/matrix_sdk_extensions/event_extension.dart';
 import 'package:hermes/utils/url_launcher.dart';
+import 'package:hermes/widgets/mxc_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
@@ -41,48 +42,75 @@ class MessageDownloadContent extends StatelessWidget {
           color: Colors.transparent,
           child: InkWell(
             borderRadius: BorderRadius.circular(AppConfig.borderRadius / 2),
-            onTap: () => event.saveFile(context),
+            onTap: () => event.openFile(context),
             child: Container(
               width: 400,
               padding: const EdgeInsets.all(16.0),
-              child: Row(
+              child: Column(
                 mainAxisSize: .min,
-                spacing: 16,
+                crossAxisAlignment: .start,
+                spacing: 12,
                 children: [
-                  if (fileSendingStatus != null)
-                    FileSendStatusIndicator(
-                      fileSendingStatus: fileSendingStatus,
-                    )
-                  else
-                    CircleAvatar(
-                      backgroundColor: textColor.withAlpha(32),
-                      child: Icon(
-                        Icons.file_download_outlined,
-                        color: textColor,
+                  if (event.hasThumbnail)
+                    ClipRRect(
+                      key: const Key('file_thumbnail'),
+                      borderRadius: BorderRadius.circular(
+                        AppConfig.borderRadius / 2,
                       ),
-                    ),
-                  Flexible(
-                    child: Column(
-                      crossAxisAlignment: .start,
-                      mainAxisSize: .min,
-                      children: [
-                        Text(
-                          filename,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: textColor,
-                            fontWeight: FontWeight.w500,
+                      child: LayoutBuilder(
+                        builder: (context, constraints) => SizedBox(
+                          width: constraints.maxWidth,
+                          height: _thumbnailHeight(event, constraints.maxWidth),
+                          child: MxcImage(
+                            event: event,
+                            fit: BoxFit.cover,
+                            alignment: Alignment.topCenter,
                           ),
                         ),
-                        Text(
-                          '$sizeString | $filetype',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: textColor, fontSize: 10),
-                        ),
-                      ],
+                      ),
                     ),
+                  Row(
+                    mainAxisSize: .min,
+                    spacing: 16,
+                    children: [
+                      if (fileSendingStatus != null)
+                        FileSendStatusIndicator(
+                          fileSendingStatus: fileSendingStatus,
+                        )
+                      else
+                        CircleAvatar(
+                          backgroundColor: textColor.withAlpha(32),
+                          child: Icon(
+                            event.opensInOtherApp
+                                ? Icons.picture_as_pdf_outlined
+                                : Icons.file_download_outlined,
+                            color: textColor,
+                          ),
+                        ),
+                      Flexible(
+                        child: Column(
+                          crossAxisAlignment: .start,
+                          mainAxisSize: .min,
+                          children: [
+                            Text(
+                              filename,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: textColor,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                            Text(
+                              '$sizeString | $filetype',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(color: textColor, fontSize: 10),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -116,4 +144,11 @@ class MessageDownloadContent extends StatelessWidget {
       ],
     );
   }
+}
+
+double _thumbnailHeight(Event event, double width) {
+  final w = event.thumbnailInfoMap.tryGet<num>('w');
+  final h = event.thumbnailInfoMap.tryGet<num>('h');
+  if (w == null || h == null || w <= 0 || h <= 0) return 200;
+  return (width * h / w).clamp(120, 280).toDouble();
 }

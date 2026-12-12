@@ -14,6 +14,7 @@ list(APPEND FLUTTER_PLUGIN_LIST
   livekit_client
   media_kit_libs_linux
   media_kit_video
+  open_file_linux
   pasteboard
   record_linux
   screen_retriever_linux

@@ -21,6 +21,7 @@ class MxcImage extends StatefulWidget {
   final Event? event;
   final double? width;
   final double? height;
+  final Alignment alignment;
   final BoxFit? fit;
   final bool isThumbnail;
   final bool animated;
@@ -47,6 +48,7 @@ class MxcImage extends StatefulWidget {
     this.width,
     this.height,
     this.fit,
+    this.alignment = Alignment.center,
     this.placeholder,
     this.isThumbnail = true,
     this.animated = false,
@@ -273,6 +275,7 @@ class _MxcImageState extends State<MxcImage> {
                   width: widget.width,
                   height: widget.height,
                   fit: widget.fit,
+                  alignment: widget.alignment,
                   errorBuilder: errorFallback,
                 )
               : Image(
@@ -287,6 +290,7 @@ class _MxcImageState extends State<MxcImage> {
                   width: widget.width,
                   height: widget.height,
                   fit: widget.fit,
+                  alignment: widget.alignment,
                   filterQuality: widget.isThumbnail
                       ? FilterQuality.low
                       : FilterQuality.medium,
