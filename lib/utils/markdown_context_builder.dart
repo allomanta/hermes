@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:hermes/l10n/l10n.dart';
+import 'package:hermes/utils/platform_infos.dart';
 import 'package:hermes/widgets/adaptive_dialogs/show_text_input_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -25,6 +26,28 @@ class MarkdownContextBuilder extends StatelessWidget {
     final selectedText = value.selection.textInside(value.text);
     final buttonItems = editableTextState.contextMenuButtonItems;
     final l10n = L10n.of(context);
+    final showFormatting = selectedText.isNotEmpty || PlatformInfos.isDesktop;
+
+    void wrap(String before, [String? after]) {
+      after ??= before;
+      final selection = value.selection;
+      if (!selection.isValid) return;
+      final cursor = selectedText.isEmpty
+          ? selection.start + before.length
+          : selection.start +
+                before.length +
+                selectedText.length +
+                after.length;
+      controller.value = TextEditingValue(
+        text: value.text.replaceRange(
+          selection.start,
+          selection.end,
+          '$before$selectedText$after',
+        ),
+        selection: TextSelection.collapsed(offset: cursor),
+      );
+      ContextMenuController.removeAny();
+    }
 
     return AdaptiveTextSelectionToolbar.buttonItems(
       anchors: editableTextState.contextMenuAnchors,
@@ -38,7 +61,7 @@ class MarkdownContextBuilder extends StatelessWidget {
               onPasteImage!();
             },
           ),
-        if (selectedText.isNotEmpty) ...[
+        if (selectedText.isNotEmpty)
           ContextMenuButtonItem(
             label: l10n.link,
             onPressed: () async {
@@ -67,14 +90,21 @@ class MarkdownContextBuilder extends StatelessWidget {
                   ? Uri.parse(urlString)
                   : Uri.https(urlString);
               final selection = controller.selection;
-              controller.text = controller.text.replaceRange(
-                selection.start,
-                selection.end,
-                '[$selectedText]($url)',
+              final link = '[$selectedText]($url)';
+              controller.value = TextEditingValue(
+                text: controller.text.replaceRange(
+                  selection.start,
+                  selection.end,
+                  link,
+                ),
+                selection: TextSelection.collapsed(
+                  offset: selection.start + link.length,
+                ),
               );
               ContextMenuController.removeAny();
             },
           ),
+        if (showFormatting) ...[
           ContextMenuButtonItem(
             label: l10n.checkList,
             onPressed: () {
@@ -101,10 +131,11 @@ class MarkdownContextBuilder extends StatelessWidget {
                         : '$checkBox $line',
                   )
                   .join('\n');
-              controller.text = controller.text.replaceRange(
-                start,
-                end,
-                replacedRange,
+              controller.value = TextEditingValue(
+                text: text.replaceRange(start, end, replacedRange),
+                selection: TextSelection.collapsed(
+                  offset: start + replacedRange.length,
+                ),
               );
               ContextMenuController.removeAny();
             },
@@ -112,62 +143,35 @@ class MarkdownContextBuilder extends StatelessWidget {
           ContextMenuButtonItem(
             label: l10n.quoteText,
             onPressed: () {
-              final selection = controller.selection;
-              controller.text = controller.text.replaceRange(
-                selection.start,
-                selection.end,
-                '>> $selectedText',
+              final selection = value.selection;
+              if (selectedText.isNotEmpty || !selection.isValid) {
+                return wrap('>> ', '');
+              }
+              final lineStart = selection.start == 0
+                  ? 0
+                  : value.text.lastIndexOf('\n', selection.start - 1) + 1;
+              controller.value = TextEditingValue(
+                text: value.text.replaceRange(lineStart, lineStart, '>> '),
+                selection: TextSelection.collapsed(offset: selection.start + 3),
               );
               ContextMenuController.removeAny();
             },
           ),
           ContextMenuButtonItem(
             label: l10n.spoilerText,
-            onPressed: () {
-              final selection = controller.selection;
-              controller.text = controller.text.replaceRange(
-                selection.start,
-                selection.end,
-                '||$selectedText||',
-              );
-              ContextMenuController.removeAny();
-            },
+            onPressed: () => wrap('||'),
           ),
           ContextMenuButtonItem(
             label: l10n.boldText,
-            onPressed: () {
-              final selection = controller.selection;
-              controller.text = controller.text.replaceRange(
-                selection.start,
-                selection.end,
-                '**$selectedText**',
-              );
-              ContextMenuController.removeAny();
-            },
+            onPressed: () => wrap('**'),
           ),
           ContextMenuButtonItem(
             label: l10n.italicText,
-            onPressed: () {
-              final selection = controller.selection;
-              controller.text = controller.text.replaceRange(
-                selection.start,
-                selection.end,
-                '__${selectedText}__',
-              );
-              ContextMenuController.removeAny();
-            },
+            onPressed: () => wrap('__'),
           ),
           ContextMenuButtonItem(
             label: l10n.strikeThrough,
-            onPressed: () {
-              final selection = controller.selection;
-              controller.text = controller.text.replaceRange(
-                selection.start,
-                selection.end,
-                '~~$selectedText~~',
-              );
-              ContextMenuController.removeAny();
-            },
+            onPressed: () => wrap('~~'),
           ),
         ],
       ],
