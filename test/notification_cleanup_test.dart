@@ -22,13 +22,21 @@ class _Room extends Fake implements Room {
 
   @override
   Event? lastEvent;
+
+  @override
+  late Client client;
 }
 
 class _Event extends Fake implements Event {
-  _Event(this.eventId);
+  _Event(this.eventId, [this._room]);
 
   @override
   final String eventId;
+
+  final Room? _room;
+
+  @override
+  Room get room => _room!;
 }
 
 class _Database extends Fake implements DatabaseApi {
@@ -43,7 +51,11 @@ class _Client extends Fake implements Client {
   @override
   bool isLogged() => true;
 
-  _Client(this._rooms);
+  _Client(this._rooms) {
+    for (final room in _rooms) {
+      (room as _Room).client = this;
+    }
+  }
 
   @override
   String get clientName => 'account';
@@ -537,5 +549,45 @@ void main() {
 
       expect(notifications.cancelled, [summaryId]);
     });
+
+    test('a chat notification posted meanwhile stays in the summary', () async {
+      final read = _Room('!read:example.org', isUnreadOrInvited: false);
+      final fresh = _Room('!fresh:example.org');
+      final client = _Client([read, fresh]);
+      final summaryId = client.clientName.hashCode;
+      final notifications = _Notifications()
+        ..active.addAll([
+          ActiveNotification(id: summaryId, groupKey: client.clientName),
+          chat(read, r'$event', body: 'read message'),
+        ]);
+      notifications.onEnumerate = () {
+        if (notifications.enumerationCalls == 2) {
+          notifications.active.add(
+            chat(fresh, r'$brand-new', body: 'new message'),
+          );
+        }
+      };
+
+      await clearReadNotifications(
+        client: client,
+        l10n: await L10n.delegate.load(const Locale('en')),
+        flutterLocalNotificationsPlugin: notifications,
+      );
+
+      expect(notifications.cancelled, ['account_${read.id}'.hashCode]);
+      expect(notifications.summaryLines.single, ['new message']);
+    });
+  });
+
+  test('a push only counts as read once its message is known', () async {
+    final read = _Room('!read:example.org', isUnreadOrInvited: false)
+      ..lastEvent = _Event(r'$my-later-reply');
+    final unread = _Room('!unread:example.org');
+    _Client([read, unread]);
+
+    expect(await isPushAlreadyRead(_Event(r'$event', read)), isTrue);
+    expect(await isPushAlreadyRead(_Event(r'$my-later-reply', read)), isTrue);
+    expect(await isPushAlreadyRead(_Event(r'$not-synced-yet', read)), isFalse);
+    expect(await isPushAlreadyRead(_Event(r'$event', unread)), isFalse);
   });
 }

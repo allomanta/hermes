@@ -210,10 +210,7 @@ Future<void> _tryPushHelper(
     return;
   }
 
-  final lastEvent = event.room.lastEvent;
-  if (!event.room.isUnreadOrInvited &&
-      lastEvent != null &&
-      !lastEvent.originServerTs.isBefore(event.originServerTs)) {
+  if (await isPushAlreadyRead(event)) {
     Logs().v('Push helper: event has already been read.');
     return;
   }
@@ -412,10 +409,21 @@ Future<void> _tryPushHelper(
 
   // Send summary notification on Android
   if (PlatformInfos.isAndroid) {
+    final active = await flutterLocalNotificationsPlugin
+        .getActiveNotifications();
     await updateSummaryNotification(
       clientName: client.clientName,
       l10n: l10n,
       flutterLocalNotificationsPlugin: flutterLocalNotificationsPlugin,
+      activeNotifications: [
+        for (final other in active)
+          if (other.id != notification.notificationId) other,
+        ActiveNotification(
+          id: notification.notificationId,
+          groupKey: client.clientName,
+          body: body,
+        ),
+      ],
     );
   }
   Logs().v('Push helper has been completed!');
@@ -505,7 +513,8 @@ Future<void> clearReadNotifications({
     }
     if (defaultTargetPlatform == TargetPlatform.android) {
       final remaining = [
-        for (final notification in notifications)
+        for (final notification
+            in await flutterLocalNotificationsPlugin.getActiveNotifications())
           if (!removedIds.contains(notification.id)) notification,
       ];
       final summaryId = client.clientName.hashCode;
@@ -527,6 +536,10 @@ Future<void> clearReadNotifications({
     Logs().w('Unable to clear read notifications', e, s);
   }
 }
+
+Future<bool> isPushAlreadyRead(Event event) async =>
+    !event.room.isUnreadOrInvited &&
+    await _hasSeenEvent(event.room.client, event.room, event.eventId);
 
 Future<bool> _hasSeenEvent(Client client, Room room, String? eventId) async {
   if (eventId == null || eventId.isEmpty || eventId == 'null') return true;
