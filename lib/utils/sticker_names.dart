@@ -3,7 +3,10 @@ import 'package:hermes/utils/emoji_shortcodes.dart';
 
 const maxStickerEmojis = 3;
 
-final _ignoredForNames = RegExp('[\u{1F3FB}-\u{1F3FF}\u{FE0F}]', unicode: true);
+final _ignoredForNames = RegExp(
+  r'[\u{1F3FB}-\u{1F3FF}\u{FE0F}\s]',
+  unicode: true,
+);
 
 String? emojiShortcode(String emoji) =>
     emojiShortcodes[emoji.replaceAll(_ignoredForNames, '')];

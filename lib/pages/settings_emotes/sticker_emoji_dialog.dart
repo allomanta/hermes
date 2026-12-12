@@ -26,9 +26,10 @@ class _StickerEmojiDialogState extends State<StickerEmojiDialog> {
   late final _emojis = [...widget.initial];
 
   void _add(Emoji emoji) {
+    final value = emoji.emoji.trim();
     if (_emojis.length >= maxStickerEmojis) return;
-    if (emojiShortcode(emoji.emoji) == null) return;
-    setState(() => _emojis.add(emoji.emoji));
+    if (emojiShortcode(value) == null) return;
+    setState(() => _emojis.add(value));
   }
 
   @override

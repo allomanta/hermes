@@ -1,3 +1,4 @@
+import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hermes/utils/sticker_names.dart';
 
@@ -39,5 +40,14 @@ void main() {
     expect(isEmojiStickerName('laughing-cat', ['😹', '😂']), isFalse);
     expect(isEmojiStickerName('joy', ['😹']), isFalse);
     expect(isEmojiStickerName('joy', null), isFalse);
+  });
+
+  test('every emoji in the picker has a short code', () {
+    final missing = [
+      for (final category in defaultEmojiSet)
+        for (final emoji in category.emoji)
+          if (emojiShortcode(emoji.emoji) == null) emoji.name,
+    ];
+    expect(missing, isEmpty);
   });
 }
