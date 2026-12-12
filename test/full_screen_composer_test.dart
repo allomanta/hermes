@@ -19,41 +19,51 @@ void main() {
       MaterialApp(
         localizationsDelegates: L10n.localizationsDelegates,
         supportedLocales: L10n.supportedLocales,
-        home: Scaffold(
-          body: Builder(
-            builder: (context) => Align(
-              alignment: Alignment.bottomCenter,
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(key: sourceKey, controller: text),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.open_in_full),
-                    onPressed: () async {
-                      result = await Navigator.of(context).push(
-                        FullScreenComposerRoute(
-                          sourceRect: () {
-                            final box =
-                                sourceKey.currentContext!.findRenderObject()
-                                    as RenderBox;
-                            return box.localToGlobal(Offset.zero) & box.size;
-                          },
-                          color: Colors.white,
-                          fieldBuilder: (focusNode) => TextField(
-                            key: const Key('composer_field'),
-                            controller: text,
-                            focusNode: focusNode,
-                            autofocus: true,
-                            expands: true,
-                            maxLines: null,
-                            scrollPhysics: FullScreenComposer.scrollPhysics,
+        onGenerateRoute: (_) => PageRouteBuilder<void>(
+          transitionsBuilder: (context, animation, secondary, child) =>
+              SlideTransition(
+                position: Tween(
+                  begin: Offset.zero,
+                  end: const Offset(-0.3, 0),
+                ).animate(secondary),
+                child: child,
+              ),
+          pageBuilder: (context, animation, secondary) => Scaffold(
+            body: Builder(
+              builder: (context) => Align(
+                alignment: Alignment.bottomCenter,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextField(key: sourceKey, controller: text),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.open_in_full),
+                      onPressed: () async {
+                        result = await Navigator.of(context).push(
+                          FullScreenComposerRoute(
+                            sourceRect: () {
+                              final box =
+                                  sourceKey.currentContext!.findRenderObject()
+                                      as RenderBox;
+                              return box.localToGlobal(Offset.zero) & box.size;
+                            },
+                            color: Colors.white,
+                            fieldBuilder: (focusNode) => TextField(
+                              key: const Key('composer_field'),
+                              controller: text,
+                              focusNode: focusNode,
+                              autofocus: true,
+                              expands: true,
+                              maxLines: null,
+                              scrollPhysics: FullScreenComposer.scrollPhysics,
+                            ),
                           ),
-                        ),
-                      );
-                    },
-                  ),
-                ],
+                        );
+                      },
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -72,6 +82,7 @@ void main() {
     expect(start.outerRect.top, moreOrLessEquals(source.top, epsilon: 1));
     expect(start.outerRect.height, moreOrLessEquals(source.height, epsilon: 1));
     await tester.pump(const Duration(milliseconds: 150));
+    expect(tester.getRect(find.byKey(sourceKey)), source);
     expect(tester.getSize(find.byType(FullScreenComposer)).height, 600);
     await tester.pumpAndSettle();
   }

@@ -1,12 +1,11 @@
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart' show VelocityTracker, kTouchSlop;
-
 import 'package:flutter/services.dart';
 import 'package:hermes/l10n/l10n.dart';
 import 'package:material_ui/material_ui.dart';
 
-class FullScreenComposerRoute extends PageRoute<bool> {
+class FullScreenComposerRoute extends PopupRoute<bool> {
   FullScreenComposerRoute({
     required this.sourceRect,
     required this.fieldBuilder,
@@ -26,6 +25,9 @@ class FullScreenComposerRoute extends PageRoute<bool> {
 
   @override
   String? get barrierLabel => null;
+
+  @override
+  bool get barrierDismissible => false;
 
   @override
   bool get maintainState => true;
