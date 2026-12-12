@@ -110,7 +110,7 @@ Added features on top of upstream that need to be maintained through any merges 
     - Clear the Activity's share intent after capture and ignore shares restored from recent-apps history
     - Keep SEND/SEND_MULTIPLE content URIs out of Flutter navigation
 - Restart stalled desktop sync after sleep or network loss [ec3867fab, 74398aa56, 2687eec6e]
-- Settings lists your own emoji pack and every room pack you have enabled before, with switches to turn them on or off everywhere, removal from the list, and a tap to open the pack for editing; earlier packs are remembered in account data (im.hermes.known_emote_rooms); each pack's menu can also open its chat [0565ca33b, 396de7272]
+- Settings lists your own emoji pack and every room pack you have enabled before, with switches to turn them on or off everywhere, removal from the list, and a tap to open the pack for editing; earlier packs are remembered in account data (im.hermes.known_emote_rooms); each pack's menu can also open its chat or space [0565ca33b, 396de7272, ac23c64df]
 - Emoji packs can be copied or moved to your own pack or a room pack you can edit (new or existing), keeping names, emojis, usage and info without re-uploading; moving empties the source and carries over its global use [bcd3588ff]
 - Stickers are tagged with up to three emojis (stored in their body) and named after them with short codes like :joy_cat-joy:; taken names get a number instead of an error and custom names stay possible [857f19c50, 2640d0daf, 121da5dfa, ca8a659b7]
 - Typing a single emoji suggests the stickers tagged with it, Telegram style [760b97d17, e489c44de]
