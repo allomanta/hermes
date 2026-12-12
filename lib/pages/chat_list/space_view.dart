@@ -8,6 +8,7 @@ import 'dart:convert';
 
 import 'package:collection/collection.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hermes/config/app_config.dart';
 import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/pages/chat_list/active_call_indicator.dart';
@@ -30,6 +31,7 @@ import 'package:matrix/matrix.dart' as sdk;
 import 'package:matrix/matrix.dart';
 
 enum SpaceChildAction {
+  settings,
   mute,
   unmute,
   markAsUnread,
@@ -217,6 +219,21 @@ class _SpaceViewState extends State<SpaceView> {
       items: [
         if (room != null && room.membership == Membership.join) ...[
           PopupMenuItem(
+            value: SpaceChildAction.settings,
+            child: Row(
+              mainAxisSize: .min,
+              children: [
+                const Icon(Icons.settings_outlined),
+                const SizedBox(width: 12),
+                Text(
+                  room.isSpace
+                      ? L10n.of(context).settings
+                      : L10n.of(context).chatDetails,
+                ),
+              ],
+            ),
+          ),
+          PopupMenuItem(
             value: room.pushRuleState == PushRuleState.notify
                 ? SpaceChildAction.mute
                 : SpaceChildAction.unmute,
@@ -303,6 +320,11 @@ class _SpaceViewState extends State<SpaceView> {
     if (action == null) return;
     if (!mounted) return;
     switch (action) {
+      case SpaceChildAction.settings:
+        await room!.postLoad();
+        if (!mounted) return;
+        context.push('/rooms/$roomId/details');
+        return;
       case SpaceChildAction.removeFromSpace:
         final consent = await showOkCancelAlertDialog(
           context: context,

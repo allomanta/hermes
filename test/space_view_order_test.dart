@@ -7,6 +7,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/pages/chat_list/space_view.dart';
 import 'package:hermes/widgets/matrix.dart';
@@ -50,6 +51,8 @@ class _Room extends Fake implements Room {
   int get highlightCount => 0;
   @override
   bool canChangeStateEvent(String type) => false;
+  @override
+  Future<void> postLoad() async {}
   @override
   String getLocalizedDisplayname([
     MatrixLocalizations i18n = const MatrixDefaultLocalizations(),
@@ -228,6 +231,73 @@ void main() {
     await tester.tap(find.text('Recent One'));
     await tester.pumpAndSettle();
     expect(opened, ['!recent1:example.org']);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the menu opens a room or subspace in its settings', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final store = await SharedPreferences.getInstance();
+    final client = _Client();
+    client.rooms.add(
+      _Room('!sub:example.org', 'Sub Space', client, isSpace: true),
+    );
+    addTearDown(client.onSync.close);
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (_, _) => SpaceView(
+            spaceId: '!space:example.org',
+            activeChat: null,
+            onBack: () {},
+            onUnreadChanged: () {},
+            onChatTab: (_) {},
+          ),
+        ),
+        GoRoute(
+          path: '/rooms/:roomid/details',
+          builder: (_, state) =>
+              Text('details ${state.pathParameters['roomid']}'),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+
+    await tester.pumpWidget(
+      Provider<MatrixState>.value(
+        value: _Matrix(client, store),
+        child: MaterialApp.router(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          routerConfig: router,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    Future<void> rightClick(String name) async {
+      final click = await tester.startGesture(
+        tester.getCenter(find.text(name)),
+        kind: PointerDeviceKind.mouse,
+        buttons: kSecondaryMouseButton,
+      );
+      await click.up();
+      await tester.pumpAndSettle();
+    }
+
+    await rightClick('Sub Space');
+    expect(find.text('Settings'), findsOneWidget);
+    expect(find.text('Chat details'), findsNothing);
+    await tester.tapAt(const Offset(2, 2));
+    await tester.pumpAndSettle();
+
+    await rightClick('Recent One');
+    expect(find.text('Settings'), findsNothing);
+    await tester.tap(find.text('Chat details'));
+    await tester.pumpAndSettle();
+    expect(find.text('details !recent1:example.org'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }
