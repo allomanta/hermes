@@ -110,6 +110,7 @@ Added features on top of upstream that need to be maintained through any merges 
     - Clear the Activity's share intent after capture and ignore shares restored from recent-apps history
     - Keep SEND/SEND_MULTIPLE content URIs out of Flutter navigation
 - Restart stalled desktop sync after sleep or network loss [ec3867fab, 74398aa56, 2687eec6e]
+- Optional setting to send a message containing only a custom :emote: (or :pack~emote:) as a sticker [91ec4990c]
 - Read notifications are only cleared once their message has synced, so opening the app no longer removes other chats' notifications; the Android summary is rebuilt from the remaining notifications instead of reappearing on its own, and late pushes for already read messages are skipped [b388aa6a8, bd400fdbd]
 - Text typed just before a chat closes is still saved as its draft [2bd65c3f3]
 - Opening a chat from a notification or Direct Share no longer rebuilds it when it is already open, so typed text is kept [7ccaa72da]
