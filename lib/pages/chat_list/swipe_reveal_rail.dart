@@ -43,8 +43,27 @@ class _SwipeRevealRailState extends State<SwipeRevealRail>
     open ? _reveal.forward() : _reveal.reverse();
   }
 
+  Animation<double>? _coveredBy;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final secondary = ModalRoute.of(context)?.secondaryAnimation;
+    if (identical(secondary, _coveredBy)) return;
+    _coveredBy?.removeStatusListener(_onCovered);
+    _coveredBy = secondary?..addStatusListener(_onCovered);
+  }
+
+  void _onCovered(AnimationStatus status) {
+    if (status == AnimationStatus.forward ||
+        status == AnimationStatus.completed) {
+      _reveal.value = 0;
+    }
+  }
+
   @override
   void dispose() {
+    _coveredBy?.removeStatusListener(_onCovered);
     _reveal.dispose();
     super.dispose();
   }

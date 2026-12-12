@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hermes/pages/chat_list/swipe_reveal_rail.dart';
 import 'package:material_ui/material_ui.dart';
@@ -132,5 +134,39 @@ void main() {
     await gesture.up();
     await tester.pumpAndSettle();
     expect(_revealed(tester), _railWidth);
+  });
+
+  testWidgets('opening a page closes the rail but a dialog does not', (
+    tester,
+  ) async {
+    await _mount(tester);
+    final gesture = await _drag(tester, 120);
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(_revealed(tester), _railWidth);
+    final context = tester.element(find.byKey(const Key('chats')));
+
+    unawaited(
+      showDialog<void>(
+        context: context,
+        builder: (_) => const AlertDialog(content: Text('Dialog')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    Navigator.of(context).pop();
+    await tester.pumpAndSettle();
+    expect(_revealed(tester), _railWidth);
+
+    unawaited(
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(body: Text('Chat page')),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    Navigator.of(context).pop();
+    await tester.pumpAndSettle();
+    expect(_revealed(tester), 0);
   });
 }
