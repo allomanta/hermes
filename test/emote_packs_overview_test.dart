@@ -102,6 +102,10 @@ void main() {
       initialLocation: '/rooms/settings/chat/emotes',
       routes: [
         GoRoute(
+          path: '/rooms/:roomid',
+          builder: (_, state) => Text('chat ${state.pathParameters['roomid']}'),
+        ),
+        GoRoute(
           path: '/rooms/settings/chat/emotes',
           builder: (_, _) => const EmotePacksOverview(),
           routes: [
@@ -138,6 +142,11 @@ void main() {
   }
 
   Finder tile(String name) => find.widgetWithText(ListTile, name);
+
+  Finder menuOf(String name) => find.descendant(
+    of: tile(name),
+    matching: find.byWidgetPredicate((widget) => widget is PopupMenuButton),
+  );
 
   bool switchOf(WidgetTester tester, String name) => tester
       .widget<Switch>(
@@ -189,12 +198,7 @@ void main() {
       (roomId: '!b:example.org', stateKey: 'cats'),
     });
 
-    await tester.tap(
-      find.descendant(
-        of: tile('Party'),
-        matching: find.byType(PopupMenuButton<bool>),
-      ),
-    );
+    await tester.tap(menuOf('Party'));
     await settle(tester);
     await tester.tap(find.text('Remove from list'));
     await settle(tester);
@@ -219,5 +223,24 @@ void main() {
     await tester.tap(find.text('My emojis and stickers'));
     await settle(tester);
     expect(find.text('mine page'), findsOneWidget);
+  });
+
+  testWidgets('a pack can take you to its chat', (tester) async {
+    await mount(tester);
+    Future<void> openMenu(String name) async {
+      await tester.tap(menuOf(name));
+      await settle(tester);
+    }
+
+    await openMenu('!gone:example.org');
+    expect(find.text('Open chat'), findsNothing);
+    expect(find.text('Remove from list'), findsOneWidget);
+    await tester.tapAt(const Offset(4, 4));
+    await settle(tester);
+
+    await openMenu('Cats');
+    await tester.tap(find.text('Open chat'));
+    await settle(tester);
+    expect(find.text('chat !b:example.org'), findsOneWidget);
   });
 }

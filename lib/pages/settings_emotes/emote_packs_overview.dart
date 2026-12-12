@@ -105,6 +105,8 @@ class _EmotePacksOverviewState extends State<EmotePacksOverview> {
   }
 }
 
+enum _PackAction { openChat, remove }
+
 class _PackInfo {
   _PackInfo(this.client, this.ref, this.enabled)
     : room = client.getRoomById(ref.roomId) {
@@ -171,11 +173,23 @@ class _PackTile extends StatelessWidget {
               () => setEmotePackEnabled(pack.client, pack.ref, enabled),
             ),
           ),
-          PopupMenuButton<bool>(
-            onSelected: (_) =>
-                onUpdate(() => forgetEmotePack(pack.client, pack.ref)),
+          PopupMenuButton<_PackAction>(
+            onSelected: (action) => switch (action) {
+              _PackAction.openChat => context.go('/rooms/${pack.ref.roomId}'),
+              _PackAction.remove => onUpdate(
+                () => forgetEmotePack(pack.client, pack.ref),
+              ),
+            },
             itemBuilder: (context) => [
-              PopupMenuItem(value: true, child: Text(l10n.removeFromList)),
+              if (room?.membership == Membership.join)
+                PopupMenuItem(
+                  value: _PackAction.openChat,
+                  child: Text(l10n.openChat),
+                ),
+              PopupMenuItem(
+                value: _PackAction.remove,
+                child: Text(l10n.removeFromList),
+              ),
             ],
           ),
         ],
