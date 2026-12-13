@@ -10,6 +10,7 @@ import 'package:hermes/config/app_config.dart';
 import 'package:hermes/config/setting_keys.dart';
 import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/pages/chat/trust_user_key_dialog.dart';
+import 'package:hermes/utils/app_font.dart';
 import 'package:hermes/utils/markdown_context_builder.dart';
 import 'package:hermes/utils/ordered_image_packs.dart';
 import 'package:hermes/utils/platform_infos.dart';
@@ -280,7 +281,7 @@ class InputBar extends StatelessWidget {
           onTap: () => onSelected(suggestion),
           title: Text(
             commandExample(command),
-            style: const TextStyle(fontFamily: 'RobotoMono'),
+            style: TextStyle(fontFamily: AppFont.monospaceFamily),
           ),
           subtitle: Text(
             hint,

@@ -10,6 +10,7 @@ import 'package:flutter_math_fork/flutter_math.dart';
 import 'package:hermes/config/setting_keys.dart';
 import 'package:hermes/config/themes.dart';
 import 'package:hermes/l10n/l10n.dart';
+import 'package:hermes/utils/app_font.dart';
 import 'package:hermes/utils/code_highlight_theme.dart';
 import 'package:hermes/utils/event_checkbox_extension.dart';
 import 'package:hermes/widgets/avatar.dart';
@@ -409,6 +410,7 @@ class HtmlMessage extends StatelessWidget {
                   : const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
               child: Text.rich(
                 TextSpan(children: [_renderCodeBlockNode(element)]),
+                style: TextStyle(fontFamily: AppFont.monospaceFamily),
                 selectionColor: hightlightTextColor.withAlpha(128),
               ),
             ),

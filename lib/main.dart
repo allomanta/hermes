@@ -73,7 +73,7 @@ void main(List<String> args) => runZonedGuarded(() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   final store = await AppSettings.init();
-  if (AppSettings.useSystemFont.value) await AppFont.loadSystemFamily();
+  await AppFont.loadFamilies();
   Logs().i('Welcome to ${AppSettings.applicationName.value} <3');
 
   kEnableMatrixSdkBenchmarks = AppSettings.benchmarksInLogs.value;

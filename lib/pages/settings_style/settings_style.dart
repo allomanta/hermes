@@ -5,6 +5,7 @@
 
 import 'package:file_picker/file_picker.dart';
 import 'package:hermes/config/setting_keys.dart';
+import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/utils/account_config.dart';
 import 'package:hermes/utils/app_font.dart';
 import 'package:hermes/utils/file_selector.dart';
@@ -27,8 +28,8 @@ class SettingsStyleController extends State<SettingsStyle> {
   @override
   void initState() {
     super.initState();
-    // Shown in the system font toggle's subtitle.
-    AppFont.loadSystemFamily().then((_) {
+    // Shown in the system font toggles' subtitles.
+    AppFont.loadSystemFamilies().then((_) {
       if (mounted) setState(() {});
     });
   }
@@ -147,21 +148,37 @@ class SettingsStyleController extends State<SettingsStyle> {
     setState(() {});
   }
 
-  Future<void> setUseSystemFont(bool useSystemFont) async {
-    await AppSettings.useSystemFont.setItem(useSystemFont);
-    if (useSystemFont) await AppFont.loadSystemFamily();
-    if (!mounted) return;
-    ThemeController.of(context).refresh();
-    setState(() {});
-  }
+  Future<void> setUseSystemFont(bool useSystemFont) =>
+      _changeFont(() => AppSettings.useSystemFont.setItem(useSystemFont));
+
+  Future<void> setUseSystemMonospaceFont(bool useSystemFont) => _changeFont(
+    () => AppSettings.useSystemMonospaceFont.setItem(useSystemFont),
+  );
 
   Future<void> pickFontFamily() async {
     final family = await showFontFamilyDialog(
       context,
+      title: L10n.of(context).font,
       initialFamily: AppSettings.fontFamily.value,
     );
     if (family == null) return;
-    await AppSettings.fontFamily.setItem(family);
+    await _changeFont(() => AppSettings.fontFamily.setItem(family));
+  }
+
+  Future<void> pickMonospaceFontFamily() async {
+    final family = await showFontFamilyDialog(
+      context,
+      title: L10n.of(context).monospaceFont,
+      initialFamily: AppSettings.monospaceFontFamily.value,
+      monospace: true,
+    );
+    if (family == null) return;
+    await _changeFont(() => AppSettings.monospaceFontFamily.setItem(family));
+  }
+
+  Future<void> _changeFont(Future<void> Function() save) async {
+    await save();
+    await AppFont.loadFamilies();
     if (!mounted) return;
     ThemeController.of(context).refresh();
     setState(() {});

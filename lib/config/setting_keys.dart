@@ -41,6 +41,13 @@ enum AppSettings<T> {
 
   /// Font family for the whole app; empty = platform default.
   fontFamily<String>('chat.pantheon.font_family', ''),
+  useSystemMonospaceFont<bool>(
+    'chat.pantheon.use_system_monospace_font',
+    false,
+  ),
+
+  /// Font family for code and other monospace text; empty = RobotoMono.
+  monospaceFontFamily<String>('chat.pantheon.monospace_font_family', ''),
   interfaceScale<double>('chat.pantheon.interface_scale', 1.0),
   hideRedactedEvents<bool>('chat.pantheon.hideRedactedEvents', true),
   hideUnknownEvents<bool>('chat.pantheon.hideUnknownEvents', true),

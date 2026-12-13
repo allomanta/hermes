@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:hermes/config/app_config.dart';
 import 'package:hermes/config/setting_keys.dart';
 import 'package:hermes/l10n/l10n.dart';
+import 'package:hermes/utils/app_font.dart';
 import 'package:hermes/utils/platform_infos.dart';
 import 'package:hermes/widgets/adaptive_dialogs/adaptive_dialog_action.dart';
 import 'package:hermes/widgets/hermes_app.dart';
@@ -81,7 +82,10 @@ class ErrorReporter {
           child: SingleChildScrollView(
             child: Text(
               text,
-              style: const TextStyle(fontSize: 14, fontFamily: 'RobotoMono'),
+              style: TextStyle(
+                fontSize: 14,
+                fontFamily: AppFont.monospaceFamily,
+              ),
             ),
           ),
         ),

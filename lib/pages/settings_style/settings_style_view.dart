@@ -379,6 +379,27 @@ class SettingsStyleView extends StatelessWidget {
               trailing: const Icon(Icons.chevron_right_outlined),
               onTap: controller.pickFontFamily,
             ),
+            if (!kIsWeb)
+              SwitchListTile.adaptive(
+                value: AppSettings.useSystemMonospaceFont.value,
+                title: Text(L10n.of(context).useSystemMonospaceFont),
+                subtitle: AppFont.systemMonospaceFamily == null
+                    ? null
+                    : Text(AppFont.systemMonospaceFamily!),
+                onChanged: controller.setUseSystemMonospaceFont,
+              ),
+            ListTile(
+              enabled: kIsWeb || !AppSettings.useSystemMonospaceFont.value,
+              title: Text(L10n.of(context).monospaceFont),
+              subtitle: Text(
+                AppSettings.monospaceFontFamily.value.isEmpty
+                    ? L10n.of(context).defaultFont
+                    : AppSettings.monospaceFontFamily.value,
+                style: TextStyle(fontFamily: AppFont.monospaceFamily),
+              ),
+              trailing: const Icon(Icons.chevron_right_outlined),
+              onTap: controller.pickMonospaceFontFamily,
+            ),
             ListTile(
               title: Text(L10n.of(context).fontSize),
               trailing: Text('× ${AppSettings.fontSizeFactor.value}'),

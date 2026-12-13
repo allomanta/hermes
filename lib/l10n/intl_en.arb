@@ -864,6 +864,8 @@
     "defaultFont": "Default",
     "fontFamilyHint": "Font family name",
     "useSystemFont": "Use system font",
+    "monospaceFont": "Monospace font",
+    "useSystemMonospaceFont": "Use system monospace font",
     "interfaceScale": "Interface scale",
     "@fontSize": {
         "type": "String",

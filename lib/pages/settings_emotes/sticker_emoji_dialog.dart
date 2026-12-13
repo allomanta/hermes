@@ -1,6 +1,7 @@
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/pages/chat/chat_emoji_picker.dart' show NoRecent;
+import 'package:hermes/utils/app_font.dart';
 import 'package:hermes/utils/sticker_names.dart';
 import 'package:hermes/widgets/emoji_search_view.dart';
 import 'package:hermes/widgets/mxc_image.dart';
@@ -82,7 +83,9 @@ class _StickerEmojiDialogState extends State<StickerEmojiDialog> {
                             ? l10n.stickerEmojisHint(maxStickerEmojis)
                             : ':$name:',
                         style: theme.textTheme.bodySmall?.copyWith(
-                          fontFamily: name == null ? null : 'RobotoMono',
+                          fontFamily: name == null
+                              ? null
+                              : AppFont.monospaceFamily,
                         ),
                       ),
                     ],

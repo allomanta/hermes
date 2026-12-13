@@ -3,6 +3,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:hermes/utils/app_font.dart';
 import 'package:hermes/utils/string_color.dart';
 import 'package:hermes/utils/well_formed_text.dart';
 import 'package:hermes/widgets/mxc_image.dart';
@@ -103,7 +104,7 @@ class Avatar extends StatelessWidget {
                         fallbackLetters,
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          fontFamily: 'RobotoMono',
+                          fontFamily: AppFont.monospaceFamily,
                           color:
                               textColor ??
                               fallbackLetters.colorScheme.onPrimaryContainer,

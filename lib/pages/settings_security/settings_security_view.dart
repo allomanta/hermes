@@ -8,6 +8,7 @@ import 'package:hermes/config/app_config.dart';
 import 'package:hermes/config/setting_keys.dart';
 import 'package:hermes/config/themes.dart';
 import 'package:hermes/l10n/l10n.dart';
+import 'package:hermes/utils/app_font.dart';
 import 'package:hermes/utils/beautify_string_extension.dart';
 import 'package:hermes/utils/platform_infos.dart';
 import 'package:hermes/widgets/app_lock.dart';
@@ -188,7 +189,7 @@ class SettingsSecurityView extends StatelessWidget {
                       leading: const Icon(Icons.verified_user_outlined),
                       subtitle: SelectableText(
                         publicMasterKey.beautified,
-                        style: const TextStyle(fontFamily: 'RobotoMono'),
+                        style: TextStyle(fontFamily: AppFont.monospaceFamily),
                       ),
                     ),
                   ListTile(
@@ -196,7 +197,7 @@ class SettingsSecurityView extends StatelessWidget {
                     leading: const Icon(Icons.mobile_friendly_outlined),
                     subtitle: SelectableText(
                       Matrix.of(context).client.fingerprintKey.beautified,
-                      style: const TextStyle(fontFamily: 'RobotoMono'),
+                      style: TextStyle(fontFamily: AppFont.monospaceFamily),
                     ),
                   ),
                   if (capabilities?.mChangePassword?.enabled != false ||
