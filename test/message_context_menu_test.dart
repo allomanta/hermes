@@ -435,6 +435,15 @@ void main() {
       }
       expect(tester.getTopLeft(bubble).dx, lessThan(bubbleStart.dx - 20));
       expect(tester.getTopLeft(timestamp), timestampStart);
+      final replyIcon = find.byIcon(Icons.reply_outlined);
+      expect(
+        find.ancestor(of: replyIcon, matching: find.byType(ReplySwipeOffset)),
+        findsOneWidget,
+      );
+      expect(
+        tester.getCenter(replyIcon).dy,
+        moreOrLessEquals(tester.getCenter(bubble).dy, epsilon: 3),
+      );
       await gesture.moveBy(const Offset(-60, 0));
       await gesture.up();
       await tester.pumpAndSettle();

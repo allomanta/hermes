@@ -84,37 +84,6 @@ class _ReplySwipeState extends State<ReplySwipe>
     super.dispose();
   }
 
-  Widget _defaultBackground(
-    BuildContext context,
-    bool movesRight,
-    double progress,
-  ) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16.0),
-      child: Align(
-        alignment: movesRight ? Alignment.centerLeft : Alignment.centerRight,
-        child: Opacity(
-          opacity: progress,
-          child: Transform.scale(
-            scale: 0.1 + progress * 0.6,
-            child: Material(
-              color: theme.colorScheme.primaryContainer,
-              shape: const CircleBorder(),
-              child: Padding(
-                padding: const EdgeInsets.all(8.0),
-                child: Icon(
-                  Icons.reply_outlined,
-                  color: theme.colorScheme.onPrimaryContainer,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final ltr = Directionality.of(context) == TextDirection.ltr;
@@ -161,36 +130,37 @@ class _ReplySwipeState extends State<ReplySwipe>
             ),
       },
       child: _ReplySwipeScope(
-        offset: widget.translateChild ? Offset.zero : Offset(sign * _dragX, 0),
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            if (_dragX > 0)
-              Positioned.fill(
-                child: backgroundBuilder(context, movesRight, progress),
-              ),
-            if (widget.translateChild)
-              Transform.translate(
-                offset: Offset(sign * _dragX, 0.0),
-                child: widget.child,
-              )
-            else
-              widget.child,
-          ],
-        ),
+        offset: Offset(sign * _dragX, 0),
+        progress: progress,
+        movesRight: movesRight,
+        background: backgroundBuilder,
+        child: widget.translateChild
+            ? ReplySwipeOffset(child: widget.child)
+            : widget.child,
       ),
     );
   }
 }
 
 class _ReplySwipeScope extends InheritedWidget {
-  const _ReplySwipeScope({required this.offset, required super.child});
+  const _ReplySwipeScope({
+    required this.offset,
+    required this.progress,
+    required this.movesRight,
+    required this.background,
+    required super.child,
+  });
 
   final Offset offset;
+  final double progress;
+  final bool movesRight;
+  final ReplyBackgroundBuilder background;
 
   @override
   bool updateShouldNotify(_ReplySwipeScope oldWidget) =>
-      offset != oldWidget.offset;
+      offset != oldWidget.offset ||
+      movesRight != oldWidget.movesRight ||
+      background != oldWidget.background;
 }
 
 class ReplySwipeOffset extends StatelessWidget {
@@ -200,11 +170,49 @@ class ReplySwipeOffset extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final offset =
-        context
-            .dependOnInheritedWidgetOfExactType<_ReplySwipeScope>()
-            ?.offset ??
-        Offset.zero;
-    return Transform.translate(offset: offset, child: child);
+    final swipe = context
+        .dependOnInheritedWidgetOfExactType<_ReplySwipeScope>();
+    if (swipe == null) return child;
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        if (swipe.offset != Offset.zero)
+          Positioned.fill(
+            child: swipe.background(context, swipe.movesRight, swipe.progress),
+          ),
+        Transform.translate(offset: swipe.offset, child: child),
+      ],
+    );
   }
+}
+
+Widget _defaultBackground(
+  BuildContext context,
+  bool movesRight,
+  double progress,
+) {
+  final theme = Theme.of(context);
+  return Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 16.0),
+    child: Align(
+      alignment: movesRight ? Alignment.centerLeft : Alignment.centerRight,
+      child: Opacity(
+        opacity: progress,
+        child: Transform.scale(
+          scale: 0.1 + progress * 0.6,
+          child: Material(
+            color: theme.colorScheme.primaryContainer,
+            shape: const CircleBorder(),
+            child: Padding(
+              padding: const EdgeInsets.all(8.0),
+              child: Icon(
+                Icons.reply_outlined,
+                color: theme.colorScheme.onPrimaryContainer,
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }
