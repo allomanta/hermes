@@ -22,7 +22,7 @@ class _Room extends Fake implements Room {
   _Room(this.id, this.name, this.client, {this.isSpace = false});
 
   @override
-  final String id;
+  final RoomId id;
   @override
   final String name;
   @override
@@ -66,7 +66,7 @@ class _Room extends Fake implements Room {
                 StrippedStateEvent(
                   type: EventTypes.SpaceChild,
                   stateKey: room.id,
-                  senderId: '@me:example.org',
+                  senderId: UserId('@me:example.org'),
                   content: {
                     'via': ['example.org'],
                   },
@@ -83,13 +83,13 @@ class _Client extends Fake implements Client {
 
   @override
   late final rooms = <Room>[
-    _Room('!pinned:example.org', 'Pinned', this),
-    _Room('!recent1:example.org', 'Recent One', this),
-    _Room('!recent2:example.org', 'Recent Two', this),
-    _Room('!missing:example.org', 'Missing Recent', this),
-    _Room('!older1:example.org', 'Older One', this),
-    _Room('!older2:example.org', 'Older Two', this),
-    _Room('!space:example.org', 'Example Space', this, isSpace: true),
+    _Room(RoomId('!pinned:example.org'), 'Pinned', this),
+    _Room(RoomId('!recent1:example.org'), 'Recent One', this),
+    _Room(RoomId('!recent2:example.org'), 'Recent Two', this),
+    _Room(RoomId('!missing:example.org'), 'Missing Recent', this),
+    _Room(RoomId('!older1:example.org'), 'Older One', this),
+    _Room(RoomId('!older2:example.org'), 'Older Two', this),
+    _Room(RoomId('!space:example.org'), 'Example Space', this, isSpace: true),
   ];
 
   @override
@@ -155,6 +155,7 @@ void main() {
               spaceId: '!space:example.org',
               activeChat: null,
               onBack: () {},
+              setActiveSpace: (_) {},
               onUnreadChanged: () {},
               onChatTab: (_) {},
             ),
@@ -198,6 +199,7 @@ void main() {
             spaceId: '!space:example.org',
             activeChat: null,
             onBack: () {},
+            setActiveSpace: (_) {},
             onUnreadChanged: () {},
             onChatTab: (room) => opened.add(room.id),
           ),
@@ -241,7 +243,7 @@ void main() {
     final store = await SharedPreferences.getInstance();
     final client = _Client();
     client.rooms.add(
-      _Room('!sub:example.org', 'Sub Space', client, isSpace: true),
+      _Room(RoomId('!sub:example.org'), 'Sub Space', client, isSpace: true),
     );
     addTearDown(client.onSync.close);
     final router = GoRouter(
@@ -252,6 +254,7 @@ void main() {
             spaceId: '!space:example.org',
             activeChat: null,
             onBack: () {},
+            setActiveSpace: (_) {},
             onUnreadChanged: () {},
             onChatTab: (_) {},
           ),

@@ -1,5 +1,5 @@
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Custom recognizer that only accepts drags once movement exceeds touch slop
 /// in the externally provided horizontal direction.

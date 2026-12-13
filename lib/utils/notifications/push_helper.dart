@@ -454,7 +454,7 @@ Future<void> clearReadNotifications({
       for (final room
           in candidates == null
               ? client.rooms
-              : [for (final id in candidates) ?client.getRoomById(id)])
+              : [for (final id in candidates) ?client.getRoomById(RoomId(id))])
         if (openedRoomId != null || !room.isUnreadOrInvited) room.id,
     };
     if (readRoomIds.isEmpty) return;
@@ -490,7 +490,7 @@ Future<void> clearReadNotifications({
       }
       if (notification.id == client.clientName.hashCode) continue;
       final room = payload.roomId != null
-          ? client.getRoomById(payload.roomId!)
+          ? client.getRoomById(RoomId(payload.roomId!))
           : client.rooms.firstWhereOrNull(
               (room) =>
                   notification.id ==
@@ -544,7 +544,7 @@ Future<bool> isPushAlreadyRead(Event event) async =>
 Future<bool> _hasSeenEvent(Client client, Room room, String? eventId) async {
   if (eventId == null || eventId.isEmpty || eventId == 'null') return true;
   if (room.lastEvent?.eventId == eventId) return true;
-  return await client.database.getEventById(eventId, room) != null;
+  return await client.database.getEventById(EventId(eventId), room) != null;
 }
 
 Future<void> updateSummaryNotification({

@@ -128,7 +128,7 @@ class AndroidShareShortcuts {
             (client) =>
                 client.clientName == target.clientName && client.isLogged(),
           )
-          ?.getRoomById(target.roomId);
+          ?.getRoomById(RoomId(target.roomId));
       if (room != null &&
           room.membership == Membership.join &&
           !room.isSpace &&

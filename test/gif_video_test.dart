@@ -32,10 +32,10 @@ Event _video(Client client, Map<String, Object?> info) => Event(
     'info': {'mimetype': 'video/mp4', 'w': 270, 'h': 480, ...info},
   },
   type: EventTypes.Message,
-  eventId: r'$video',
-  senderId: '@signal_friend:example.org',
+  eventId: EventId(r'$video'),
+  senderId: UserId('@signal_friend:example.org'),
   originServerTs: DateTime(2026, 12, 4),
-  room: Room(id: '!room:example.org', client: client),
+  room: Room(id: RoomId('!room:example.org'), client: client),
 );
 
 const _bridgedGif = {

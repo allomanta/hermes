@@ -66,6 +66,12 @@ abstract class PantheonThemes {
       brightness: brightness,
       colorScheme: colorScheme,
       dividerColor: dividerColor,
+
+      popupMenuTheme: PopupMenuThemeData(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppConfig.borderRadius),
+        ),
+      ),
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: SegmentedButton.styleFrom(
           iconColor: colorScheme.onSurface,
@@ -116,8 +122,7 @@ abstract class PantheonThemes {
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
         strokeCap: StrokeCap.round,
-        color: colorScheme.primary,
-        refreshBackgroundColor: colorScheme.primaryContainer,
+        circularTrackColor: colorScheme.primaryContainer,
       ),
       snackBarTheme: isColumnMode
           ? const SnackBarThemeData(

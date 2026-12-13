@@ -22,6 +22,7 @@ import 'package:hermes/widgets/matrix.dart';
 import 'package:hermes/widgets/view_model_builder.dart';
 import 'package:livekit_client/livekit_client.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:matrix/matrix.dart';
 
 class CallPage extends StatelessWidget {
   final String roomId;
@@ -30,7 +31,7 @@ class CallPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final room = Matrix.of(context).client.getRoomById(roomId)!;
+    final room = Matrix.of(context).client.getRoomById(RoomId(roomId))!;
     final mini = Matrix.of(context).callPosition.value != .fullScreen;
     final tileSize = PantheonThemes.isColumnMode(context) ? 256.0 : 128.0;
     return ViewModelBuilder(

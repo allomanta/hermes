@@ -16,14 +16,14 @@ void main() {
       ),
     );
     Room room(String id, String name, Map<String, String> packs) {
-      final room = Room(id: id, client: client);
+      final room = Room(id: RoomId(id), client: client);
       Event state(String type, String key, Map<String, Object?> content) =>
           Event(
             content: content,
             type: type,
             stateKey: key,
-            eventId: '\$$id$type$key',
-            senderId: '@alice:example.org',
+            eventId: EventId('\$$id$type$key'),
+            senderId: UserId('@alice:example.org'),
             originServerTs: DateTime(2026, 12, 13),
             room: room,
           );

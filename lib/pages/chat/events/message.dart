@@ -53,7 +53,7 @@ class Message extends StatelessWidget {
   final void Function() onMention;
   final void Function() onEdit;
   final ({bool pin, bool edit, bool redact}) Function() allowedActions;
-  final void Function(String eventId)? enterThread;
+  final void Function(EventId eventId)? enterThread;
   final bool longPressSelect;
   final bool selected;
   final bool Function()? hasTextSelection;
@@ -650,7 +650,9 @@ class Message extends StatelessWidget {
                                                           eventId:
                                                               event
                                                                   .inReplyToEventId() ??
-                                                              '\$fake_event_id',
+                                                              EventId(
+                                                                '\$fake_event_id',
+                                                              ),
                                                           content: {
                                                             'msgtype': 'm.text',
                                                             'body': '...',

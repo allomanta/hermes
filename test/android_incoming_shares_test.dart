@@ -44,7 +44,7 @@ class _Room extends Fake implements Room {
   @override
   final _Client client;
   @override
-  final String id;
+  final RoomId id;
   @override
   bool get isSpace => false;
   @override
@@ -56,7 +56,7 @@ class _Room extends Fake implements Room {
   @override
   Uri? get avatar => null;
   @override
-  String? get directChatMatrixID => '@friend:example.org';
+  UserId? get directChatMatrixID => UserId('@friend:example.org');
   @override
   String getLocalizedDisplayname([
     MatrixLocalizations i18n = const MatrixDefaultLocalizations(),
@@ -227,7 +227,7 @@ void main() {
         SharedPreferences.setMockInitialValues({});
         final store = await SharedPreferences.getInstance();
         final client = _Client();
-        final room = _Room(client, '!target');
+        final room = _Room(client, RoomId('!target'));
         final ready = Completer<void>();
         client.roomsLoading = ready.future;
         List<ShareItem>? delivered;
@@ -363,7 +363,7 @@ void main() {
           name,
         );
       }
-      _Room(client, '!target');
+      _Room(client, RoomId('!target'));
       client.onSync.add(SyncUpdate(nextBatch: 'ready'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Target chat'));

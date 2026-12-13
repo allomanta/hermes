@@ -164,11 +164,15 @@ class _SpacesNavigationRailState extends State<SpacesNavigationRail> {
                     if (child.roomId != null) child.roomId!,
                 },
             };
-            final nestedSpaceIds = {
-              for (final childIds in childIdsBySpace.values) ...childIds,
-            };
+            bool isChild(Room parent, Room child) =>
+                childIdsBySpace[parent.id]!.contains(child.id);
             final rootSpaces = allSpaces
-                .where((space) => !nestedSpaceIds.contains(space.id))
+                .where(
+                  (space) => !allSpaces.any(
+                    (parent) =>
+                        isChild(parent, space) && !isChild(space, parent),
+                  ),
+                )
                 .toList();
             final savedPositions = {
               for (var i = 0; i < _spaceOrder.length; i++) _spaceOrder[i]: i,
@@ -265,7 +269,7 @@ class _SpacesNavigationRailState extends State<SpacesNavigationRail> {
                                 pressedPosition == null) {
                               return;
                             }
-                            final space = client.getRoomById(pressedSpaceId);
+                            final space = client.getRoomById(RoomId(pressedSpaceId));
                             if (space != null) {
                               unawaited(_showSpaceMenu(space, pressedPosition));
                             }

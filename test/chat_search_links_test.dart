@@ -14,9 +14,9 @@ import 'package:hermes/pages/chat_search/chat_search_images_tab.dart';
 import 'package:hermes/pages/chat_search/chat_search_links_tab.dart';
 import 'package:hermes/pages/chat_search/chat_search_message_tab.dart';
 import 'package:hermes/pages/chat_search/chat_search_page.dart';
+import 'package:hermes/utils/matrix_sdk_extensions/event_links_extension.dart';
 import 'package:hermes/utils/search_index/message_search_index.dart';
 import 'package:hermes/utils/search_index/message_search_indexer.dart';
-import 'package:hermes/utils/matrix_sdk_extensions/event_links_extension.dart';
 import 'package:hermes/widgets/matrix.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/encryption.dart';
@@ -101,7 +101,7 @@ class _Room extends Fake implements Room {
   @override
   final _Client client = _Client();
   @override
-  String get id => '!chat:example.org';
+  RoomId get id => RoomId('!chat:example.org');
   @override
   // ignore: non_constant_identifier_names
   String? prev_batch = 'start';
@@ -112,7 +112,7 @@ class _Room extends Fake implements Room {
   ]) => 'Chat';
   @override
   User unsafeGetUserFromMemoryOrFallback(String id) =>
-      User(id, room: this, displayName: 'Alice');
+      User(UserId(id), room: this, displayName: 'Alice');
 
   final batches = <String?>[];
   final queries = <String?>[];
@@ -194,8 +194,8 @@ Event _event(
   String type = EventTypes.Message,
 }) => Event(
   room: room,
-  eventId: id,
-  senderId: '@alice:example.org',
+  eventId: EventId(id),
+  senderId: UserId('@alice:example.org'),
   type: type,
   originServerTs: DateTime(2026, 9, 1, 12),
   content: {

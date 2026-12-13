@@ -68,7 +68,7 @@ class MessageSearchIndexer {
 
   void _watchRoom(String roomId) {
     if (_disposed || _keySubscriptions.containsKey(roomId)) return;
-    final room = client.getRoomById(roomId);
+    final room = client.getRoomById(RoomId(roomId));
     if (room == null) return;
     _keySubscriptions[roomId] = room.onSessionKeyReceived.stream.listen(
       (sessionId) => unawaited(_retryDecryption(room, sessionId)),
@@ -86,7 +86,7 @@ class MessageSearchIndexer {
       if (session?.isValid != true) return;
       for (final eventId in await index.pendingEvents(room.id, sessionId)) {
         if (_disposed) return;
-        final event = await client.database.getEventById(eventId, room);
+        final event = await client.database.getEventById(EventId(eventId), room);
         if (event == null) {
           _queue(RemoveMessage(eventId));
           continue;
@@ -130,7 +130,7 @@ class MessageSearchIndexer {
         );
       }
       for (final pending in await index.pendingSessions()) {
-        final room = client.getRoomById(pending.roomId);
+        final room = client.getRoomById(RoomId(pending.roomId));
         if (room == null) continue;
         _watchRoom(room.id);
         await _retryDecryption(room, pending.sessionId);
@@ -163,7 +163,7 @@ class MessageSearchIndexer {
   MessageSearchChange? _storedEventChange(String key, String json) {
     final separator = key.indexOf('|');
     if (separator < 0) return null;
-    final room = client.getRoomById(key.substring(0, separator));
+    final room = client.getRoomById(RoomId(key.substring(0, separator)));
     if (room == null) return null;
     try {
       return changeFor(

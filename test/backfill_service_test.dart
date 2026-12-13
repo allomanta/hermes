@@ -32,8 +32,8 @@ class _Timeline extends Fake implements Timeline {
         Event(
           content: {'msgtype': MessageTypes.Text, 'body': '$i'},
           type: EventTypes.Message,
-          eventId: '\$${room.id}-$requests-$i',
-          senderId: '@alice:example.org',
+          eventId: EventId('\$${room.id}-$requests-$i'),
+          senderId: UserId('@alice:example.org'),
           originServerTs: DateTime(2026),
           room: room,
         ),
@@ -49,7 +49,7 @@ class _Room extends Fake implements Room {
   _Room(this.id, {this.pages = 3, this.failAt});
 
   @override
-  final String id;
+  final RoomId id;
   final int pages;
   final int? failAt;
   final timelines = <_Timeline>[];
@@ -86,7 +86,7 @@ class _Client extends Fake implements Client {
 
 void main() {
   test('a room is paged until its history ends and then released', () async {
-    final room = _Room('!a', pages: 3);
+    final room = _Room(RoomId('!a'), pages: 3);
     final progress = <double?>[];
     await BackfillService.backfillRoom(
       room,
@@ -100,7 +100,7 @@ void main() {
   });
 
   test('a failing room still releases its timeline', () async {
-    final room = _Room('!a', pages: 5, failAt: 2);
+    final room = _Room(RoomId('!a'), pages: 5, failAt: 2);
     await BackfillService.backfillRoom(room, perRequest: 10);
     expect(room.timelines.single.requests, 2);
     expect(room.timelines.single.cancelled, isTrue);
@@ -109,9 +109,9 @@ void main() {
   test('all chats reuse the room backfill and can be cancelled', () async {
     var cancelled = false;
     final rooms = [
-      _Room('!a', pages: 2),
-      _Room('!b', pages: 5),
-      _Room('!c', pages: 2),
+      _Room(RoomId('!a'), pages: 2),
+      _Room(RoomId('!b'), pages: 5),
+      _Room(RoomId('!c'), pages: 2),
     ];
     rooms[1].onRequest = () {
       if (rooms[1].timelines.single.requests == 2) cancelled = true;
@@ -134,8 +134,10 @@ void main() {
 
   test('a second backfill waits for the first one to stop', () async {
     final order = <String>[];
-    final first = _Room('!a', pages: 3)..onRequest = () => order.add('a');
-    final second = _Room('!b', pages: 3)..onRequest = () => order.add('b');
+    final first = _Room(RoomId('!a'), pages: 3)
+      ..onRequest = () => order.add('a');
+    final second = _Room(RoomId('!b'), pages: 3)
+      ..onRequest = () => order.add('b');
     await Future.wait([
       BackfillService.backfillRoom(first, perRequest: 10, maxEvents: 0),
       BackfillService.backfillRoom(second, perRequest: 10, maxEvents: 0),

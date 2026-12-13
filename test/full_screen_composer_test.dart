@@ -39,7 +39,7 @@ void main() {
         ),
       ),
     );
-    final room = Room(id: '!room:example.org', client: client);
+    final room = Room(id: RoomId('!room:example.org'), client: client);
     await tester.pumpWidget(
       Provider<MatrixState>.value(
         value: _Matrix(client),

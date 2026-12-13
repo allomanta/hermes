@@ -4,7 +4,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
 
 import '../utils/hermes_tester.dart';
 import 'auth_flows.dart';
@@ -19,10 +18,7 @@ extension on HermesTester {
     await ensureGroupChatCreated();
 
     await tapOn(ChatFlows.groupChatName);
-    const testMessage = 'Hello from integration test!';
-    await enterText(Key('chat_input_field'), testMessage);
-    await tapOn(Key('send_button'));
-    await waitFor(testMessage);
+    await sendMessage('Hello from integration test!');
     await goBack();
   }
 }

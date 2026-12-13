@@ -15,7 +15,7 @@ class _Room extends Fake implements Room {
   _Room(this.id, {this.isUnreadOrInvited = true});
 
   @override
-  final String id;
+  final RoomId id;
 
   @override
   bool isUnreadOrInvited;
@@ -31,7 +31,7 @@ class _Event extends Fake implements Event {
   _Event(this.eventId, [this._room]);
 
   @override
-  final String eventId;
+  final EventId eventId;
 
   final Room? _room;
 
@@ -44,7 +44,7 @@ class _Database extends Fake implements DatabaseApi {
 
   @override
   Future<Event?> getEventById(String eventId, Room room) async =>
-      seen.contains(eventId) ? _Event(eventId) : null;
+      seen.contains(eventId) ? _Event(EventId(eventId)) : null;
 }
 
 class _Client extends Fake implements Client {
@@ -128,7 +128,7 @@ void main() {
   });
 
   test('macOS identifies delivered notifications by their payload', () async {
-    final room = _Room('!room:example.org', isUnreadOrInvited: false);
+    final room = _Room(RoomId('!room:example.org'), isUnreadOrInvited: false);
     final client = _Client([room]);
     final notifications = _Notifications()
       ..active.addAll([
@@ -161,7 +161,7 @@ void main() {
   test(
     'a new unread update during enumeration keeps the notification',
     () async {
-      final room = _Room('!room:example.org', isUnreadOrInvited: false);
+      final room = _Room(RoomId('!room:example.org'), isUnreadOrInvited: false);
       final client = _Client([room]);
       final notifications = _Notifications()
         ..onEnumerate = () {
@@ -189,7 +189,7 @@ void main() {
 
   test('Linux clears tracked notifications without enumerating', () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.linux;
-    final room = _Room('!room:example.org', isUnreadOrInvited: false);
+    final room = _Room(RoomId('!room:example.org'), isUnreadOrInvited: false);
     final client = _Client([room]);
     final notifications = _Notifications()
       ..active.add(const ActiveNotification(id: 1));
@@ -210,7 +210,7 @@ void main() {
 
   test('Windows does not look for notifications to clear', () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
-    final room = _Room('!room:example.org', isUnreadOrInvited: false);
+    final room = _Room(RoomId('!room:example.org'), isUnreadOrInvited: false);
     final client = _Client([room]);
     final notifications = _Notifications()
       ..active.add(const ActiveNotification(id: 1));
@@ -237,8 +237,11 @@ void main() {
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
             .setMockMethodCallHandler(channel, null);
       });
-      final readRoom = _Room('!read:example.org', isUnreadOrInvited: false);
-      final unreadRoom = _Room('!unread:example.org');
+      final readRoom = _Room(
+        RoomId('!read:example.org'),
+        isUnreadOrInvited: false,
+      );
+      final unreadRoom = _Room(RoomId('!unread:example.org'));
       final client = _Client([readRoom, unreadRoom]);
       final notifications = _Notifications();
 
@@ -271,8 +274,11 @@ void main() {
   );
 
   test('opening a room clears both push IDs for that account only', () async {
-    final room = _Room('!opened:example.org');
-    final otherRoom = _Room('!other:example.org', isUnreadOrInvited: false);
+    final room = _Room(RoomId('!opened:example.org'));
+    final otherRoom = _Room(
+      RoomId('!other:example.org'),
+      isUnreadOrInvited: false,
+    );
     final client = _Client([room, otherRoom]);
     final notifications = _Notifications()
       ..active.addAll([
@@ -307,7 +313,7 @@ void main() {
   test(
     'general cleanup follows read updates and preserves unread rooms',
     () async {
-      final room = _Room('!room:example.org');
+      final room = _Room(RoomId('!room:example.org'));
       final client = _Client([room]);
       final id = '${client.clientName}_${room.id}'.hashCode;
       final notifications = _Notifications()
@@ -329,9 +335,9 @@ void main() {
   );
 
   test('only the given rooms are checked', () async {
-    final read = _Room('!read:example.org', isUnreadOrInvited: false);
-    final other = _Room('!other:example.org', isUnreadOrInvited: false);
-    final unread = _Room('!unread:example.org');
+    final read = _Room(RoomId('!read:example.org'), isUnreadOrInvited: false);
+    final other = _Room(RoomId('!other:example.org'), isUnreadOrInvited: false);
+    final unread = _Room(RoomId('!unread:example.org'));
     final client = _Client([read, other, unread]);
     final notifications = _Notifications()
       ..active.addAll([
@@ -363,7 +369,7 @@ void main() {
   });
 
   test('the Android summary is skipped without searching the rooms', () async {
-    final room = _Room('!room:example.org', isUnreadOrInvited: false);
+    final room = _Room(RoomId('!room:example.org'), isUnreadOrInvited: false);
     final client = _Client([room]);
     final notifications = _Notifications()
       ..active.add(
@@ -414,10 +420,18 @@ void main() {
     test(
       'a notification for a message that has not synced yet is kept',
       () async {
-        final synced = _Room('!synced:example.org', isUnreadOrInvited: false);
-        final behind = _Room('!behind:example.org', isUnreadOrInvited: false);
-        final latest = _Room('!latest:example.org', isUnreadOrInvited: false)
-          ..lastEvent = _Event(r'$latest');
+        final synced = _Room(
+          RoomId('!synced:example.org'),
+          isUnreadOrInvited: false,
+        );
+        final behind = _Room(
+          RoomId('!behind:example.org'),
+          isUnreadOrInvited: false,
+        );
+        final latest = _Room(
+          RoomId('!latest:example.org'),
+          isUnreadOrInvited: false,
+        )..lastEvent = _Event(EventId(r'$latest'));
         final client = _Client([synced, behind, latest]);
         final notifications = _Notifications()
           ..active.addAll([
@@ -451,7 +465,7 @@ void main() {
     );
 
     test('opening a chat clears it even before its message syncs', () async {
-      final room = _Room('!room:example.org');
+      final room = _Room(RoomId('!room:example.org'));
       final client = _Client([room]);
       final notifications = _Notifications()
         ..active.add(chat(room, r'$not-synced-yet'));
@@ -469,8 +483,11 @@ void main() {
     test(
       'the summary is rebuilt from what is left, not a fresh list',
       () async {
-        final read = _Room('!read:example.org', isUnreadOrInvited: false);
-        final unread = _Room('!unread:example.org');
+        final read = _Room(
+          RoomId('!read:example.org'),
+          isUnreadOrInvited: false,
+        );
+        final unread = _Room(RoomId('!unread:example.org'));
         final client = _Client([read, unread]);
         final summaryId = client.clientName.hashCode;
         final notifications = _Notifications()
@@ -501,7 +518,7 @@ void main() {
     );
 
     test('the summary is removed with the last chat notification', () async {
-      final room = _Room('!room:example.org', isUnreadOrInvited: false);
+      final room = _Room(RoomId('!room:example.org'), isUnreadOrInvited: false);
       final client = _Client([room]);
       final summaryId = client.clientName.hashCode;
       final notifications = _Notifications()
@@ -533,7 +550,7 @@ void main() {
 
     test('a summary left on its own is removed on the next pass', () async {
       final client = _Client([
-        _Room('!read:example.org', isUnreadOrInvited: false),
+        _Room(RoomId('!read:example.org'), isUnreadOrInvited: false),
       ]);
       final summaryId = client.clientName.hashCode;
       final notifications = _Notifications()
@@ -551,8 +568,8 @@ void main() {
     });
 
     test('a chat notification posted meanwhile stays in the summary', () async {
-      final read = _Room('!read:example.org', isUnreadOrInvited: false);
-      final fresh = _Room('!fresh:example.org');
+      final read = _Room(RoomId('!read:example.org'), isUnreadOrInvited: false);
+      final fresh = _Room(RoomId('!fresh:example.org'));
       final client = _Client([read, fresh]);
       final summaryId = client.clientName.hashCode;
       final notifications = _Notifications()
@@ -580,14 +597,23 @@ void main() {
   });
 
   test('a push only counts as read once its message is known', () async {
-    final read = _Room('!read:example.org', isUnreadOrInvited: false)
-      ..lastEvent = _Event(r'$my-later-reply');
-    final unread = _Room('!unread:example.org');
+    final read = _Room(RoomId('!read:example.org'), isUnreadOrInvited: false)
+      ..lastEvent = _Event(EventId(r'$my-later-reply'));
+    final unread = _Room(RoomId('!unread:example.org'));
     _Client([read, unread]);
 
-    expect(await isPushAlreadyRead(_Event(r'$event', read)), isTrue);
-    expect(await isPushAlreadyRead(_Event(r'$my-later-reply', read)), isTrue);
-    expect(await isPushAlreadyRead(_Event(r'$not-synced-yet', read)), isFalse);
-    expect(await isPushAlreadyRead(_Event(r'$event', unread)), isFalse);
+    expect(await isPushAlreadyRead(_Event(EventId(r'$event'), read)), isTrue);
+    expect(
+      await isPushAlreadyRead(_Event(EventId(r'$my-later-reply'), read)),
+      isTrue,
+    );
+    expect(
+      await isPushAlreadyRead(_Event(EventId(r'$not-synced-yet'), read)),
+      isFalse,
+    );
+    expect(
+      await isPushAlreadyRead(_Event(EventId(r'$event'), unread)),
+      isFalse,
+    );
   });
 }

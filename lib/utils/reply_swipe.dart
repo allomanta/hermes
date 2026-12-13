@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hermes/utils/horizontal_swipe_recognizer.dart';
+import 'package:material_ui/material_ui.dart';
 
 typedef ReplyBackgroundBuilder =
     Widget Function(

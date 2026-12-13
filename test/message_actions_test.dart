@@ -22,7 +22,7 @@ class _Client extends Fake implements Client {
   final onSync = CachedStreamController<SyncUpdate>();
   _Client(this.userID);
   @override
-  final String userID;
+  final UserId userID;
   late _Room room;
   @override
   List<Room> get rooms => [];
@@ -35,31 +35,31 @@ class _Room extends Fake implements Room {
   @override
   final _Client client;
   @override
-  String get id => '!room:example.org';
+  RoomId get id => RoomId('!room:example.org');
   @override
   Membership membership = Membership.join;
   @override
-  final List<String> pinnedEventIds = [];
+  final List<EventId> pinnedEventIds = [];
   final redacted = <String>[];
   List<String>? sentPins;
   bool allowPin = true;
   @override
   bool canChangeStateEvent(String type) => allowPin;
   @override
-  Future<String> setPinnedEvents(List<String> ids) async {
+  Future<EventId> setPinnedEvents(List<EventId> ids) async {
     sentPins = ids;
-    return r'$pins';
+    return EventId(r'$pins');
   }
 
   @override
-  Future<String?> redactEvent(
-    String eventId, {
+  Future<EventId?> redactEvent(
+    EventId eventId, {
     String? reason,
     String? txid,
     bool redactAllEdits = false,
   }) async {
     redacted.add(eventId);
-    return r'$redaction';
+    return EventId(r'$redaction');
   }
 }
 
@@ -72,8 +72,8 @@ class _Event extends Event {
     this.canRedact = false,
   }) : super(
          room: room,
-         eventId: id,
-         senderId: sender,
+         eventId: EventId(id),
+         senderId: UserId(sender),
          type: EventTypes.Message,
          originServerTs: DateTime.now(),
          content: {
@@ -91,7 +91,7 @@ class _Event extends Event {
 
 class _Timeline extends Fake implements Timeline {
   @override
-  final Map<String, Map<String, Set<Event>>> aggregatedEvents = {};
+  final Map<EventId, Map<String, Set<Event>>> aggregatedEvents = {};
 }
 
 class _Matrix extends Fake with Diagnosticable implements MatrixState {
@@ -106,7 +106,7 @@ class _Controller extends ChatController {
   @override
   final _Room room;
   @override
-  String get roomId => room.id;
+  RoomId get roomId => room.id;
   @override
   final List<Client?> currentRoomBundle;
   late BuildContext actionContext;
@@ -119,8 +119,8 @@ class _Controller extends ChatController {
 }
 
 Future<_Controller> _mountActions(WidgetTester tester) async {
-  final first = _Client('@first:example.org');
-  final second = _Client('@second:example.org');
+  final first = _Client(UserId('@first:example.org'));
+  final second = _Client(UserId('@second:example.org'));
   first.room = _Room(first);
   second.room = _Room(second);
   final controller = _Controller(first.room, [first, second])
@@ -273,14 +273,14 @@ void main() {
       expect(controller.canEditEvent(foreign), isFalse);
       expect(controller.canRedactEvent(moderated), isTrue);
       expect(controller.canRedactEvent(foreign), isFalse);
-      controller.activeThreadId = 'thread';
+      controller.activeThreadId = EventId('thread');
       expect(controller.canPinEvent(own), isFalse);
       controller.activeThreadId = null;
       controller.room.allowPin = false;
       controller.pinEvent(own);
       expect(controller.room.sentPins, isNull);
       controller.room.allowPin = true;
-      controller.room.pinnedEventIds.add('old');
+      controller.room.pinnedEventIds.add(EventId('old'));
       controller.pinEvent(own);
       await tester.pump(const Duration(milliseconds: 400));
       expect(controller.room.sentPins, ['old', 'own']);

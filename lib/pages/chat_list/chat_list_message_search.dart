@@ -76,10 +76,10 @@ class _ChatListMessageSearchState extends State<ChatListMessageSearch> {
       };
       final events = <Event>[
         for (final hit in page)
-          if (client.getRoomById(hit.roomId) case final room?
+          if (client.getRoomById(RoomId(hit.roomId)) case final room?
               when !room.isSpace &&
                   room.membership == Membership.join &&
-                  seen.add((hit.roomId, hit.eventId)))
+                  seen.add((RoomId(hit.roomId), EventId(hit.eventId))))
             hit.toEvent(room),
       ];
       setState(() {

@@ -21,7 +21,7 @@ class _Client extends Client {
   _Client(DatabaseApi database) : super('copy test', database: database);
 
   @override
-  String? get userID => '@me:example.org';
+  UserId? get userID => UserId('@me:example.org');
 
   final stateWrites = <(String, String, Map<String, Object?>)>[];
 
@@ -35,14 +35,14 @@ class _Client extends Client {
   }
 
   @override
-  Future<String> setRoomStateWithKey(
-    String roomId,
+  Future<EventId> setRoomStateWithKey(
+    RoomId roomId,
     String eventType,
     String stateKey,
     Map<String, Object?> body,
   ) async {
     stateWrites.add((roomId, stateKey, body));
-    return '\$written';
+    return EventId('\$written');
   }
 }
 
@@ -61,14 +61,14 @@ void main() {
       ),
     );
     void room(String id, String name, int myPowerLevel, {Map? pack}) {
-      final room = Room(id: id, client: client);
+      final room = Room(id: RoomId(id), client: client);
       Event state(String type, String stateKey, Map<String, Object?> content) =>
           Event(
             content: content,
             type: type,
             stateKey: stateKey,
-            eventId: '\$$id$type$stateKey',
-            senderId: '@alice:example.org',
+            eventId: EventId('\$$id$type$stateKey'),
+            senderId: UserId('@alice:example.org'),
             originServerTs: DateTime(2026, 12, 13),
             room: room,
           );

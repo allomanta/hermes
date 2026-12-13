@@ -17,7 +17,7 @@ class _ChatController extends ChatController {
 
 class _Event extends Fake implements Event {
   @override
-  String get eventId => r'$latest';
+  EventId get eventId => EventId(r'$latest');
 
   @override
   String? get relationshipType => null;

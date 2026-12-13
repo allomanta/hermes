@@ -59,7 +59,7 @@ class _Room extends Fake implements Room {
         'pack-$pack': StrippedStateEvent(
           type: 'im.ponies.room_emotes',
           stateKey: 'pack-$pack',
-          senderId: '@me:example.org',
+          senderId: UserId('@me:example.org'),
           content: {
             'pack': {
               'display_name': 'Pack $pack',
@@ -86,7 +86,7 @@ class _EmojiRoom extends Fake implements Room {
       '': StrippedStateEvent(
         type: 'im.ponies.room_emotes',
         stateKey: '',
-        senderId: '@me:example.org',
+        senderId: UserId('@me:example.org'),
         content: {
           'pack': {
             'display_name': 'Mixed',

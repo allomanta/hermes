@@ -1483,11 +1483,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "unknownDevice": "Tundmatu seade",
-    "@unknownDevice": {
-        "type": "String",
-        "placeholders": {}
-    },
     "unknownEncryptionAlgorithm": "Tundmatu krüptoalgoritm",
     "@unknownEncryptionAlgorithm": {
         "type": "String",
@@ -1966,7 +1961,6 @@
     "pleaseEnterANumber": "Palun sisesta 0-st suurem number",
     "kickUserDescription": "See kasutaja on nüüd jutuoast välja müksatud, kuid talle pole seatud suhtluskeeldu. Avaliku jututoa puhul saab ta alati uuesti liituda.",
     "blockListDescription": "Sul on võimalik blokeerida neid kasutajaid, kes sind segavad. Oma isiklikku blokerimisloendisse lisatud kasutajad ei saa sulle saata sõnumeid ega kutseid.",
-    "createGroupAndInviteUsers": "Lisa jututuba ja kutsu sinna kasutajaid",
     "blockedUsers": "Blokeeritud kasutajad",
     "groupCanBeFoundViaSearch": "Jututuba on leitav otsinguga",
     "noUsersFoundWithQuery": "Päringuga „{query}“ ei leidunud kahjuks ühtegi kasutajat. Palun kontrolli, et päringus poleks vigu.",
@@ -1996,7 +1990,6 @@
     "passwordsDoNotMatch": "Salasõnad ei klapi omavahel",
     "select": "Vali",
     "pleaseChooseAStrongPassword": "Palun sisesta korralik salasõna",
-    "addChatOrSubSpace": "Lisa vestlus või alamkogukond",
     "leaveEmptyToClearStatus": "Senise oleku eemaldamiseks jäta väärtus tühjaks.",
     "joinSpace": "Liitu kogukonnaga",
     "searchForUsers": "Otsi kasutajat @kasutajanimi ...",
@@ -2152,11 +2145,6 @@
     "noMoreChatsFound": "Rohkem vestlusi ei leidu...",
     "unread": "Lugemata",
     "space": "Kogukond",
-    "goToSpace": "Vaata kogukonda: {space}",
-    "@goToSpace": {
-        "type": "String",
-        "space": {}
-    },
     "markAsUnread": "Märgi mitteloetuks",
     "userLevel": "{level} - kasutaja",
     "@userLevel": {
@@ -2477,7 +2465,6 @@
     "signUpGreeting": "Hermes kasutab hajutatud võrku! Vali server, kuhu tahad oma kasutajakonto lisada ning alustame!",
     "signInGreeting": "Sul juba on Matrixi kasutajakonto olemas? Tere tulemast tagasi! Vali oma koduserver ja logi sisse.",
     "theProcessWasCanceled": "Protsess on katkestatud.",
-    "join": "Liitu",
     "searchOrEnterHomeserverAddress": "Otsi koduserveri aadressi või sisesta see",
     "matrixId": "Matrixi kasutajatunnus",
     "setPowerLevel": "Seadista õigusi",

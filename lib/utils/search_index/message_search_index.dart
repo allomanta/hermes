@@ -90,8 +90,8 @@ extension MessageSearchHitEvent on MessageSearchHit {
     type: msgtype == MessageTypes.Sticker
         ? EventTypes.Sticker
         : EventTypes.Message,
-    eventId: eventId,
-    senderId: sender,
+    eventId: EventId(eventId),
+    senderId: UserId(sender),
     originServerTs: DateTime.fromMillisecondsSinceEpoch(originServerTs),
     room: room,
   );

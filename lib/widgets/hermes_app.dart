@@ -7,6 +7,7 @@ import 'dart:async';
 
 import 'dart:developer';
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter_localizations/flutter_localizations.dart' as legacy;
 import 'package:go_router/go_router.dart';
 import 'package:hermes/config/app_config.dart';
 import 'package:hermes/config/routes.dart';
@@ -107,6 +108,9 @@ class HermesApp extends StatelessWidget {
         localizationsDelegates: [
           ...L10n.localizationsDelegates,
           ...GlobalMaterialLocalizations.delegates,
+          // Packages like emoji_picker_flutter still use package:flutter/material.dart:
+          // ignore: deprecated_member_use
+          legacy.GlobalMaterialLocalizations.delegate,
           ...GlobalCupertinoLocalizations.delegates,
         ],
         supportedLocales: L10n.supportedLocales,

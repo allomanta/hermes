@@ -24,7 +24,7 @@ void main() {
         ),
       ),
     );
-    room = Room(id: '!room:example.org', client: client);
+    room = Room(id: RoomId('!room:example.org'), client: client);
   });
 
   Event file(String body, {String? mimetype, Map<String, Object?>? info}) =>
@@ -36,8 +36,8 @@ void main() {
           'info': {'mimetype': ?mimetype, ...?info},
         },
         type: EventTypes.Message,
-        eventId: '\$file',
-        senderId: '@alice:example.org',
+        eventId: EventId('\$file'),
+        senderId: UserId('@alice:example.org'),
         originServerTs: DateTime(2026, 12, 12),
         room: room,
       );

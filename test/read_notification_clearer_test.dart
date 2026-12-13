@@ -14,7 +14,7 @@ class _Room extends Fake implements Room {
   _Room(this.id, {this.isUnreadOrInvited = false});
 
   @override
-  final String id;
+  final RoomId id;
 
   @override
   bool isUnreadOrInvited;
@@ -78,10 +78,10 @@ void main() {
   late _Notifications notifications;
   late ReadNotificationClearer clearer;
   final rooms = [
-    _Room('!read:x'),
-    _Room('!unread:x', isUnreadOrInvited: true),
-    _Room('!left:x'),
-    _Room('!quiet:x'),
+    _Room(RoomId('!read:x')),
+    _Room(RoomId('!unread:x'), isUnreadOrInvited: true),
+    _Room(RoomId('!left:x')),
+    _Room(RoomId('!quiet:x')),
   ];
 
   Future<void> settle() => Future<void>.delayed(delay * 5);

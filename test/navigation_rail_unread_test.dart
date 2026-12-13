@@ -23,7 +23,7 @@ class _Room extends Fake implements Room {
   bool unread = false;
 
   @override
-  String get id => '!room:example.org';
+  RoomId get id => RoomId('!room:example.org');
   @override
   bool get isSpace => false;
   @override
@@ -38,7 +38,10 @@ class _Space extends Fake implements Room {
   _Space(this.id, this.displayName, {this.childIds = const []});
 
   @override
-  final String id;
+  RoomSummary get summary => RoomSummary.fromJson({});
+
+  @override
+  final RoomId id;
   final String displayName;
   final List<String> childIds;
   @override
@@ -54,7 +57,7 @@ class _Space extends Fake implements Room {
         StrippedStateEvent(
           type: EventTypes.SpaceChild,
           stateKey: childId,
-          senderId: '@me:example.org',
+          senderId: UserId('@me:example.org'),
           content: {
             'via': ['example.org'],
           },
@@ -87,11 +90,14 @@ class _Client extends Fake implements Client {
   @override
   final rooms = <Room>[
     _Room(),
-    _Space('!space:example.org', '😀 ${String.fromCharCode(0xd800)} Space'),
-    _Space('!second:example.org', 'Second Space'),
+    _Space(
+      RoomId('!space:example.org'),
+      '😀 ${String.fromCharCode(0xd800)} Space',
+    ),
+    _Space(RoomId('!second:example.org'), 'Second Space'),
   ];
   @override
-  String get userID => '@me:example.org';
+  UserId get userID => UserId('@me:example.org');
   @override
   String get clientName => 'test-client';
   @override
@@ -100,11 +106,11 @@ class _Client extends Fake implements Client {
   Future<void>? get roomsLoading => Future.value();
   final extraJoinedRooms = <String>[];
   @override
-  Future<List<String>> getJoinedRooms() async => [
-    '!room:example.org',
-    '!space:example.org',
-    '!second:example.org',
-    ...extraJoinedRooms,
+  Future<List<RoomId>> getJoinedRooms() async => [
+    RoomId('!room:example.org'),
+    RoomId('!space:example.org'),
+    RoomId('!second:example.org'),
+    ...extraJoinedRooms.map(RoomId.new),
   ];
   @override
   Room? getRoomById(String id) {
@@ -135,9 +141,10 @@ void main() {
     final store = await SharedPreferences.getInstance();
     final client = _Client();
     client.rooms.add(
-      _Space('!left:example.org', 'Left Space')..membership = Membership.leave,
+      _Space(RoomId('!left:example.org'), 'Left Space')
+        ..membership = Membership.leave,
     );
-    client.rooms.add(_Space('!ghost:example.org', 'Ghost Space'));
+    client.rooms.add(_Space(RoomId('!ghost:example.org'), 'Ghost Space'));
     addTearDown(client.onSync.close);
     String? selectedSpace;
     final router = GoRouter(
@@ -184,7 +191,7 @@ void main() {
     );
     await rightClick.up();
     await tester.pumpAndSettle();
-    expect(find.byType(PopupMenuItem<SpaceActions>), findsNWidgets(2));
+    expect(find.byType(PopupMenuItem<SpaceActions>), findsNWidgets(3));
     await tester.tapAt(const Offset(500, 500));
     await tester.pumpAndSettle();
 
@@ -237,7 +244,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     await hold.up();
     await tester.pumpAndSettle();
-    expect(find.byType(PopupMenuItem<SpaceActions>), findsNWidgets(2));
+    expect(find.byType(PopupMenuItem<SpaceActions>), findsNWidgets(3));
     expect(tester.takeException(), isNull);
   });
 
@@ -251,12 +258,12 @@ void main() {
       ..removeWhere((room) => room.id == '!second:example.org')
       ..add(
         _Space(
-          '!second:example.org',
+          RoomId('!second:example.org'),
           'Second Space',
           childIds: ['!nested:example.org'],
         ),
       )
-      ..add(_Space('!nested:example.org', 'Nested Space'));
+      ..add(_Space(RoomId('!nested:example.org'), 'Nested Space'));
     client.extraJoinedRooms.add('!nested:example.org');
     addTearDown(client.onSync.close);
     final router = GoRouter(

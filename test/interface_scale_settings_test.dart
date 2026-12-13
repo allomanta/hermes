@@ -21,7 +21,7 @@ class _Client extends Fake implements Client {
   bool isLogged() => true;
 
   @override
-  String get userID => '@preview';
+  UserId get userID => UserId('@preview');
   @override
   bool get formatLocalpart => false;
   @override

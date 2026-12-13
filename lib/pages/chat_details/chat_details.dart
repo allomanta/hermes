@@ -48,7 +48,7 @@ class ChatDetailsController extends State<ChatDetails> {
   String? get roomId => widget.roomId;
 
   Future<void> setDirectChat(bool direct) async {
-    final room = Matrix.of(context).client.getRoomById(roomId!);
+    final room = Matrix.of(context).client.getRoomById(RoomId(roomId!));
     if (room == null || room.isSpace || changingChatType) return;
     final l10n = L10n.of(context);
     setState(() => changingChatType = true);
@@ -88,7 +88,7 @@ class ChatDetailsController extends State<ChatDetails> {
       await showFutureLoadingDialog(
         context: context,
         future: () => direct
-            ? room.addToDirectChat(userId!)
+            ? room.addToDirectChat(UserId(userId!))
             : room.removeFromDirectChat(),
       );
     } finally {
@@ -99,7 +99,7 @@ class ChatDetailsController extends State<ChatDetails> {
   Future<void> setDisplaynameAction() async {
     final l10n = L10n.of(context);
     final scaffoldMessenger = ScaffoldMessenger.of(context);
-    final room = Matrix.of(context).client.getRoomById(roomId!)!;
+    final room = Matrix.of(context).client.getRoomById(RoomId(roomId!))!;
     final input = await showTextInputDialog(
       context: context,
       title: l10n.changeTheNameOfTheGroup,
@@ -124,7 +124,7 @@ class ChatDetailsController extends State<ChatDetails> {
   Future<void> setTopicAction() async {
     final l10n = L10n.of(context);
     final scaffoldMessenger = ScaffoldMessenger.of(context);
-    final room = Matrix.of(context).client.getRoomById(roomId!)!;
+    final room = Matrix.of(context).client.getRoomById(RoomId(roomId!))!;
     final input = await showTextInputDialog(
       context: context,
       title: l10n.setChatDescription,
@@ -150,7 +150,7 @@ class ChatDetailsController extends State<ChatDetails> {
   }
 
   Future<void> setAvatarAction(AvatarAction action) async {
-    final room = Matrix.of(context).client.getRoomById(roomId!);
+    final room = Matrix.of(context).client.getRoomById(RoomId(roomId!));
     if (action == AvatarAction.remove) {
       await showFutureLoadingDialog(
         context: context,
@@ -241,7 +241,7 @@ class ChatDetailsController extends State<ChatDetails> {
     bool includeMedia = false,
     int maxEvents = 2000,
   }) async {
-    final room = Matrix.of(context).client.getRoomById(roomId!);
+    final room = Matrix.of(context).client.getRoomById(RoomId(roomId!));
     if (room == null) return;
     final confirm = await showOkCancelAlertDialog(
       context: context,

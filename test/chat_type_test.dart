@@ -17,7 +17,7 @@ class _Client extends Fake implements Client {
 
   late _Room room;
   @override
-  String get userID => '@me:example.org';
+  UserId get userID => UserId('@me:example.org');
   @override
   bool get formatLocalpart => false;
   @override
@@ -28,12 +28,12 @@ class _Client extends Fake implements Client {
 
 class _Room extends Fake implements Room {
   _Room(this.client, List<String> members) {
-    users = members.map((id) => User(id, room: this)).toList();
+    users = members.map((id) => User(UserId(id), room: this)).toList();
   }
   @override
   final _Client client;
   @override
-  String get id => '!chat:example.org';
+  RoomId get id => RoomId('!chat:example.org');
   @override
   bool get isSpace => false;
   late final List<User> users;

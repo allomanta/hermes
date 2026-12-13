@@ -190,12 +190,12 @@ void main() {
     ]);
     final hit = (await index.search('dog')).single;
     expect(hit.content, edited);
-    final event = hit.toEvent(Room(id: '!a:x', client: _Client()));
+    final event = hit.toEvent(Room(id: RoomId('!a:x'), client: _Client()));
     expect((event.messageType, event.body), ('m.image', 'dog.png'));
     expect(event.content['url'], 'mxc://x/2');
     final text = (await index.search(
       'text',
-    )).single.toEvent(Room(id: '!a:x', client: _Client()));
+    )).single.toEvent(Room(id: RoomId('!a:x'), client: _Client()));
     expect(text.content, {'msgtype': 'm.text', 'body': 'cat text'});
   });
 
@@ -633,7 +633,7 @@ void main() {
       MessageTypes.Sticker,
     }, roomId: '!a:x')).first;
     expect(
-      hit.toEvent(Room(id: '!a:x', client: _Client())).type,
+      hit.toEvent(Room(id: RoomId('!a:x'), client: _Client())).type,
       EventTypes.Sticker,
     );
   });

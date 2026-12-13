@@ -13,7 +13,7 @@ class _Room extends Fake implements Room {
   });
 
   @override
-  final String id;
+  final RoomId id;
   @override
   final _Client client;
   @override
@@ -29,7 +29,7 @@ class _Room extends Fake implements Room {
         StrippedStateEvent(
           type: EventTypes.SpaceChild,
           stateKey: childId,
-          senderId: '@me:example.org',
+          senderId: UserId('@me:example.org'),
           content: {
             'via': ['example.org'],
           },
@@ -59,20 +59,20 @@ void main() {
   test('lists the chats the space page shows, in room order', () {
     final client = _Client();
     final space = _Room(
-      '!space',
+      RoomId('!space'),
       client,
       isSpace: true,
       childIds: ['!b', '!sub', '!left', '!invite', '!unknown'],
     );
     client.rooms.addAll([
-      _Room('!c', client),
-      _Room('!sub', client, isSpace: true, childIds: ['!c', '!deep']),
-      _Room('!b', client),
-      _Room('!left', client, membership: Membership.leave),
-      _Room('!invite', client, membership: Membership.invite),
-      _Room('!deep', client, isSpace: true, childIds: ['!a']),
-      _Room('!a', client),
-      _Room('!other', client),
+      _Room(RoomId('!c'), client),
+      _Room(RoomId('!sub'), client, isSpace: true, childIds: ['!c', '!deep']),
+      _Room(RoomId('!b'), client),
+      _Room(RoomId('!left'), client, membership: Membership.leave),
+      _Room(RoomId('!invite'), client, membership: Membership.invite),
+      _Room(RoomId('!deep'), client, isSpace: true, childIds: ['!a']),
+      _Room(RoomId('!a'), client),
+      _Room(RoomId('!other'), client),
       space,
     ]);
 
@@ -82,10 +82,10 @@ void main() {
   test('chats outside spaces can hide space children', () {
     final client = _Client();
     client.rooms.addAll([
-      _Room('!a', client),
-      _Room('!space', client, isSpace: true, childIds: ['!b']),
-      _Room('!b', client),
-      _Room('!c', client),
+      _Room(RoomId('!a'), client),
+      _Room(RoomId('!space'), client, isSpace: true, childIds: ['!b']),
+      _Room(RoomId('!b'), client),
+      _Room(RoomId('!c'), client),
     ]);
     expect(client.navigableChats(hideRoomsInSpaces: false).map((r) => r.id), [
       '!a',
@@ -101,9 +101,9 @@ void main() {
   test('the next chat wraps around and starts at an edge', () {
     final client = _Client();
     final rooms = [
-      _Room('!a', client),
-      _Room('!b', client),
-      _Room('!c', client),
+      _Room(RoomId('!a'), client),
+      _Room(RoomId('!b'), client),
+      _Room(RoomId('!c'), client),
     ];
     expect(rooms.nextAfter('!a', reverse: false)?.id, '!b');
     expect(rooms.nextAfter('!c', reverse: false)?.id, '!a');

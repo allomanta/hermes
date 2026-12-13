@@ -9,7 +9,7 @@ import 'package:hermes/widgets/future_loading_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
-enum SpaceActions { addChild, settings, leave }
+enum SpaceActions { addChild, members, settings, leave }
 
 List<PopupMenuEntry<SpaceActions>> spaceActionMenuItems(
   BuildContext context,
@@ -23,6 +23,18 @@ List<PopupMenuEntry<SpaceActions>> spaceActionMenuItems(
         title: Text(L10n.of(context).addChatOrSubSpace),
       ),
     ),
+  PopupMenuItem(
+    value: SpaceActions.members,
+    child: ListTile(
+      leading: const Icon(Icons.group_outlined),
+      title: Text(
+        L10n.of(context).countParticipants(
+          (space.summary.mJoinedMemberCount ?? 1) +
+              (space.summary.mInvitedMemberCount ?? 0),
+        ),
+      ),
+    ),
+  ),
   PopupMenuItem(
     value: SpaceActions.settings,
     child: ListTile(
@@ -50,6 +62,9 @@ Future<void> performSpaceAction(
       await space.postLoad();
       if (!context.mounted) return;
       context.push('/rooms/${space.id}/details');
+      return;
+    case SpaceActions.members:
+      context.push('/rooms/${space.id}/details/members');
       return;
     case SpaceActions.addChild:
       context.go('/rooms/newgroup?space_id=${space.id}');

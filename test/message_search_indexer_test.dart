@@ -67,14 +67,14 @@ class _Client extends Fake implements Client {
   @override
   String clientName = 'account';
   @override
-  String? userID = '@me:x';
+  UserId? userID = UserId('@me:x');
   final roomsById = <String, Room>{};
   @override
   Room? getRoomById(String id) => roomsById[id];
 }
 
 final _client = _Client();
-final _room = Room(id: '!room:x', client: _client);
+final _room = Room(id: RoomId('!room:x'), client: _client);
 
 Event _event(
   Map<String, Object?> content, {
@@ -87,12 +87,12 @@ Event _event(
 }) => Event(
   content: content,
   type: type,
-  eventId: id,
-  senderId: sender,
+  eventId: EventId(id),
+  senderId: UserId(sender),
   originServerTs: DateTime.fromMillisecondsSinceEpoch(ts),
   room: _room,
   status: status,
-  redacts: redacts,
+  redacts: redacts == null ? null : EventId(redacts),
 );
 
 void main() {
@@ -508,7 +508,7 @@ void main() {
 
       await db.delete('box_events');
       await store(_event({'msgtype': 'm.text', 'body': 'theirs'}, id: r'$b'));
-      client.userID = '@other:x';
+      client.userID = UserId('@other:x');
       await MessageSearchIndexer(client, index).indexStoredEvents();
       expect(await ids('mine'), isEmpty);
       expect(await ids('theirs'), [r'$b']);
@@ -555,8 +555,8 @@ void main() {
         'body': 'unknown session',
       },
       type: EventTypes.Encrypted,
-      eventId: id,
-      senderId: '@alice:x',
+      eventId: EventId(id),
+      senderId: UserId('@alice:x'),
       originServerTs: DateTime.fromMillisecondsSinceEpoch(1000),
       room: room,
     );
@@ -564,8 +564,8 @@ void main() {
     Event plain(String id, String body) => Event(
       content: {'msgtype': 'm.text', 'body': body},
       type: EventTypes.Message,
-      eventId: id,
-      senderId: '@alice:x',
+      eventId: EventId(id),
+      senderId: UserId('@alice:x'),
       originServerTs: DateTime.fromMillisecondsSinceEpoch(1000),
       room: room,
     );
@@ -579,7 +579,7 @@ void main() {
       index = (await MessageSearchIndex.open(db))!;
       encryption = _Encryption();
       client = _Client()..encryption = encryption;
-      room = Room(id: '!secret:x', client: client);
+      room = Room(id: RoomId('!secret:x'), client: client);
       client.roomsById[room.id] = room;
     });
     tearDown(() => db.close());

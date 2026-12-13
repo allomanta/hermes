@@ -7,7 +7,7 @@ class _Client extends Fake implements Client {
   final Map<String, BasicEvent> accountData = {};
 
   @override
-  String? get userID => '@me:example.org';
+  UserId? get userID => UserId('@me:example.org');
 
   final writes = <String>[];
   bool fail = false;

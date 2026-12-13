@@ -12,7 +12,7 @@ Map<String, ImagePackContent> orderedImagePacks(
   if (order.isEmpty) return packs;
   final position = <String, int>{'user': -1};
   for (final (i, pack) in order.indexed) {
-    final packRoom = room.client.getRoomById(pack.roomId);
+    final packRoom = room.client.getRoomById(RoomId(pack.roomId));
     if (packRoom != null) {
       final stateKey = pack.stateKey.isNotEmpty ? '${pack.stateKey}-' : '';
       position.putIfAbsent(

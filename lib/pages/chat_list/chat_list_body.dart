@@ -29,6 +29,7 @@ class ChatListViewBody extends StatelessWidget {
         onUnreadChanged: controller.refreshUnreadChats,
         onChatTab: controller.onChatTap,
         activeChat: controller.activeChat,
+        setActiveSpace: controller.setActiveSpace,
       );
     }
     final spaces = client.rooms.where(
@@ -96,12 +97,12 @@ class ChatListViewBody extends StatelessWidget {
                       key: Key('chat_list_item_${room.id}'),
                       filter: filter,
                       onTap: () => controller.onChatTap(room),
-                      onLongPress: (context, globalPosition) =>
+                      onLongPress: (context, [globalPosition]) =>
                           controller.chatContextAction(
                             room,
                             context,
-                            globalPosition,
                             space,
+                            globalPosition,
                           ),
                       activeChat: controller.activeChat == room.id,
                     );

@@ -11,6 +11,7 @@ import 'package:desktop_drop/desktop_drop.dart';
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:gal/gal.dart';
@@ -81,7 +82,7 @@ class ChatPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final room =
-        timeline?.room ?? Matrix.of(context).client.getRoomById(roomId);
+        timeline?.room ?? Matrix.of(context).client.getRoomById(RoomId(roomId));
     if (room == null) {
       return Scaffold(
         appBar: AppBar(title: Text(L10n.of(context).oopsSomethingWentWrong)),
@@ -137,15 +138,23 @@ class ChatController extends State<ChatPageWithRoom>
 
   Timeline? timeline;
 
-  String? activeThreadId;
+  EventId? activeThreadId;
 
   late final Set<String> bigEmojis;
 
   late final String readMarkerEventId;
 
-  String get roomId => widget.room.id;
+  RoomId get roomId => widget.room.id;
 
   final AutoScrollController scrollController = AutoScrollController();
+
+  /// Key of the footer sliver below the event list.
+  final GlobalKey footerSliverKey = GlobalKey();
+
+  /// Once events get loaded via [requestFuture], the event list is split at
+  /// this event: newer events are laid out below the center of the scroll view
+  /// so that adding them does not move the visible messages.
+  String? futureSplitEventId;
 
   late final FocusNode inputFocus;
   ValueNotifier<EventJumpRequest?>? _eventJumpNotifier;
@@ -213,7 +222,8 @@ class ChatController extends State<ChatPageWithRoom>
 
   bool showEmojiPicker = false;
   int emojiPickerIndex = 0;
-  String? get threadLastEventId {
+
+  EventId? get threadLastEventId {
     final threadId = activeThreadId;
     if (threadId == null) return null;
     return timeline?.events
@@ -222,7 +232,7 @@ class ChatController extends State<ChatPageWithRoom>
         ?.eventId;
   }
 
-  void enterThread(String eventId) => setState(() {
+  void enterThread(EventId eventId) => setState(() {
     activeThreadId = eventId;
     selectedEvents.clear();
   });
@@ -295,6 +305,7 @@ class ChatController extends State<ChatPageWithRoom>
   }
 
   Future<void> requestHistory([_]) async {
+    if (timeline == null || timeline!.isRequestingHistory) return;
     Logs().v('Requesting history...');
     await timeline?.requestHistory(historyCount: _loadHistoryCount);
   }
@@ -310,21 +321,24 @@ class ChatController extends State<ChatPageWithRoom>
 
     final mostRecentEvent = timeline.events.filterByVisibleInGui().firstOrNull;
 
+    if (futureSplitEventId == null &&
+        mostRecentEvent != null &&
+        scrollController.hasClients) {
+      // The center of the scroll view moves from the bottom of the footer to
+      // the bottom of the current events, so correct the offset by the
+      // footer's extent to keep the visible messages in place.
+      final footer =
+          footerSliverKey.currentContext?.findRenderObject() as RenderSliver?;
+      setState(() => futureSplitEventId = mostRecentEvent.eventId);
+      scrollController.position.correctBy(
+        -(footer?.geometry?.scrollExtent ?? 0),
+      );
+    }
+
     await timeline.requestFuture(historyCount: _loadHistoryCount);
 
     if (mostRecentEvent != null) {
       setReadMarker(eventId: mostRecentEvent.eventId);
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        final index = timeline.events.filterByVisibleInGui().indexOf(
-          mostRecentEvent,
-        );
-        if (index >= 0) {
-          scrollController.scrollToIndex(
-            index,
-            preferPosition: AutoScrollPosition.begin,
-          );
-        }
-      });
     }
   }
 
@@ -340,9 +354,6 @@ class ChatController extends State<ChatPageWithRoom>
     if (scrolledUp != _scrolledUp) {
       setState(() => _scrolledUp = scrolledUp);
       if (!scrolledUp) setReadMarker();
-    }
-    if (timeline?.canRequestFuture == true && distanceFromBottom <= 64) {
-      requestFuture();
     }
   }
 
@@ -629,7 +640,7 @@ class ChatController extends State<ChatPageWithRoom>
     }
 
     if (timeline == null) {
-      loadTimelineFuture = _getTimeline(eventContextId: targetEventId).onError(
+      loadTimelineFuture = _getTimeline(eventContextId: EventId(targetEventId)).onError(
         ErrorReporter(
           context,
           'Unable to load timeline after event update',
@@ -658,7 +669,7 @@ class ChatController extends State<ChatPageWithRoom>
 
   void _jumpToEvent(String eventId) async {
     if (timeline == null) {
-      loadTimelineFuture = _getTimeline(eventContextId: eventId).onError(
+      loadTimelineFuture = _getTimeline(eventContextId: EventId(eventId)).onError(
         ErrorReporter(
           context,
           'Unable to load timeline for event jump',
@@ -694,7 +705,7 @@ class ChatController extends State<ChatPageWithRoom>
     if (room.membership == .invite) return;
 
     final initialEventId = widget.eventId;
-    loadTimelineFuture = _getTimeline(eventContextId: initialEventId);
+    loadTimelineFuture = _getTimeline(eventContextId: initialEventId == null ? null : EventId(initialEventId));
     try {
       await loadTimelineFuture;
       if (!mounted || timeline == null) return;
@@ -771,12 +782,22 @@ class ChatController extends State<ChatPageWithRoom>
   void updateView() {
     if (!mounted) return;
     setReadMarker();
+    // Once the timeline is live again and the user is at the bottom, remove
+    // the split so that new events show up at the bottom of the screen:
+    if (futureSplitEventId != null &&
+        timeline?.allowNewEvent == true &&
+        !_scrolledUp &&
+        scrollController.hasClients) {
+      futureSplitEventId = null;
+      scrollController.jumpTo(0);
+    }
     setState(() {});
   }
 
   Future<void>? loadTimelineFuture;
 
-  Future<void> _getTimeline({String? eventContextId}) async {
+  Future<void> _getTimeline({EventId? eventContextId}) async {
+    futureSplitEventId = null;
     final matrix = Matrix.of(context);
     await matrix.client.roomsLoading;
     await matrix.client.accountDataLoading;
@@ -828,9 +849,9 @@ class ChatController extends State<ChatPageWithRoom>
     setReadMarker();
   }
 
-  String? _setReadMarkerEventId;
+  EventId? _setReadMarkerEventId;
 
-  void setReadMarker({String? eventId}) {
+  void setReadMarker({EventId? eventId}) {
     // A collapsed chat stays mounted, but its messages are not visible.
     if (!TickerMode.valuesOf(context).enabled) return;
 
@@ -1627,12 +1648,13 @@ class ChatController extends State<ChatPageWithRoom>
       setState(() {
         timeline = null;
         _scrolledUp = false;
-        loadTimelineFuture = _getTimeline(eventContextId: eventId).onError(
-          ErrorReporter(
-            context,
-            'Unable to load timeline after scroll to ID',
-          ).onErrorCallback,
-        );
+        loadTimelineFuture = _getTimeline(eventContextId: EventId(eventId))
+            .onError(
+              ErrorReporter(
+                context,
+                'Unable to load timeline after scroll to ID',
+              ).onErrorCallback,
+            );
       });
       await loadTimelineFuture;
       WidgetsBinding.instance.addPostFrameCallback((timeStamp) {
@@ -1679,12 +1701,11 @@ class ChatController extends State<ChatPageWithRoom>
       await loadTimelineFuture;
     }
     if (!mounted) return;
-    if (_scrolledUp) {
-      setState(() => _scrolledUp = false);
-    }
-    if (scrollController.hasClients) {
-      scrollController.jumpTo(scrollController.position.minScrollExtent);
-    }
+    setState(() {
+      _scrolledUp = false;
+      futureSplitEventId = null;
+    });
+    if (scrollController.hasClients) scrollController.jumpTo(0);
     setReadMarker();
   }
 
@@ -1817,7 +1838,7 @@ class ChatController extends State<ChatPageWithRoom>
         ? sendingClient.navigableChats(
             hideRoomsInSpaces: AppSettings.hideRoomsInSpaces.value,
           )
-        : room.client.getRoomById(spaceId)?.spaceViewRooms() ?? <Room>[];
+        : room.client.getRoomById(RoomId(spaceId))?.spaceViewRooms() ?? <Room>[];
     final next = rooms.nextAfter(room.id, reverse: reverse);
     if (next == null || !mounted) return;
     context.go('/rooms/${next.id}');
@@ -1881,13 +1902,7 @@ class ChatController extends State<ChatPageWithRoom>
     if (eventId is! String) {
       return null;
     }
-    // first fetch the last index the event was at
-    final index = thisEventsKeyMap[eventId];
-    if (index == null) {
-      return null;
-    }
-    // we need to +1 as 0 is the typing thing at the bottom
-    return index + 1;
+    return thisEventsKeyMap[eventId];
   }
 
   void onInputBarSubmitted(String _) {
@@ -1955,7 +1970,7 @@ class ChatController extends State<ChatPageWithRoom>
     }
     showFutureLoadingDialog(
       context: context,
-      future: () => room.setPinnedEvents(pinnedEventIds),
+      future: () => room.setPinnedEvents(pinnedEventIds.map(EventId.new).toList()),
     );
   }
 

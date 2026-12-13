@@ -38,7 +38,7 @@ extension EventReadReceiptsExtension on Event {
           continue;
         }
         receipts[entry.key] = Receipt(
-          room.unsafeGetUserFromMemoryOrFallback(entry.key),
+          room.unsafeGetUserFromMemoryOrFallback(UserId(entry.key)),
           data.timestamp,
         );
       }

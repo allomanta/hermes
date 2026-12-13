@@ -19,7 +19,7 @@ class _Client extends Fake implements Client {
   bool isLogged() => true;
 
   @override
-  String get userID => '@me:example.org';
+  UserId get userID => UserId('@me:example.org');
   @override
   bool get convertLinebreaksInFormatting => true;
   @override
@@ -31,7 +31,7 @@ class _Client extends Fake implements Client {
 }
 
 class _Room extends Room {
-  _Room() : super(id: '!room:example.org', client: _Client());
+  _Room() : super(id: RoomId('!room:example.org'), client: _Client());
   Map<String, dynamic>? sent;
   Event? reply;
   String? editId, transactionId, threadId, threadLastId;
@@ -42,14 +42,14 @@ class _Room extends Room {
       mention == '@alice' ? '@alice:example.org' : null;
 
   @override
-  Future<String?> sendEvent(
+  Future<EventId?> sendEvent(
     Map<String, dynamic> content, {
     String type = EventTypes.Message,
     String? txid,
     Event? inReplyTo,
-    String? editEventId,
-    String? threadRootEventId,
-    String? threadLastEventId,
+    EventId? editEventId,
+    EventId? threadRootEventId,
+    EventId? threadLastEventId,
     bool displayPendingEvent = true,
   }) async {
     sent = content;
@@ -59,7 +59,7 @@ class _Room extends Room {
     threadId = threadRootEventId;
     threadLastId = threadLastEventId;
     pending = displayPendingEvent;
-    return r'$sent';
+    return EventId(r'$sent');
   }
 }
 
@@ -212,8 +212,8 @@ void main() {
       final room = _Room();
       final reply = Event(
         room: room,
-        eventId: r'$reply',
-        senderId: '@reply:example.org',
+        eventId: EventId(r'$reply'),
+        senderId: UserId('@reply:example.org'),
         originServerTs: DateTime(2026),
         type: EventTypes.Message,
         content: {'msgtype': MessageTypes.Text, 'body': 'Original'},
@@ -222,10 +222,10 @@ void main() {
         '@alice @room @me:example.org `<T>`',
         parseCommands: false,
         inReplyTo: reply,
-        editEventId: r'$edit',
+        editEventId: EventId(r'$edit'),
         txid: 'tx',
-        threadRootEventId: r'$thread',
-        threadLastEventId: r'$last',
+        threadRootEventId: EventId(r'$thread'),
+        threadLastEventId: EventId(r'$last'),
         displayPendingEvent: false,
         msgtype: MessageTypes.Emote,
       );
@@ -255,7 +255,7 @@ void main() {
       expect(
         await room.sendTextEventWithFormatting(
           '/me `<T>`',
-          editEventId: r'$edit',
+          editEventId: EventId(r'$edit'),
         ),
         r'$command',
       );

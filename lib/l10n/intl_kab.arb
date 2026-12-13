@@ -1633,11 +1633,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "unknownDevice": "Ibenk arussin",
-    "@unknownDevice": {
-        "type": "String",
-        "placeholders": {}
-    },
     "skip": "Zgel",
     "@skip": {
         "type": "String",
@@ -1756,7 +1751,6 @@
     "notificationRuleJitsi": "Jitsi",
     "more": "Ugar",
     "logs": "Iɣmisen",
-    "join": "Ttekki",
     "owner": "Amli",
     "changePassword": "Asnifel n wawal n uɛeddi",
     "@changePassword": {

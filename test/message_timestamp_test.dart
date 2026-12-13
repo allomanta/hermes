@@ -16,7 +16,7 @@ class _Client extends Fake implements Client {
   bool isLogged() => true;
 
   @override
-  String get userID => '@me:example.org';
+  UserId get userID => UserId('@me:example.org');
   @override
   bool get formatLocalpart => false;
   @override
@@ -27,13 +27,14 @@ class _Client extends Fake implements Client {
 
 class _Room extends Fake implements Room {
   @override
-  String get id => '!room:example.org';
+  RoomId get id => RoomId('!room:example.org');
   @override
   final client = _Client();
   @override
   final receiptState = LatestReceiptState.empty();
   @override
-  User unsafeGetUserFromMemoryOrFallback(String id) => User(id, room: this);
+  User unsafeGetUserFromMemoryOrFallback(String id) =>
+      User(UserId(id), room: this);
 }
 
 class _Timeline extends Fake implements Timeline {
@@ -53,7 +54,7 @@ void main() {
         addTearDown(room.client.onSync.close);
         final event = Event(
           room: room,
-          eventId: r'$target',
+          eventId: EventId(r'$target'),
           senderId: room.client.userID!,
           originServerTs: DateTime(2026, 10, 1, 12, 34, 56),
           type: EventTypes.Message,

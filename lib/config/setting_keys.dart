@@ -117,7 +117,8 @@ enum AppSettings<T> {
   checkForUpdates<bool>('chat.pantheon.check_for_updates', true),
   lastUpdateCheckDate<String>('chat.pantheon.last_update_check_date', ''),
   customLiveKitInstance<String>('chat.pantheon.custom_live_kit_instance', ''),
-  fallbackLiveKitInstance<String>('chat.pantheon.fallback_live_kit_instance', '');
+  fallbackLiveKitInstance<String>('chat.pantheon.fallback_live_kit_instance', ''),
+  roomCreationMaxInvite<int>('chat.pantheon.room_creation_max_invite', 10);
 
   final String key;
   final T _defaultValue;

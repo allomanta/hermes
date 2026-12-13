@@ -22,7 +22,7 @@ class _Client extends Client {
   _Client(DatabaseApi database) : super('packs test', database: database);
 
   @override
-  String? get userID => '@me:example.org';
+  UserId? get userID => UserId('@me:example.org');
 
   @override
   Future<void> setAccountData(
@@ -54,15 +54,15 @@ void main() {
       int images, {
       bool space = false,
     }) {
-      final room = Room(id: id, client: client);
+      final room = Room(id: RoomId(id), client: client);
       if (space) {
         room.setState(
           Event(
             content: {'type': 'm.space'},
             type: EventTypes.RoomCreate,
             stateKey: '',
-            eventId: '\$${id}create',
-            senderId: '@alice:example.org',
+            eventId: EventId('\$${id}create'),
+            senderId: UserId('@alice:example.org'),
             originServerTs: DateTime(2026, 12, 12),
             room: room,
           ),
@@ -79,8 +79,8 @@ void main() {
           },
           type: 'im.ponies.room_emotes',
           stateKey: stateKey,
-          eventId: '\$$id$stateKey',
-          senderId: '@alice:example.org',
+          eventId: EventId('\$$id$stateKey'),
+          senderId: UserId('@alice:example.org'),
           originServerTs: DateTime(2026, 12, 12),
           room: room,
         ),

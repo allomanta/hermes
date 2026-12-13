@@ -6,6 +6,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hermes/main.dart' as app;
+import 'package:hermes/widgets/hermes_app.dart';
 
 extension type HermesTester(WidgetTester tester) {
   static int _printCounter = 1;
@@ -34,11 +35,29 @@ extension type HermesTester(WidgetTester tester) {
     Object object, {
     Duration timeout = const Duration(seconds: 30),
   }) async {
-    _print('👀 Waiting for "$object" (${timeout.inSeconds}s)');
+    _print('👀 Waiting for "${object.describe()}" (${timeout.inSeconds}s)');
     final end = DateTime.now().add(timeout);
     while (object.toFinder().evaluate().isEmpty) {
       if (DateTime.now().isAfter(end)) {
-        throw Exception('⏱️ Timed out waiting for "$object"!');
+        throw Exception('⏱️ Timed out waiting for "${object.describe()}"!');
+      }
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+  }
+
+  Future<void> waitUntilGone(
+    Object object, {
+    Duration timeout = const Duration(seconds: 30),
+  }) async {
+    _print(
+      '👻 Waiting until "${object.describe()}" is gone (${timeout.inSeconds}s)',
+    );
+    final end = DateTime.now().add(timeout);
+    while (object.toFinder().evaluate().isNotEmpty) {
+      if (DateTime.now().isAfter(end)) {
+        throw Exception(
+          '⏱️ Timed out waiting for "${object.describe()}" to disappear!',
+        );
       }
       await tester.pump(const Duration(milliseconds: 500));
     }
@@ -51,15 +70,20 @@ extension type HermesTester(WidgetTester tester) {
     if (finder.evaluate().length > 1) {
       if (index == null) {
         throw Exception(
-          '⚠️ Found ${finder.evaluate().length} "$object" objects. Please specify an index!',
+          '⚠️ Found ${finder.evaluate().length} "${object.describe()}" objects. Please specify an index!',
         );
       }
       if (finder.evaluate().length <= index) {
         throw Exception(
-          '⚠️ Found ${finder.evaluate().length} "$object" objects. So index $index does not exist!',
+          '⚠️ Found ${finder.evaluate().length} "${object.describe()}" objects. So index $index does not exist!',
         );
       }
       finder = finder.at(index);
+    }
+
+    // Page transitions and dialog barriers swallow gestures until they are gone:
+    if (finder.hitTestable().evaluate().isEmpty) {
+      await waitFor(finder.hitTestable());
     }
     return finder;
   }
@@ -71,9 +95,17 @@ extension type HermesTester(WidgetTester tester) {
   }) async {
     final finder = await _ensureVisible(object, index: index);
 
-    _print('👆 Tapping on "$object"');
+    _print('👆 Tapping on "${object.describe()}"');
     await tester.tap(finder);
     if (pumpAndSettle) await tester.pumpAndSettle();
+  }
+
+  Future<void> longPressOn(Object object, {int? index}) async {
+    final finder = await _ensureVisible(object, index: index);
+
+    _print('👇 Long pressing on "${object.describe()}"');
+    await tester.longPress(finder);
+    await tester.pumpAndSettle();
   }
 
   Future<void> goBack() => tapOn(find.byTooltip('Back'));
@@ -86,9 +118,11 @@ extension type HermesTester(WidgetTester tester) {
   }) async {
     final finder = await _ensureVisible(object, index: index);
 
-    _print('⌨️ Enter "$text" into "$object"');
+    _print('⌨️ Enter "$text" into "${object.describe()}"');
     await tester.enterText(finder, text);
     FocusManager.instance.primaryFocus?.unfocus();
+    // Otherwise the next enterText into the same field won't reconnect the keyboard:
+    tester.binding.focusedEditable = null;
     if (pumpAndSettle) await tester.pumpAndSettle();
   }
 
@@ -97,7 +131,7 @@ extension type HermesTester(WidgetTester tester) {
     int? index,
     Object? scrollable,
   }) async {
-    _print('📜 Scrolling to "$object"');
+    _print('📜 Scrolling to "${object.describe()}"');
     await tester.scrollUntilVisible(
       object.toFinder(),
       500.0,
@@ -108,6 +142,11 @@ extension type HermesTester(WidgetTester tester) {
 }
 
 extension on Object {
+  String describe() => switch (this) {
+    final Finder finder => finder.describeMatch(Plurality.one),
+    _ => toString(),
+  };
+
   Finder toFinder() => switch (this) {
     final Finder finder => finder,
     final String string => find.text(string),
@@ -121,7 +160,19 @@ extension on Object {
 
 extension StartTest on WidgetTester {
   Future<HermesTester> startHermesTest() async {
+    // The framework cancels pointers itself (e.g. when a route is pushed during
+    // a long press). Without this, those cancel events are dropped and the
+    // gesture recognizers get stuck:
+    final liveBinding = binding as LiveTestWidgetsFlutterBinding;
+    liveBinding.shouldPropagateDevicePointerEvents = true;
+    addTearDown(() => liveBinding.shouldPropagateDevicePointerEvents = false);
+    // The router is static and would start where the previous test stopped:
+    HermesApp.router.go('/');
+    final flutterTestOnError = FlutterError.onError;
     app.main(['integration_test']);
+    // The app forwards Flutter errors to its zone, which makes flutter_test
+    // hang after a failed test instead of reporting it:
+    FlutterError.onError = flutterTestOnError;
 
     return HermesTester(this);
   }

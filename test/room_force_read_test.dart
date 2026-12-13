@@ -53,7 +53,7 @@ class _Event extends Fake implements Event {
   _Event(this.eventId, this.originServerTs);
 
   @override
-  final String eventId;
+  final EventId eventId;
   @override
   final DateTime originServerTs;
   @override
@@ -66,7 +66,7 @@ class _Room extends Fake implements Room {
   @override
   final _Client client;
   @override
-  final String id = '!room:example.org';
+  final RoomId id = RoomId('!room:example.org');
   @override
   Event? lastEvent;
   @override
@@ -113,7 +113,7 @@ void main() {
     () async {
       final database = _Database();
       final event = _Event(
-        r'$latest:example.org',
+        EventId(r'$latest:example.org'),
         DateTime.fromMillisecondsSinceEpoch(12345),
       );
       final room = _Room(_Client(database), event);
@@ -138,14 +138,17 @@ void main() {
     final database = _Database();
     final room = _Room(
       _Client(database),
-      _Event(r'$old:example.org', DateTime.fromMillisecondsSinceEpoch(12345)),
+      _Event(
+        EventId(r'$old:example.org'),
+        DateTime.fromMillisecondsSinceEpoch(12345),
+      ),
     ).._markedUnread = false;
     final pending = Completer<void>();
     room.onSetReadMarker = () => pending.future;
 
     final forceRead = room.forceMarkRead();
     room.lastEvent = _Event(
-      r'$new:example.org',
+      EventId(r'$new:example.org'),
       DateTime.fromMillisecondsSinceEpoch(12346),
     );
     pending.complete();

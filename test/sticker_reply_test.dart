@@ -24,7 +24,7 @@ class _Client extends Fake implements Client {
 
 class _Room extends Fake implements Room {
   @override
-  final id = '!room:example.org';
+  final id = RoomId('!room:example.org');
   @override
   final client = _Client();
   @override
@@ -49,14 +49,14 @@ class _Room extends Fake implements Room {
   ]) => participants!.future;
 
   @override
-  Future<String?> sendEvent(
+  Future<EventId?> sendEvent(
     Map<String, dynamic> content, {
     String type = EventTypes.Message,
     String? txid,
     Event? inReplyTo,
-    String? editEventId,
-    String? threadRootEventId,
-    String? threadLastEventId,
+    EventId? editEventId,
+    EventId? threadRootEventId,
+    EventId? threadLastEventId,
     bool displayPendingEvent = true,
   }) async {
     // These SDK options would overwrite relations and rewrite the body.
@@ -65,7 +65,9 @@ class _Room extends Fake implements Room {
     expectSync(threadLastEventId, isNull);
     sent = content;
     sentType = type;
-    return sendResult == null ? r'$sent' : await sendResult!.future;
+    if (sendResult == null) return EventId(r'$sent');
+    final result = await sendResult!.future;
+    return result == null ? null : EventId(result);
   }
 }
 
@@ -73,7 +75,7 @@ class _Controller extends ChatController {
   @override
   final _Room room = _Room();
   @override
-  String? threadLastEventId;
+  EventId? threadLastEventId;
   bool isMounted = true;
   @override
   bool get mounted => isMounted;
@@ -94,8 +96,8 @@ final _sticker = ImagePackImageContent(
 
 Event _reply(Room room, [String id = r'$reply']) => Event(
   room: room,
-  eventId: id,
-  senderId: '@alice:example.org',
+  eventId: EventId(id),
+  senderId: UserId('@alice:example.org'),
   originServerTs: DateTime(2026),
   type: EventTypes.Message,
   content: {'msgtype': MessageTypes.Text, 'body': 'Hello'},
@@ -178,8 +180,8 @@ void main() {
       tester,
     ) async {
       final controller = _Controller()
-        ..activeThreadId = threadId
-        ..threadLastEventId = lastId;
+        ..activeThreadId = threadId == null ? null : EventId(threadId)
+        ..threadLastEventId = lastId == null ? null : EventId(lastId);
       if (reply) controller.replyEvent = _reply(controller.room);
       final picker = await _mountPicker(tester, controller);
       picker.onSelected(_sticker);
@@ -197,8 +199,8 @@ void main() {
       });
       final sent = Event(
         room: controller.room,
-        eventId: r'$sent',
-        senderId: '@me:example.org',
+        eventId: EventId(r'$sent'),
+        senderId: UserId('@me:example.org'),
         originServerTs: DateTime(2026),
         type: EventTypes.Sticker,
         content: controller.room.sent!,
@@ -260,8 +262,8 @@ void main() {
     tester,
   ) async {
     final controller = _Controller()
-      ..activeThreadId = r'$thread'
-      ..threadLastEventId = r'$last';
+      ..activeThreadId = EventId(r'$thread')
+      ..threadLastEventId = EventId(r'$last');
     controller.replyEvent = _reply(controller.room);
     controller.room.encrypted = true;
     controller.room.participants = Completer<List<User>>();

@@ -74,7 +74,8 @@ class ChatSearchController extends State<ChatSearchPage>
   static const maxRemotePages = 5;
   static const maxLocalPages = 20;
   static const maxSearchDuration = Duration(seconds: 30);
-  Room? get room => Matrix.of(context).client.getRoomById(widget.roomId);
+  Room? get room =>
+      Matrix.of(context).client.getRoomById(RoomId(widget.roomId));
 
   final TextEditingController searchController = TextEditingController();
   late final TabController tabController;
@@ -256,8 +257,8 @@ class ChatSearchController extends State<ChatSearchPage>
               Event(
                 content: {'msgtype': MessageTypes.Text, 'body': link.url},
                 type: EventTypes.Message,
-                eventId: link.eventId,
-                senderId: link.sender,
+                eventId: EventId(link.eventId),
+                senderId: UserId(link.sender),
                 originServerTs: DateTime.fromMillisecondsSinceEpoch(
                   link.originServerTs,
                 ),
@@ -480,7 +481,7 @@ class ChatSearchController extends State<ChatSearchPage>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _updateRoom(
-      Provider.of<MatrixState>(context).client.getRoomById(widget.roomId),
+      Provider.of<MatrixState>(context).client.getRoomById(RoomId(widget.roomId)),
     );
   }
 

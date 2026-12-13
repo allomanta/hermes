@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:hermes/config/app_config.dart';
 import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/pages/chat_list/unread_bubble.dart';
@@ -16,7 +17,8 @@ class ChatListItem extends StatelessWidget {
   final Room room;
   final Room? space;
   final bool activeChat;
-  final void Function(BuildContext context, Offset globalPosition)? onLongPress;
+  final void Function(BuildContext context, [Offset? globalPosition])?
+  onLongPress;
   final void Function()? onForget;
   final void Function() onTap;
   final String? filter;
@@ -204,8 +206,11 @@ class ChatListItem extends StatelessWidget {
           future: room.name.isEmpty ? room.loadHeroUsers() : null,
           builder: (context, snapshot) => HoverBuilder(
             builder: (context, listTileHovered) => GestureDetector(
-              onSecondaryTapUp: (details) =>
-                  onLongPress?.call(context, details.globalPosition),
+              // Web context menu conflicts with native one
+              onSecondaryTapUp: kIsWeb
+                  ? null
+                  : (details) =>
+                        onLongPress?.call(context, details.globalPosition),
               onLongPressStart: (details) =>
                   onLongPress?.call(context, details.globalPosition),
               child: ListTile(
@@ -369,6 +374,24 @@ class ChatListItem extends StatelessWidget {
                         ),
                         child: unreadBubble,
                       ),
+                      if (listTileHovered &&
+                          onLongPress != null &&
+                          constraints.maxWidth >= 200)
+                        Builder(
+                          builder: (context) => IconButton(
+                            iconSize: 20,
+                            padding: EdgeInsets.zero,
+                            hoverColor: Colors.transparent,
+                            splashColor: Colors.transparent,
+                            mouseCursor: MouseCursor.defer,
+                            constraints: const BoxConstraints(),
+                            style: IconButton.styleFrom(
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            icon: Icon(Icons.adaptive.more_outlined),
+                            onPressed: () => onLongPress?.call(context),
+                          ),
+                        ),
                     ],
                   ),
                 ),

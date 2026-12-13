@@ -11,18 +11,19 @@ class _Client extends Fake implements Client {
   bool isLogged() => true;
 
   @override
-  String get userID => '@me:example.org';
+  UserId get userID => UserId('@me:example.org');
 }
 
 class _Room extends Fake implements Room {
   @override
-  String get id => '!room:example.org';
+  RoomId get id => RoomId('!room:example.org');
   @override
   final client = _Client();
   @override
   final receiptState = LatestReceiptState.empty();
   @override
-  User unsafeGetUserFromMemoryOrFallback(String id) => User(id, room: this);
+  User unsafeGetUserFromMemoryOrFallback(String id) =>
+      User(UserId(id), room: this);
 }
 
 class _Timeline extends Fake implements Timeline {
@@ -35,8 +36,8 @@ class _Timeline extends Fake implements Timeline {
 
 Event _event(Room room, String id, {String? threadId}) => Event(
   room: room,
-  eventId: id,
-  senderId: '@sender:example.org',
+  eventId: EventId(id),
+  senderId: UserId('@sender:example.org'),
   originServerTs: DateTime(2026),
   type: EventTypes.Message,
   content: {
@@ -84,7 +85,10 @@ void main() {
     room.receiptState.global.otherUsers.addAll({
       '@later:example.org': LatestReceiptStateData(later.eventId, 1000),
       '@earlier:example.org': LatestReceiptStateData(earlier.eventId, 9000),
-      '@unknown:example.org': LatestReceiptStateData(r'$unknown', 9999),
+      '@unknown:example.org': LatestReceiptStateData(
+        EventId(r'$unknown'),
+        9999,
+      ),
     });
     final timeline = _Timeline(room, [later, target, earlier]);
     expect(

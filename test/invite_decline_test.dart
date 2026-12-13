@@ -19,7 +19,7 @@ Future<Room> _invite(Client client) async {
                 StrippedStateEvent(
                   type: EventTypes.RoomMember,
                   stateKey: client.userID,
-                  senderId: '@alice:fakeServer.notExisting',
+                  senderId: UserId('@alice:fakeServer.notExisting'),
                   content: {'membership': 'invite'},
                 ),
               ],
@@ -29,7 +29,7 @@ Future<Room> _invite(Client client) async {
       ),
     ),
   );
-  final room = client.getRoomById(_roomId)!;
+  final room = client.getRoomById(RoomId(_roomId))!;
   expect(room.membership, Membership.invite);
   return room;
 }
@@ -55,7 +55,10 @@ void main() {
       final room = await _invite(client);
       postApi()[_leavePath] = (_) => response;
       await room.declineInvite();
-      expect(client.getRoomById(_roomId)?.membership, isNot(Membership.invite));
+      expect(
+        client.getRoomById(RoomId(_roomId))?.membership,
+        isNot(Membership.invite),
+      );
     });
   }
 
@@ -63,6 +66,6 @@ void main() {
     final room = await _invite(client);
     postApi()[_leavePath] = (_) => {'errcode': 'M_BAD_JSON'};
     await expectLater(room.declineInvite(), throwsA(isA<MatrixException>()));
-    expect(client.getRoomById(_roomId)?.membership, Membership.invite);
+    expect(client.getRoomById(RoomId(_roomId))?.membership, Membership.invite);
   });
 }

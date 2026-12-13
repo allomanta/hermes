@@ -149,7 +149,7 @@ enum _PackAction { openChat, remove }
 
 class _PackInfo {
   _PackInfo(this.client, this.ref, this.enabled)
-    : room = client.getRoomById(ref.roomId) {
+    : room = client.getRoomById(RoomId(ref.roomId)) {
     final event = room?.getState('im.ponies.room_emotes', ref.stateKey);
     content = event == null
         ? null

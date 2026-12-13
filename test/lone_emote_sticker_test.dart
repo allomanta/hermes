@@ -16,7 +16,7 @@ void main() {
         ),
       ),
     );
-    room = Room(id: '!room:example.org', client: client);
+    room = Room(id: RoomId('!room:example.org'), client: client);
     void pack(String stateKey, List<String> usage, Map<String, Object> images) {
       room.setState(
         Event(
@@ -26,8 +26,8 @@ void main() {
           },
           type: 'im.ponies.room_emotes',
           stateKey: stateKey,
-          eventId: '\$$stateKey',
-          senderId: '@alice:example.org',
+          eventId: EventId('\$$stateKey'),
+          senderId: UserId('@alice:example.org'),
           originServerTs: DateTime(2026, 12, 12),
           room: room,
         ),

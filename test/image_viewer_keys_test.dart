@@ -59,7 +59,7 @@ Future<ImageViewerController> _openViewer(
   );
   final png = loadImages ? await tester.runAsync(() => _png(400, 300)) : null;
   if (loadImages) client.accessToken = 'token';
-  final room = Room(id: '!room:example.org', client: client);
+  final room = Room(id: RoomId('!room:example.org'), client: client);
   final events = [
     for (var i = 3; i >= 1; i--)
       Event(
@@ -71,8 +71,8 @@ Future<ImageViewerController> _openViewer(
             'info': {'size': png.length, 'mimetype': 'image/png'},
         },
         type: EventTypes.Message,
-        eventId: '\$image$i',
-        senderId: '@alice:example.org',
+        eventId: EventId('\$image$i'),
+        senderId: UserId('@alice:example.org'),
         originServerTs: DateTime(2026, 12, 4, 12, i),
         room: room,
       ),

@@ -55,7 +55,7 @@ class _Client extends Fake implements Client {
   @override
   final rooms = <Room>[];
   @override
-  String get userID => '@me:example.org';
+  UserId get userID => UserId('@me:example.org');
   @override
   bool get formatLocalpart => false;
   @override
@@ -75,7 +75,7 @@ class _Room extends Fake implements Room {
   @override
   final _Client client;
   @override
-  final String id;
+  final RoomId id;
   @override
   final String name;
   @override
@@ -90,7 +90,7 @@ class _Room extends Fake implements Room {
   ]) => name;
   @override
   User unsafeGetUserFromMemoryOrFallback(String id) =>
-      User(id, room: this, displayName: 'Alice');
+      User(UserId(id), room: this, displayName: 'Alice');
 }
 
 class _Matrix extends Fake with Diagnosticable implements MatrixState {
@@ -118,8 +118,8 @@ Event _event(
   String? html,
 }) => Event(
   room: room,
-  eventId: id,
-  senderId: '@alice:example.org',
+  eventId: EventId(id),
+  senderId: UserId('@alice:example.org'),
   type: type,
   originServerTs: DateTime(2026, 10, 3, 12, minute),
   content: {
@@ -163,13 +163,18 @@ void main() {
     tester,
   ) async {
     final client = _Client();
-    final first = _Room(client, '!first:example.org', 'First chat');
-    final second = _Room(client, '!second:example.org', 'Second chat');
-    _Room(client, '!space:example.org', 'Space', isSpace: true);
-    _Room(client, '!left:example.org', 'Left', membership: Membership.leave);
+    final first = _Room(client, RoomId('!first:example.org'), 'First chat');
+    final second = _Room(client, RoomId('!second:example.org'), 'Second chat');
+    _Room(client, RoomId('!space:example.org'), 'Space', isSpace: true);
     _Room(
       client,
-      '!invite:example.org',
+      RoomId('!left:example.org'),
+      'Left',
+      membership: Membership.leave,
+    );
+    _Room(
+      client,
+      RoomId('!invite:example.org'),
       'Invite',
       membership: Membership.invite,
     );
@@ -216,7 +221,7 @@ void main() {
     tester,
   ) async {
     final client = _Client();
-    final room = _Room(client, '!room:example.org', 'Chat');
+    final room = _Room(client, RoomId('!room:example.org'), 'Chat');
     client.database.events[room.id] = [_event(room, 'Latest query')];
     await _mount(tester, client, 'First');
     await tester.pump(const Duration(milliseconds: 299));
@@ -233,7 +238,7 @@ void main() {
       tester,
     ) async {
       final client = _Client();
-      final room = _Room(client, '!old:example.org', 'Old account');
+      final room = _Room(client, RoomId('!old:example.org'), 'Old account');
       final pending = client.database.pending = Completer<List<Event>>();
       await _mount(tester, client, 'old');
       await tester.pump(const Duration(milliseconds: 300));
@@ -242,7 +247,7 @@ void main() {
       client.database.pending = null;
       final next = change == 'account' ? _Client() : client;
       final nextRoom = change == 'account'
-          ? _Room(next, '!new:example.org', 'New account')
+          ? _Room(next, RoomId('!new:example.org'), 'New account')
           : room;
       final nextBody = change == 'account'
           ? 'Old account new match'
@@ -266,7 +271,7 @@ void main() {
 
   testWidgets('empty queries do not read the database', (tester) async {
     final client = _Client();
-    _Room(client, '!room:example.org', 'Chat');
+    _Room(client, RoomId('!room:example.org'), 'Chat');
     await _mount(tester, client, '   ');
     await tester.pumpAndSettle();
     expect(client.database.requests, isEmpty);
@@ -275,7 +280,7 @@ void main() {
 
   testWidgets('a local database error can be retried', (tester) async {
     final client = _Client();
-    final room = _Room(client, '!room:example.org', 'Chat');
+    final room = _Room(client, RoomId('!room:example.org'), 'Chat');
     client.database
       ..events[room.id] = [_event(room, 'Retry match')]
       ..fail = true;
@@ -295,7 +300,7 @@ void main() {
     tester,
   ) async {
     final client = _Client();
-    final room = _Room(client, '!room:example.org', 'Chat');
+    final room = _Room(client, RoomId('!room:example.org'), 'Chat');
     client.database.events[room.id] = [
       for (var i = 0; i < 52; i++)
         _event(room, 'Match $i', id: '$i', minute: i),
@@ -334,7 +339,11 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       final client = _Client();
-      final room = _Room(client, '!room:example.org', 'A long chat name ' * 8);
+      final room = _Room(
+        client,
+        RoomId('!room:example.org'),
+        'A long chat name ' * 8,
+      );
       client.database.events[room.id] = [
         _event(room, 'Fallback body', html: '<p>Project <b>Phoenix</b></p>'),
       ];
@@ -380,10 +389,14 @@ void main() {
     testWidgets('shows index results newest first in joined chats', (
       tester,
     ) async {
-      final first = _Room(client, '!first:example.org', 'First chat');
-      final second = _Room(client, '!second:example.org', 'Second chat');
-      final space = _Room(client, '!space:x', 'Space', isSpace: true);
-      final left = _Room(client, '!left:x', 'Left', membership: .leave);
+      final first = _Room(client, RoomId('!first:example.org'), 'First chat');
+      final second = _Room(
+        client,
+        RoomId('!second:example.org'),
+        'Second chat',
+      );
+      final space = _Room(client, RoomId('!space:x'), 'Space', isSpace: true);
+      final left = _Room(client, RoomId('!left:x'), 'Left', membership: .leave);
       await index.apply([
         message(first, r'$older', 'Project PHOENIX', 0),
         message(second, r'$newer', 'Phoenix update', 5),
@@ -424,7 +437,7 @@ void main() {
     });
 
     testWidgets('scrolling loads the next page from the index', (tester) async {
-      final room = _Room(client, '!room:example.org', 'Chat');
+      final room = _Room(client, RoomId('!room:example.org'), 'Chat');
       await index.apply([
         for (var i = 0; i < 60; i++) message(room, '\$m$i', 'Match $i', i),
       ]);

@@ -63,7 +63,7 @@ class _Room extends Fake implements Room {
   @override
   final _Client client;
   @override
-  final String id;
+  final RoomId id;
   @override
   Uri? avatar;
   @override
@@ -165,7 +165,7 @@ void main() {
       'an open chat handles a new share and records only success ($success)',
       (tester) async {
         final client = _Client('account');
-        final room = _Room(client, '!room:example.org');
+        final room = _Room(client, RoomId('!room:example.org'));
         final sent = Completer<String?>();
         room.sendResult = sent.future;
         await AndroidShareShortcuts.schedulePublish([client], locals);
@@ -248,7 +248,7 @@ void main() {
   testWidgets(
     'file previews open offline and fresh shares replace the previous preview',
     (tester) async {
-      final room = _EncryptedRoom(_Client('account'), '!room');
+      final room = _EncryptedRoom(_Client('account'), RoomId('!room'));
       final controller = _ShareController()
         ..widget = ChatPageWithRoom(room: room);
       addTearDown(controller.scrollController.dispose);
@@ -314,7 +314,7 @@ void main() {
         final second = _Client('second');
         final rooms = List.generate(
           7,
-          (i) => _Room(i.isEven ? first : second, '!$i:example.org'),
+          (i) => _Room(i.isEven ? first : second, RoomId('!$i:example.org')),
         );
         await AndroidShareShortcuts.schedulePublish([first, second], locals);
         expect(published(), isEmpty);
@@ -347,8 +347,8 @@ void main() {
     test('only syncs touching a shared chat refresh the shortcuts', () async {
       final client = _Client('account');
       final other = _Client('other');
-      final room = _Room(client, '!room:example.org');
-      _Room(client, '!unrelated:example.org');
+      final room = _Room(client, RoomId('!room:example.org'));
+      _Room(client, RoomId('!unrelated:example.org'));
       await AndroidShareShortcuts.schedulePublish([client, other], locals);
       await AndroidShareShortcuts.recordShare(room);
       SyncUpdate sync(String roomId, {bool leave = false}) => SyncUpdate(
@@ -390,7 +390,7 @@ void main() {
 
     test('a publish requested mid-publish waits for the newer one', () async {
       final client = _Client('account');
-      final room = _Room(client, '!room:example.org')
+      final room = _Room(client, RoomId('!room:example.org'))
         ..avatar = Uri.parse('mxc://example.org/avatar');
       await AndroidShareShortcuts.schedulePublish([client], locals);
       client.database.pending = Completer<Uint8List>();
@@ -410,7 +410,7 @@ void main() {
 
     test('an unchanged avatar is not published again', () async {
       final client = _Client('account');
-      final room = _Room(client, '!room:example.org')
+      final room = _Room(client, RoomId('!room:example.org'))
         ..avatar = Uri.parse('mxc://example.org/avatar');
       await AndroidShareShortcuts.schedulePublish([client], locals);
       await AndroidShareShortcuts.recordShare(room);
@@ -426,7 +426,7 @@ void main() {
       'restores saved order and republishes an empty selection after leaving',
       () async {
         final client = _Client('account');
-        final room = _Room(client, '!room:example.org');
+        final room = _Room(client, RoomId('!room:example.org'));
         await AndroidShareShortcuts.schedulePublish([client], locals);
         await AndroidShareShortcuts.recordShare(room);
         await AndroidShareShortcuts.clear();
@@ -443,7 +443,7 @@ void main() {
       () async {
         final first = _Client('account one');
         final second = _Client('account two');
-        final firstRoom = _Room(first, '!shared:example.org');
+        final firstRoom = _Room(first, RoomId('!shared:example.org'));
         final secondRoom = _Room(second, firstRoom.id);
         await AndroidShareShortcuts.schedulePublish([first, second], locals);
         await AndroidShareShortcuts.recordShare(firstRoom);
@@ -505,7 +505,7 @@ void main() {
       'clear invalidates an avatar download and cannot repopulate its cache',
       () async {
         final client = _Client('account');
-        final room = _Room(client, '!room:example.org')
+        final room = _Room(client, RoomId('!room:example.org'))
           ..avatar = Uri.parse('mxc://example.org/avatar');
         await AndroidShareShortcuts.schedulePublish([client], locals);
         client.database.pending = Completer<Uint8List>();
@@ -526,7 +526,7 @@ void main() {
       'avatar failures retry; successful avatars are cached and bounded',
       () async {
         final client = _Client('account');
-        final room = _Room(client, '!room:example.org')
+        final room = _Room(client, RoomId('!room:example.org'))
           ..avatar = Uri.parse('mxc://example.org/0');
         await AndroidShareShortcuts.schedulePublish([client], locals);
         client.database.fail = true;
@@ -555,7 +555,7 @@ void main() {
       'retries a rate-limited publish and reports only the actual shared target',
       () async {
         final client = _Client('account');
-        final room = _Room(client, '!room:example.org');
+        final room = _Room(client, RoomId('!room:example.org'));
         await AndroidShareShortcuts.schedulePublish([client], locals);
         calls.clear();
         publishSucceeds = false;

@@ -69,11 +69,11 @@ extension RoomSendTextExtension on Room {
     String message, {
     String? txid,
     Event? inReplyTo,
-    String? editEventId,
+    EventId? editEventId,
     bool parseCommands = true,
     String msgtype = MessageTypes.Text,
-    String? threadRootEventId,
-    String? threadLastEventId,
+    EventId? threadRootEventId,
+    EventId? threadLastEventId,
     bool displayPendingEvent = true,
   }) {
     if (parseCommands) {

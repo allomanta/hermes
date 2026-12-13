@@ -19,7 +19,7 @@ class _Client extends Fake implements Client {
   bool isLogged() => true;
 
   @override
-  String get userID => '@me:example.org';
+  UserId get userID => UserId('@me:example.org');
   @override
   bool get formatLocalpart => false;
   @override
@@ -30,14 +30,14 @@ class _Client extends Fake implements Client {
 
 class _Room extends Fake implements Room {
   @override
-  String get id => '!room:example.org';
+  RoomId get id => RoomId('!room:example.org');
   @override
   final client = _Client();
   @override
   final receiptState = LatestReceiptState.empty();
   @override
   User unsafeGetUserFromMemoryOrFallback(String id) =>
-      User(id, room: this, displayName: id.localpart);
+      User(UserId(id), room: this, displayName: id.localpart);
 }
 
 class _Timeline extends Fake implements Timeline {
@@ -59,8 +59,8 @@ Future<void> _mountReaders(WidgetTester tester, int count) async {
   addTearDown(room.client.onSync.close);
   final event = Event(
     room: room,
-    eventId: r'$target',
-    senderId: '@sender:example.org',
+    eventId: EventId(r'$target'),
+    senderId: UserId('@sender:example.org'),
     originServerTs: DateTime(2026),
     type: EventTypes.Message,
     content: {'msgtype': MessageTypes.Text, 'body': 'Message'},

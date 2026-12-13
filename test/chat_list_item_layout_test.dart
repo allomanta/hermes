@@ -21,14 +21,14 @@ class _Client extends Fake implements Client {
   bool isLogged() => true;
 
   @override
-  String get userID => '@me:example.org';
+  UserId get userID => UserId('@me:example.org');
 }
 
 class _Room extends Fake implements Room {
   @override
   final _Client client = _Client();
   @override
-  final id = '!room:example.org';
+  final id = RoomId('!room:example.org');
   @override
   final name = 'A long chat name';
   @override
@@ -52,7 +52,7 @@ class _Room extends Fake implements Room {
   @override
   int get highlightCount => 0;
   @override
-  String? get directChatMatrixID => null;
+  UserId? get directChatMatrixID => null;
   @override
   Uri? get avatar => null;
   @override
@@ -67,7 +67,11 @@ class _Room extends Fake implements Room {
   ]) => name;
   @override
   StrippedStateEvent? getState(String typeKey, [String stateKey = '']) =>
-      StrippedStateEvent(type: typeKey, content: {}, senderId: client.userID);
+      StrippedStateEvent(
+        type: typeKey,
+        content: {},
+        senderId: UserId(client.userID),
+      );
 }
 
 class _Matrix extends Fake with Diagnosticable implements MatrixState {
@@ -78,7 +82,7 @@ class _Matrix extends Fake with Diagnosticable implements MatrixState {
 
 class _Timeline extends Fake implements Timeline {
   @override
-  final Map<String, Map<String, Set<Event>>> aggregatedEvents = {};
+  final Map<EventId, Map<String, Set<Event>>> aggregatedEvents = {};
 }
 
 Future<void> _mountItem(
@@ -155,8 +159,8 @@ void main() {
       ..timeline = _Timeline()
       ..editEvent = Event(
         room: room,
-        eventId: r'$edit',
-        senderId: '@me:example.org',
+        eventId: EventId(r'$edit'),
+        senderId: UserId('@me:example.org'),
         originServerTs: DateTime.now(),
         content: {
           'msgtype': MessageTypes.Text,
@@ -233,8 +237,8 @@ void main() {
       final room = _Room();
       room.lastEvent = Event(
         room: room,
-        eventId: r'$last',
-        senderId: '@me:example.org',
+        eventId: EventId(r'$last'),
+        senderId: UserId('@me:example.org'),
         originServerTs: DateTime(2026),
         status: EventStatus.sending,
         content: {

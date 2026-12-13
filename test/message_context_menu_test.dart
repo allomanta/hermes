@@ -55,12 +55,12 @@ Widget _message(
     'body': 'Hello',
   },
 }) {
-  final room = Room(id: '!room:example.org', client: client);
+  final room = Room(id: RoomId('!room:example.org'), client: client);
   final event = Event(
     content: content,
     type: EventTypes.Message,
-    eventId: r'$hello',
-    senderId: '@alice:example.org',
+    eventId: EventId(r'$hello'),
+    senderId: UserId('@alice:example.org'),
     originServerTs: DateTime(2026, 12, 4),
     room: room,
   );
