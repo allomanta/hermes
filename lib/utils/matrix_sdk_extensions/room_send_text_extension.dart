@@ -35,6 +35,36 @@ String _escapeLooseQuotes(String message) {
 }
 
 extension RoomSendTextExtension on Room {
+  String? formattedBody(String message) {
+    // The SDK escapes tag-shaped text before Markdown, which escapes it again
+    // inside code. Defer that first escape until after Markdown has been parsed.
+    var leftAngle = '\uE000;';
+    var rightAngle = '\uE001;';
+    while (message.contains(leftAngle) || message.contains(rightAngle)) {
+      leftAngle = '\uE000$leftAngle';
+      rightAngle = '\uE001$rightAngle';
+    }
+    final protectedMessage = _escapeLooseQuotes(message).replaceAllMapped(
+      RegExp(r'<([^>]*)>'),
+      (match) =>
+          match[0]!.replaceAll('<', leftAngle).replaceAll('>', rightAngle),
+    );
+    final html = sdk
+        .markdown(
+          protectedMessage,
+          getEmotePacks: () => getImagePacksFlat(ImagePackUsage.emoticon),
+          getMention: getMention,
+          convertLinebreaks: client.convertLinebreaksInFormatting,
+          enableLatex: client.enableLatexMarkdown,
+        )
+        .replaceAll(leftAngle, '&lt;')
+        .replaceAll(rightAngle, '&gt;');
+    final unchanged =
+        HtmlUnescape().convert(html.replaceAll(RegExp(r'<br />\n?'), '\n')) ==
+        message;
+    return unchanged ? null : html;
+  }
+
   Future<String?> sendTextEventWithFormatting(
     String message, {
     String? txid,
@@ -87,31 +117,8 @@ extension RoomSendTextExtension on Room {
       };
     }
 
-    // The SDK escapes tag-shaped text before Markdown, which escapes it again
-    // inside code. Defer that first escape until after Markdown has been parsed.
-    var leftAngle = '\uE000;';
-    var rightAngle = '\uE001;';
-    while (message.contains(leftAngle) || message.contains(rightAngle)) {
-      leftAngle = '\uE000$leftAngle';
-      rightAngle = '\uE001$rightAngle';
-    }
-    final protectedMessage = _escapeLooseQuotes(message).replaceAllMapped(
-      RegExp(r'<([^>]*)>'),
-      (match) =>
-          match[0]!.replaceAll('<', leftAngle).replaceAll('>', rightAngle),
-    );
-    final html = sdk
-        .markdown(
-          protectedMessage,
-          getEmotePacks: () => getImagePacksFlat(ImagePackUsage.emoticon),
-          getMention: getMention,
-          convertLinebreaks: client.convertLinebreaksInFormatting,
-          enableLatex: client.enableLatexMarkdown,
-        )
-        .replaceAll(leftAngle, '&lt;')
-        .replaceAll(rightAngle, '&gt;');
-    if (HtmlUnescape().convert(html.replaceAll(RegExp(r'<br />\n?'), '\n')) !=
-        message) {
+    final html = formattedBody(message);
+    if (html != null) {
       content['format'] = 'org.matrix.custom.html';
       content['formatted_body'] = html;
     }
