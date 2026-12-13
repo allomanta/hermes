@@ -131,6 +131,8 @@ Added features on top of upstream that need to be maintained through any merges 
 - Prevent back swipes from the chat list to a blank page [82cd2cbc2, 957ac4394]
 - Sanitize malformed UTF-16 in rail labels and avatars [8cb8dcaa1]
 - Position chat context menus at the tap or click and prevent overflow [5f53eab66]
+    - On top of upstream's flat chat list menu (pointer positioned, low priority): unread chats are force marked as read, invites are declined locally, and rows keep the narrow pane layout with upstream's hover ⋮ button [52afb557d]
+    - On top of upstream's space tree: chats sorted like the chat list including locally joined ones missing from the hierarchy, left spaces close, the child menu opens the child's own settings or chat details, and the shared space menu gained Members [52afb557d]
 - Hide left spaces and remove stale cached spaces [cc7b0bca1, 868925a36]
 - Sticker picker's last-pack spacer uses the real header height so pack jumps line up [69795a7ea]
 - The extended "New chat" button uses a pill shape instead of a clipped circle [a28d49821]
