@@ -22,9 +22,12 @@ class ReplySwipe extends StatefulWidget {
     this.maxDragPx = 96.0,
     this.hapticOnThreshold = true,
     this.backgroundBuilder,
+    this.translateChild = true,
   });
 
   final Widget child;
+
+  final bool translateChild;
 
   final VoidCallback onReply;
 
@@ -157,19 +160,51 @@ class _ReplySwipeState extends State<ReplySwipe>
               },
             ),
       },
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          if (_dragX > 0)
-            Positioned.fill(
-              child: backgroundBuilder(context, movesRight, progress),
-            ),
-          Transform.translate(
-            offset: Offset(sign * _dragX, 0.0),
-            child: widget.child,
-          ),
-        ],
+      child: _ReplySwipeScope(
+        offset: widget.translateChild ? Offset.zero : Offset(sign * _dragX, 0),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            if (_dragX > 0)
+              Positioned.fill(
+                child: backgroundBuilder(context, movesRight, progress),
+              ),
+            if (widget.translateChild)
+              Transform.translate(
+                offset: Offset(sign * _dragX, 0.0),
+                child: widget.child,
+              )
+            else
+              widget.child,
+          ],
+        ),
       ),
     );
+  }
+}
+
+class _ReplySwipeScope extends InheritedWidget {
+  const _ReplySwipeScope({required this.offset, required super.child});
+
+  final Offset offset;
+
+  @override
+  bool updateShouldNotify(_ReplySwipeScope oldWidget) =>
+      offset != oldWidget.offset;
+}
+
+class ReplySwipeOffset extends StatelessWidget {
+  const ReplySwipeOffset({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final offset =
+        context
+            .dependOnInheritedWidgetOfExactType<_ReplySwipeScope>()
+            ?.offset ??
+        Offset.zero;
+    return Transform.translate(offset: offset, child: child);
   }
 }

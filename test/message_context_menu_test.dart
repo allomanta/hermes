@@ -11,6 +11,7 @@ import 'package:hermes/config/setting_keys.dart';
 import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/pages/chat/events/message.dart';
 import 'package:hermes/pages/chat/events/message_timestamp.dart';
+import 'package:hermes/utils/reply_swipe.dart';
 import 'package:hermes/widgets/interface_scale.dart';
 import 'package:hermes/widgets/matrix.dart';
 import 'package:material_ui/material_ui.dart';
@@ -397,6 +398,49 @@ void main() {
     await tester.pumpAndSettle();
     expect(replies, 1);
     expect(tester.getTopLeft(bubble), bubbleStart);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a swipe can start anywhere on the message row', (tester) async {
+    final client = await _client();
+    var replies = 0;
+    await tester.pumpWidget(
+      _app(
+        client,
+        Scaffold(
+          body: _message(
+            tester,
+            client,
+            onReply: () => replies++,
+            allowedActions: () => (pin: false, edit: false, redact: false),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final bubble = find.text('Hello');
+    final timestamp = find.byType(MessageTimestamp);
+    final bubbleStart = tester.getTopLeft(bubble);
+    final timestampStart = tester.getTopLeft(timestamp);
+    final emptySpace = Offset(
+      tester.getTopRight(find.byType(ReplySwipe)).dx - 20,
+      tester.getCenter(bubble).dy,
+    );
+
+    for (final start in [tester.getCenter(timestamp), emptySpace]) {
+      final gesture = await tester.startGesture(start);
+      for (var i = 0; i < 6; i++) {
+        await gesture.moveBy(const Offset(-10, 0));
+        await tester.pump();
+      }
+      expect(tester.getTopLeft(bubble).dx, lessThan(bubbleStart.dx - 20));
+      expect(tester.getTopLeft(timestamp), timestampStart);
+      await gesture.moveBy(const Offset(-60, 0));
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(bubble), bubbleStart);
+    }
+    expect(replies, 2);
     expect(tester.takeException(), isNull);
   });
 }
