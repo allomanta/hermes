@@ -860,6 +860,10 @@
         }
     },
     "fontSize": "Font size",
+    "font": "Font",
+    "defaultFont": "Default",
+    "fontFamilyHint": "Font family name",
+    "useSystemFont": "Use system font",
     "interfaceScale": "Interface scale",
     "@fontSize": {
         "type": "String",

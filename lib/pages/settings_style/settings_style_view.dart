@@ -6,11 +6,13 @@
 import 'dart:ui';
 
 import 'package:dynamic_color/dynamic_color.dart';
+import 'package:flutter/foundation.dart';
 import 'package:hermes/config/setting_keys.dart';
 import 'package:hermes/config/themes.dart';
 import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/pages/chat/events/state_message.dart';
 import 'package:hermes/utils/account_config.dart';
+import 'package:hermes/utils/app_font.dart';
 import 'package:hermes/utils/color_value.dart';
 import 'package:hermes/widgets/avatar.dart';
 import 'package:hermes/widgets/interface_scale.dart';
@@ -356,6 +358,26 @@ class SettingsStyleView extends StatelessWidget {
                   ],
                 );
               },
+            ),
+            if (!kIsWeb)
+              SwitchListTile.adaptive(
+                value: AppSettings.useSystemFont.value,
+                title: Text(L10n.of(context).useSystemFont),
+                subtitle: AppFont.systemFamily == null
+                    ? null
+                    : Text(AppFont.systemFamily!),
+                onChanged: controller.setUseSystemFont,
+              ),
+            ListTile(
+              enabled: kIsWeb || !AppSettings.useSystemFont.value,
+              title: Text(L10n.of(context).font),
+              subtitle: Text(
+                AppSettings.fontFamily.value.isEmpty
+                    ? L10n.of(context).defaultFont
+                    : AppSettings.fontFamily.value,
+              ),
+              trailing: const Icon(Icons.chevron_right_outlined),
+              onTap: controller.pickFontFamily,
             ),
             ListTile(
               title: Text(L10n.of(context).fontSize),

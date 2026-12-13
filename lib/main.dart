@@ -12,6 +12,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_vodozemac/flutter_vodozemac.dart' as vod;
 import 'package:hermes/config/app_config.dart';
+import 'package:hermes/utils/app_font.dart';
 import 'package:hermes/utils/client_manager.dart';
 import 'package:hermes/utils/error_reporter.dart';
 import 'package:hermes/utils/notifications/background_push.dart';
@@ -72,6 +73,7 @@ void main(List<String> args) => runZonedGuarded(() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   final store = await AppSettings.init();
+  if (AppSettings.useSystemFont.value) await AppFont.loadSystemFamily();
   Logs().i('Welcome to ${AppSettings.applicationName.value} <3');
 
   kEnableMatrixSdkBenchmarks = AppSettings.benchmarksInLogs.value;

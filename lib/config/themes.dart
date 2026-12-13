@@ -6,6 +6,7 @@
 import 'package:flutter/services.dart';
 import 'package:hermes/config/app_config.dart';
 import 'package:hermes/config/setting_keys.dart';
+import 'package:hermes/utils/app_font.dart';
 import 'package:hermes/utils/column_layout_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -65,6 +66,7 @@ abstract class PantheonThemes {
       useMaterial3: true,
       brightness: brightness,
       colorScheme: colorScheme,
+      fontFamily: AppFont.family,
       dividerColor: dividerColor,
 
       popupMenuTheme: PopupMenuThemeData(

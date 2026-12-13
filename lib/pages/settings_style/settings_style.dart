@@ -6,12 +6,14 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:hermes/config/setting_keys.dart';
 import 'package:hermes/utils/account_config.dart';
+import 'package:hermes/utils/app_font.dart';
 import 'package:hermes/utils/file_selector.dart';
 import 'package:hermes/widgets/future_loading_dialog.dart';
 import 'package:hermes/widgets/theme_builder.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../widgets/matrix.dart';
+import 'font_family_dialog.dart';
 import 'settings_style_view.dart';
 
 class SettingsStyle extends StatefulWidget {
@@ -22,6 +24,15 @@ class SettingsStyle extends StatefulWidget {
 }
 
 class SettingsStyleController extends State<SettingsStyle> {
+  @override
+  void initState() {
+    super.initState();
+    // Shown in the system font toggle's subtitle.
+    AppFont.loadSystemFamily().then((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
   void setChatColor(Color? color) {
     AppSettings.colorSchemeSeedInt.setItem(
       color?.toARGB32() ?? AppSettings.colorSchemeSeedInt.defaultValue,
@@ -133,6 +144,26 @@ class SettingsStyleController extends State<SettingsStyle> {
 
   Future<void> changeFontSizeFactor(double d) async {
     await AppSettings.fontSizeFactor.setItem(d);
+    setState(() {});
+  }
+
+  Future<void> setUseSystemFont(bool useSystemFont) async {
+    await AppSettings.useSystemFont.setItem(useSystemFont);
+    if (useSystemFont) await AppFont.loadSystemFamily();
+    if (!mounted) return;
+    ThemeController.of(context).refresh();
+    setState(() {});
+  }
+
+  Future<void> pickFontFamily() async {
+    final family = await showFontFamilyDialog(
+      context,
+      initialFamily: AppSettings.fontFamily.value,
+    );
+    if (family == null) return;
+    await AppSettings.fontFamily.setItem(family);
+    if (!mounted) return;
+    ThemeController.of(context).refresh();
     setState(() {});
   }
 

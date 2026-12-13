@@ -37,6 +37,10 @@ enum AppSettings<T> {
   ),
   renderHtml<bool>('chat.pantheon.renderHtml', true),
   fontSizeFactor<double>('chat.pantheon.font_size_factor', 1.0),
+  useSystemFont<bool>('chat.pantheon.use_system_font', false),
+
+  /// Font family for the whole app; empty = platform default.
+  fontFamily<String>('chat.pantheon.font_family', ''),
   interfaceScale<double>('chat.pantheon.interface_scale', 1.0),
   hideRedactedEvents<bool>('chat.pantheon.hideRedactedEvents', true),
   hideUnknownEvents<bool>('chat.pantheon.hideUnknownEvents', true),
@@ -117,7 +121,10 @@ enum AppSettings<T> {
   checkForUpdates<bool>('chat.pantheon.check_for_updates', true),
   lastUpdateCheckDate<String>('chat.pantheon.last_update_check_date', ''),
   customLiveKitInstance<String>('chat.pantheon.custom_live_kit_instance', ''),
-  fallbackLiveKitInstance<String>('chat.pantheon.fallback_live_kit_instance', ''),
+  fallbackLiveKitInstance<String>(
+    'chat.pantheon.fallback_live_kit_instance',
+    '',
+  ),
   roomCreationMaxInvite<int>('chat.pantheon.room_creation_max_invite', 10);
 
   final String key;
