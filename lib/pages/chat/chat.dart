@@ -1135,6 +1135,8 @@ class ChatController extends State<ChatPageWithRoom>
         },
         fieldBuilder: fieldBuilder,
         color: Theme.of(context).colorScheme.surfaceContainer,
+        textController: sendController,
+        room: room,
       ),
     );
     if (!mounted) return;

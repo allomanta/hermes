@@ -2,19 +2,30 @@ import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart' show VelocityTracker, kTouchSlop;
 import 'package:flutter/services.dart';
+import 'package:hermes/config/app_config.dart';
+import 'package:hermes/config/setting_keys.dart';
 import 'package:hermes/l10n/l10n.dart';
+import 'package:hermes/pages/chat/events/html_message.dart';
+import 'package:hermes/utils/markdown_formatting.dart';
+import 'package:hermes/utils/matrix_sdk_extensions/room_send_text_extension.dart';
+import 'package:hermes/utils/url_launcher.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:matrix/matrix.dart';
 
 class FullScreenComposerRoute extends PopupRoute<bool> {
   FullScreenComposerRoute({
     required this.sourceRect,
     required this.fieldBuilder,
     required this.color,
+    required this.textController,
+    required this.room,
   });
 
   final Rect? Function() sourceRect;
   final Widget Function(FocusNode focusNode) fieldBuilder;
   final Color color;
+  final TextEditingController textController;
+  final Room room;
   final dragOffset = ValueNotifier<double>(0);
 
   @override
@@ -44,6 +55,8 @@ class FullScreenComposerRoute extends PopupRoute<bool> {
     dragOffset: dragOffset,
     fieldBuilder: fieldBuilder,
     color: color,
+    controller: textController,
+    room: room,
   );
 
   @override
@@ -129,6 +142,8 @@ class FullScreenComposer extends StatefulWidget {
     required this.dragOffset,
     required this.fieldBuilder,
     required this.color,
+    required this.controller,
+    required this.room,
     super.key,
   });
 
@@ -141,6 +156,8 @@ class FullScreenComposer extends StatefulWidget {
   final ValueNotifier<double> dragOffset;
   final Widget Function(FocusNode focusNode) fieldBuilder;
   final Color color;
+  final TextEditingController controller;
+  final Room room;
 
   @override
   State<FullScreenComposer> createState() => _FullScreenComposerState();
@@ -223,6 +240,24 @@ class _FullScreenComposerState extends State<FullScreenComposer>
 
   void _send() => Navigator.of(context).pop(true);
 
+  bool _preview = false;
+
+  void _togglePreview() {
+    setState(() => _preview = !_preview);
+    _preview ? _focusNode.unfocus() : _focusNode.requestFocus();
+  }
+
+  void _format(void Function(TextEditingController) format) {
+    format(widget.controller);
+    _focusNode.requestFocus();
+  }
+
+  Future<void> _link() async {
+    final url = await askMarkdownLink(context);
+    if (url == null || !mounted) return;
+    _format((controller) => linkMarkdown(controller, url));
+  }
+
   @override
   void dispose() {
     _settle.dispose();
@@ -272,7 +307,84 @@ class _FullScreenComposerState extends State<FullScreenComposer>
                             icon: const Icon(Icons.close_fullscreen),
                             onPressed: () => Navigator.of(context).pop(false),
                           ),
-                          const Spacer(),
+                          Expanded(
+                            child: _preview
+                                ? const SizedBox.shrink()
+                                : TextFieldTapRegion(
+                                    child: SingleChildScrollView(
+                                      key: const Key('composer_formatting'),
+                                      scrollDirection: Axis.horizontal,
+                                      child: Row(
+                                        children: [
+                                          for (final (icon, label, format)
+                                              in <
+                                                (
+                                                  IconData,
+                                                  String,
+                                                  void Function(
+                                                    TextEditingController,
+                                                  ),
+                                                )
+                                              >[
+                                                (
+                                                  Icons.format_bold,
+                                                  l10n.boldText,
+                                                  (c) => wrapMarkdown(c, '**'),
+                                                ),
+                                                (
+                                                  Icons.format_italic,
+                                                  l10n.italicText,
+                                                  (c) => wrapMarkdown(c, '__'),
+                                                ),
+                                                (
+                                                  Icons.format_strikethrough,
+                                                  l10n.strikeThrough,
+                                                  (c) => wrapMarkdown(c, '~~'),
+                                                ),
+                                                (
+                                                  Icons.code,
+                                                  l10n.codeText,
+                                                  (c) => wrapMarkdown(c, '`'),
+                                                ),
+                                                (
+                                                  Icons.visibility_off_outlined,
+                                                  l10n.spoilerText,
+                                                  (c) => wrapMarkdown(c, '||'),
+                                                ),
+                                                (
+                                                  Icons.format_quote,
+                                                  l10n.quoteText,
+                                                  quoteMarkdown,
+                                                ),
+                                                (
+                                                  Icons.checklist,
+                                                  l10n.checkList,
+                                                  checklistMarkdown,
+                                                ),
+                                              ])
+                                            IconButton(
+                                              tooltip: label,
+                                              icon: Icon(icon),
+                                              onPressed: () => _format(format),
+                                            ),
+                                          IconButton(
+                                            tooltip: l10n.link,
+                                            icon: const Icon(Icons.link),
+                                            onPressed: _link,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                          ),
+                          IconButton(
+                            key: const Key('composer_preview'),
+                            tooltip: _preview ? l10n.edit : l10n.preview,
+                            isSelected: _preview,
+                            icon: const Icon(Icons.preview_outlined),
+                            selectedIcon: const Icon(Icons.edit_outlined),
+                            onPressed: _togglePreview,
+                          ),
                           IconButton(
                             key: const Key('composer_send'),
                             tooltip: l10n.send,
@@ -295,7 +407,19 @@ class _FullScreenComposerState extends State<FullScreenComposer>
                     onNotification: _onScroll,
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: widget.fieldBuilder(_focusNode),
+                      child: IndexedStack(
+                        sizing: StackFit.expand,
+                        index: _preview ? 1 : 0,
+                        children: [
+                          widget.fieldBuilder(_focusNode),
+                          _preview
+                              ? _MessagePreview(
+                                  room: widget.room,
+                                  text: widget.controller.text,
+                                )
+                              : const SizedBox.shrink(),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -303,6 +427,51 @@ class _FullScreenComposerState extends State<FullScreenComposer>
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _MessagePreview extends StatelessWidget {
+  const _MessagePreview({required this.room, required this.text});
+
+  final Room room;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = theme.colorScheme.onSurface;
+    final html = room.formattedBody(text);
+    return MediaQuery(
+      data: MediaQuery.of(context).copyWith(
+        textScaler: TextScaler.linear(AppSettings.fontSizeFactor.value),
+      ),
+      child: SingleChildScrollView(
+        key: const Key('composer_preview_content'),
+        physics: FullScreenComposer.scrollPhysics,
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: html == null
+            ? Text(
+                text,
+                style: TextStyle(
+                  color: color,
+                  fontSize: AppConfig.messageFontSize,
+                ),
+              )
+            : HtmlMessage(
+                html: html,
+                room: room,
+                textColor: color,
+                fontSize: AppConfig.messageFontSize,
+                linkStyle: TextStyle(
+                  color: theme.colorScheme.primary,
+                  fontSize: AppConfig.messageFontSize,
+                  decoration: TextDecoration.underline,
+                  decorationColor: theme.colorScheme.primary,
+                ),
+                onOpen: (url) => UrlLauncher(context, url.url).launchUrl(),
+              ),
       ),
     );
   }

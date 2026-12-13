@@ -2171,6 +2171,8 @@
     "removeFromList": "Remove from list",
     "openChat": "Open chat",
     "openSpace": "Open space",
+    "preview": "Preview",
+    "codeText": "Code",
     "back": "Back",
     "chooseEmotePack": "Choose a pack",
     "copyEmotePackTo": "Copy to…",
