@@ -1,3 +1,4 @@
+import 'package:hermes/utils/ordered_image_packs.dart';
 import 'package:matrix/matrix.dart';
 
 final _loneEmote = RegExp(
@@ -11,7 +12,7 @@ ImagePackImageContent? loneEmoteSticker(Room room, String text) {
   final packName = match[1];
   final shortcode = match[2]!;
   for (final usage in [ImagePackUsage.sticker, ImagePackUsage.emoticon]) {
-    final packs = room.getImagePacks(usage);
+    final packs = orderedImagePacks(room, usage);
     final candidates = packName == null
         ? packs.values.toList()
         : <ImagePackContent?>[packs[packName]];

@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:hermes/config/themes.dart';
 import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/utils/emote_pack_list.dart';
+import 'package:hermes/utils/localized_exception_extension.dart';
 import 'package:hermes/widgets/avatar.dart';
 import 'package:hermes/widgets/future_loading_dialog.dart';
 import 'package:hermes/widgets/layouts/max_width_body.dart';
@@ -24,6 +25,28 @@ class _EmotePacksOverviewState extends State<EmotePacksOverview> {
     if (mounted) setState(() {});
   }
 
+  Future<void> _reorder(
+    List<_PackInfo> packs,
+    int oldIndex,
+    int newIndex,
+  ) async {
+    final order = [for (final pack in packs) pack.ref];
+    final moved = order.removeAt(oldIndex);
+    order.insert(newIndex, moved);
+    final client = Matrix.of(context).client;
+    final saving = setEmotePackOrder(client, order);
+    setState(() {});
+    try {
+      await saving;
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {});
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.toLocalizedString(context))));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
@@ -44,13 +67,20 @@ class _EmotePacksOverviewState extends State<EmotePacksOverview> {
                   .toJson(),
             ).parsedImagePackContent;
             final enabled = enabledEmotePacks(client);
+            final order = emotePackOrder(client);
+            int position(_PackInfo pack) {
+              final index = order.indexOf(pack.ref);
+              return index < 0 ? order.length : index;
+            }
+
             final packs =
                 [
                   for (final ref in listedEmotePacks(client))
                     _PackInfo(client, ref, enabled.contains(ref)),
                 ]..sort(
-                  (a, b) =>
-                      a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+                  (a, b) => position(a) != position(b)
+                      ? position(a).compareTo(position(b))
+                      : a.name.toLowerCase().compareTo(b.name.toLowerCase()),
                 );
             return Column(
               crossAxisAlignment: .stretch,
@@ -81,21 +111,31 @@ class _EmotePacksOverviewState extends State<EmotePacksOverview> {
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: Text(l10n.roomEmotePacksEmpty),
                   ),
-                for (final pack in packs)
-                  _PackTile(
-                    key: ValueKey(pack.ref),
-                    pack: pack,
-                    onUpdate: _update,
-                    onOpen: () => context.go(
-                      Uri(
-                        path: '$_basePath/pack',
-                        queryParameters: {
-                          'room': pack.ref.roomId,
-                          'key': pack.ref.stateKey,
-                        },
-                      ).toString(),
-                    ),
-                  ),
+                ReorderableListView(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  buildDefaultDragHandles: false,
+                  onReorderItem: (oldIndex, newIndex) =>
+                      _reorder(packs, oldIndex, newIndex),
+                  children: [
+                    for (final (i, pack) in packs.indexed)
+                      _PackTile(
+                        key: ValueKey(pack.ref),
+                        pack: pack,
+                        index: i,
+                        onUpdate: _update,
+                        onOpen: () => context.go(
+                          Uri(
+                            path: '$_basePath/pack',
+                            queryParameters: {
+                              'room': pack.ref.roomId,
+                              'key': pack.ref.stateKey,
+                            },
+                          ).toString(),
+                        ),
+                      ),
+                  ],
+                ),
               ],
             );
           },
@@ -131,12 +171,14 @@ class _PackInfo {
 class _PackTile extends StatelessWidget {
   const _PackTile({
     required this.pack,
+    required this.index,
     required this.onOpen,
     required this.onUpdate,
     super.key,
   });
 
   final _PackInfo pack;
+  final int index;
   final VoidCallback onOpen;
   final Future<void> Function(Future<void> Function()) onUpdate;
 
@@ -195,6 +237,13 @@ class _PackTile extends StatelessWidget {
                 child: Text(l10n.removeFromList),
               ),
             ],
+          ),
+          ReorderableDragStartListener(
+            index: index,
+            child: const Padding(
+              padding: EdgeInsets.all(8),
+              child: Icon(Icons.drag_handle),
+            ),
           ),
         ],
       ),

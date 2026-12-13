@@ -60,4 +60,48 @@ Future<void> forgetEmotePack(Client client, EmotePackRef pack) async {
   }
   final known = _read(client, knownEmotePacksType);
   if (known.remove(pack)) await _write(client, knownEmotePacksType, known);
+  final order = emotePackOrder(client);
+  if (order.remove(pack)) await setEmotePackOrder(client, order);
+}
+
+List<EmotePackRef> emotePackOrder(Client client) => [
+  for (final entry
+      in client.accountData[knownEmotePacksType]?.content.tryGetList<Object?>(
+            'order',
+          ) ??
+          const [])
+    if (entry case {
+      'room_id': final String roomId,
+      'state_key': final String stateKey,
+    })
+      (roomId: roomId, stateKey: stateKey),
+];
+
+Future<void> setEmotePackOrder(Client client, List<EmotePackRef> order) async {
+  final previous = client.accountData[knownEmotePacksType];
+  final newContent = {
+    ...?previous?.content,
+    'order': [
+      for (final pack in order)
+        {'room_id': pack.roomId, 'state_key': pack.stateKey},
+    ],
+  };
+  client.accountData[knownEmotePacksType] = BasicEvent(
+    type: knownEmotePacksType,
+    content: newContent,
+  );
+  try {
+    await client.setAccountData(
+      client.userID!,
+      knownEmotePacksType,
+      newContent,
+    );
+  } catch (_) {
+    if (previous == null) {
+      client.accountData.remove(knownEmotePacksType);
+    } else {
+      client.accountData[knownEmotePacksType] = previous;
+    }
+    rethrow;
+  }
 }

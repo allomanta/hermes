@@ -278,4 +278,37 @@ void main() {
     await settle(tester);
     expect(find.text('space !s:example.org'), findsOneWidget);
   });
+
+  testWidgets('packs can be dragged into a saved order', (tester) async {
+    await mount(tester);
+    List<String> names() => [
+      for (final tile in tester.widgetList<ListTile>(find.byType(ListTile)))
+        if ((tile.title as Text?)?.data case final String name) name,
+    ].skip(2).toList();
+    expect(names(), ['!gone:example.org', 'Cats', 'Party', 'Space pack']);
+
+    final handle = find.descendant(
+      of: tile('Space pack'),
+      matching: find.byIcon(Icons.drag_handle),
+    );
+    final distance =
+        tester.getCenter(tile('!gone:example.org')).dy -
+        tester.getCenter(tile('Space pack')).dy -
+        20;
+    await tester.timedDrag(
+      handle,
+      Offset(0, distance),
+      const Duration(milliseconds: 500),
+    );
+    await settle(tester);
+
+    expect(names(), ['Space pack', '!gone:example.org', 'Cats', 'Party']);
+    expect(emotePackOrder(client), [
+      (roomId: '!s:example.org', stateKey: ''),
+      (roomId: '!gone:example.org', stateKey: ''),
+      (roomId: '!b:example.org', stateKey: 'cats'),
+      (roomId: '!a:example.org', stateKey: ''),
+    ]);
+    expect(tester.takeException(), isNull);
+  });
 }

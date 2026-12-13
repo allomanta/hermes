@@ -10,6 +10,7 @@ class _Client extends Fake implements Client {
   String? get userID => '@me:example.org';
 
   final writes = <String>[];
+  bool fail = false;
 
   @override
   Future<void> setAccountData(
@@ -17,6 +18,7 @@ class _Client extends Fake implements Client {
     String type,
     Map<String, Object?> content,
   ) async {
+    if (fail) throw Exception('offline');
     writes.add(type);
   }
 }
@@ -82,5 +84,26 @@ void main() {
     client.writes.clear();
     await forgetEmotePack(client, _b);
     expect(client.writes, isEmpty);
+  });
+
+  test('the pack order is saved and survives other changes', () async {
+    await setEmotePackEnabled(client, _b, true);
+    await setEmotePackOrder(client, [_b, _a]);
+    expect(emotePackOrder(client), [_b, _a]);
+
+    await setEmotePackEnabled(client, _b, false);
+    expect(emotePackOrder(client), [_b, _a]);
+
+    await forgetEmotePack(client, _b);
+    expect(emotePackOrder(client), [_a]);
+  });
+
+  test('a failed save puts the old order back', () async {
+    await setEmotePackOrder(client, [_a, _b]);
+    client.fail = true;
+    final saving = setEmotePackOrder(client, [_b, _a]);
+    expect(emotePackOrder(client), [_b, _a]);
+    await expectLater(saving, throwsException);
+    expect(emotePackOrder(client), [_a, _b]);
   });
 }

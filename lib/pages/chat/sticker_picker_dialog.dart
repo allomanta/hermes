@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:hermes/config/app_config.dart';
 import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/utils/mxc_image_cache.dart';
+import 'package:hermes/utils/ordered_image_packs.dart';
 import 'package:hermes/utils/platform_infos.dart';
 import 'package:hermes/utils/sticker_names.dart';
 import 'package:hermes/utils/url_launcher.dart';
@@ -75,7 +76,7 @@ class StickerPickerDialogState extends State<StickerPickerDialog> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    final stickerPacks = widget.room.getImagePacks(widget.usage);
+    final stickerPacks = orderedImagePacks(widget.room, widget.usage);
     final packSlugs = stickerPacks.keys.toList();
     final appBarHeight = packSlugs.isEmpty
         ? kToolbarHeight * 0.8

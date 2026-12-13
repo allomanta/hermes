@@ -11,6 +11,7 @@ import 'package:hermes/config/setting_keys.dart';
 import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/pages/chat/trust_user_key_dialog.dart';
 import 'package:hermes/utils/markdown_context_builder.dart';
+import 'package:hermes/utils/ordered_image_packs.dart';
 import 'package:hermes/utils/platform_infos.dart';
 import 'package:hermes/utils/sticker_names.dart';
 import 'package:hermes/widgets/mxc_image.dart';
@@ -72,7 +73,10 @@ class InputBar extends StatelessWidget {
     final emojis = text.trim().characters;
     if (emojis.length != 1) return const [];
     final matches = [
-      for (final pack in room.getImagePacks(ImagePackUsage.sticker).entries)
+      for (final pack in orderedImagePacks(
+        room,
+        ImagePackUsage.sticker,
+      ).entries)
         for (final image in pack.value.images.entries)
           (
             match: stickerEmojiMatch(
@@ -123,7 +127,7 @@ class InputBar extends StatelessWidget {
     if (emojiMatch != null) {
       final packSearch = emojiMatch[1];
       final emoteSearch = emojiMatch[2]!.toLowerCase();
-      final emotePacks = room.getImagePacks(ImagePackUsage.emoticon);
+      final emotePacks = orderedImagePacks(room, ImagePackUsage.emoticon);
       if (packSearch == null || packSearch.isEmpty) {
         for (final pack in emotePacks.entries) {
           for (final emote in pack.value.images.entries) {
