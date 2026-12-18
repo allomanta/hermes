@@ -144,11 +144,14 @@ class ChatView extends StatelessWidget {
                           controller.selectedEvents.single.eventId,
                         ),
                       ),
-                    IconButton(
-                      icon: const Icon(Icons.copy_outlined),
-                      tooltip: L10n.of(context).copyToClipboard,
-                      onPressed: controller.copyEventsAction,
-                    ),
+                    if (controller.selectedEvents.any(
+                      (event) => event.type != EventTypes.Sticker,
+                    ))
+                      IconButton(
+                        icon: const Icon(Icons.copy_outlined),
+                        tooltip: L10n.of(context).copyToClipboard,
+                        onPressed: controller.copyEventsAction,
+                      ),
                     if (controller.canRedactSelectedEvents)
                       IconButton(
                         icon: const Icon(Icons.delete_outlined),

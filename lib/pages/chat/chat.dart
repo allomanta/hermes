@@ -1566,6 +1566,7 @@ class ChatController extends State<ChatPageWithRoom>
 
   bool canEditEvent(Event event) =>
       !isArchived &&
+      event.type != EventTypes.Sticker &&
       event.status.isSent &&
       currentRoomBundle.any((client) => event.senderId == client?.userID);
 
