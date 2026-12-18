@@ -53,14 +53,13 @@ void main() {
     expect(missing, isEmpty);
   });
 
-  test('every grouped emoji is known and in one group only', () {
-    final seen = <String, int>{};
-    for (final (i, group) in emojiGroups.indexed) {
+  test('every grouped emoji is known and listed once per group', () {
+    for (final group in emojiGroups) {
+      final seen = <String>{};
       for (final emoji in group.characters) {
         final key = emojiMatchKey(emoji);
         expect(key, isNotNull, reason: emoji);
-        expect(seen[key], anyOf(isNull, i), reason: emoji);
-        seen[key!] = i;
+        expect(seen.add(key!), isTrue, reason: emoji);
       }
     }
   });
@@ -76,5 +75,13 @@ void main() {
     expect(stickerEmojiMatch('🍕', ['🍕']), 2);
     expect(stickerEmojiMatch('🍕', ['🍔']), 0);
     expect(stickerEmojiMatch('😂', null), 0);
+  });
+
+  test('an emoji in several groups relates to each of them', () {
+    expect(stickerEmojiMatch('😻', ['😍']), 1);
+    expect(stickerEmojiMatch('😻', ['🙀']), 1);
+    expect(stickerEmojiMatch('😍', ['😻']), 1);
+    expect(stickerEmojiMatch('😍', ['🙀']), 0);
+    expect(stickerEmojiMatch('❤️', ['😹']), 0);
   });
 }
