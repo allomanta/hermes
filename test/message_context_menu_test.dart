@@ -12,6 +12,7 @@ import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/pages/chat/events/message.dart';
 import 'package:hermes/pages/chat/events/message_timestamp.dart';
 import 'package:hermes/utils/reply_swipe.dart';
+import 'package:hermes/utils/sticker_history.dart';
 import 'package:hermes/widgets/interface_scale.dart';
 import 'package:hermes/widgets/matrix.dart';
 import 'package:material_ui/material_ui.dart';
@@ -29,12 +30,27 @@ class _Matrix extends Fake with Diagnosticable implements MatrixState {
 
 typedef _Allowed = ({bool pin, bool edit, bool redact});
 
+class _Client extends Client {
+  _Client(DatabaseApi database) : super('menu test', database: database);
+
+  @override
+  UserId? get userID => UserId('@me:example.org');
+
+  @override
+  Future<void> setAccountData(
+    String userId,
+    String type,
+    Map<String, Object?> content,
+  ) async {
+    accountData[type] = BasicEvent(type: type, content: content);
+  }
+}
+
 Future<Client> _client() async {
   SharedPreferences.setMockInitialValues({});
   await AppSettings.init(loadWebConfigFile: false);
-  return Client(
-    'menu test',
-    database: await MatrixSdkDatabase.init(
+  return _Client(
+    await MatrixSdkDatabase.init(
       'menu test',
       database: await databaseFactoryFfiNoIsolate.openDatabase(
         inMemoryDatabasePath,
@@ -51,6 +67,7 @@ Widget _message(
   void Function()? onReply,
   void Function(Event)? onInfoTab,
   bool Function()? hasTextSelection,
+  String type = EventTypes.Message,
   Map<String, Object?> content = const {
     'msgtype': MessageTypes.Text,
     'body': 'Hello',
@@ -59,7 +76,7 @@ Widget _message(
   final room = Room(id: RoomId('!room:example.org'), client: client);
   final event = Event(
     content: content,
-    type: EventTypes.Message,
+    type: type,
     eventId: EventId(r'$hello'),
     senderId: UserId('@alice:example.org'),
     originServerTs: DateTime(2026, 12, 4),
@@ -101,6 +118,73 @@ Widget _app(Client client, Widget home) => Provider<MatrixState>.value(
 );
 
 void main() {
+  testWidgets('sticker menus offer favorites and packs, not copy or edit', (
+    tester,
+  ) async {
+    final client = await _client();
+    Future<void> settle() async {
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    await tester.pumpWidget(
+      _app(
+        client,
+        Scaffold(
+          body: _message(
+            tester,
+            client,
+            type: EventTypes.Sticker,
+            content: {
+              'body': '😹',
+              'url': 'mxc://example.org/cat',
+              'info': {'w': 256, 'h': 256},
+            },
+            allowedActions: () => (pin: false, edit: true, redact: false),
+          ),
+        ),
+      ),
+    );
+    await settle();
+    Future<void> openMenu() async {
+      await tester.tapAt(
+        tester.getCenter(find.byType(Message)),
+        buttons: kSecondaryButton,
+      );
+      await settle();
+    }
+
+    await openMenu();
+    expect(find.text('Reply'), findsOneWidget);
+    expect(find.text('Copy'), findsNothing);
+    expect(find.text('Edit'), findsNothing);
+    expect(find.text('Add to pack'), findsOneWidget);
+    await tester.tap(find.text('Add to favorites'));
+    await settle();
+    final favorite = favoriteStickers(client).single;
+    expect(favorite.url.toString(), 'mxc://example.org/cat');
+    expect(favorite.body, '😹');
+
+    await openMenu();
+    expect(find.text('Remove from favorites'), findsOneWidget);
+    await tester.tap(find.text('Add to pack'));
+    await settle();
+    await tester.tap(find.text('My emojis and stickers'));
+    await settle();
+    expect(client.accountData['im.ponies.user_emotes']?.content['images'], {
+      'joy_cat': {
+        'url': 'mxc://example.org/cat',
+        'body': '😹',
+        'info': {'w': 256, 'h': 256},
+      },
+    });
+    expect(
+      find.text('1 image copied to My emojis and stickers'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets(
     'right clicking a message opens its menu unless text is selected',
     (tester) async {

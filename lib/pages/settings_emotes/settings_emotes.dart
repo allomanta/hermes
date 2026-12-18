@@ -484,6 +484,7 @@ class EmotesSettingsController extends State<EmotesSettings> {
       source: source,
       sourceRoom: sourceRoom,
       sourceStateKey: sourceKey,
+      fromOwnPack: sourceRoom == null,
       afterCopy: move
           ? (targetRoom, targetKey) async {
               if (sourceRoom == null) {

@@ -23,12 +23,14 @@ class EmotePackTargetDialog extends StatefulWidget {
     required this.client,
     required this.sourceRoomId,
     required this.sourceStateKey,
+    this.fromOwnPack = false,
     super.key,
   });
 
   final Client client;
   final String? sourceRoomId;
   final String? sourceStateKey;
+  final bool fromOwnPack;
 
   @override
   State<EmotePackTargetDialog> createState() => _EmotePackTargetDialogState();
@@ -93,7 +95,7 @@ class _EmotePackTargetDialogState extends State<EmotePackTargetDialog> {
         Expanded(
           child: ListView(
             children: [
-              if (widget.sourceRoomId != null && query.isEmpty)
+              if (!widget.fromOwnPack && query.isEmpty)
                 ListTile(
                   leading: const CircleAvatar(
                     child: Icon(Icons.emoji_emotions_outlined),

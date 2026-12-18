@@ -101,3 +101,14 @@ bool stickerTextMatch(String query, String name, String? body) {
       ) ??
       false;
 }
+
+String stickerNameFor(String? body) {
+  final fromEmojis = emojiStickerName(stickerEmojis(body) ?? const []);
+  if (fromEmojis != null) return fromEmojis;
+  final slug = (body ?? '')
+      .trim()
+      .toLowerCase()
+      .replaceAll(RegExp(r'[^-\w]+'), '_')
+      .replaceAll(RegExp(r'^_+|_+$'), '');
+  return slug.isEmpty ? 'sticker' : slug;
+}

@@ -103,4 +103,11 @@ void main() {
     expect(stickerTextMatch('Waving', 'hi', 'Waving 👋'), isTrue);
     expect(stickerTextMatch('dog', 'laughing', '😹'), isFalse);
   });
+
+  test('stickers from messages are named after their emojis or body', () {
+    expect(stickerNameFor('😹😂'), 'joy_cat-joy');
+    expect(stickerNameFor('Happy fox!'), 'happy_fox');
+    expect(stickerNameFor('  '), 'sticker');
+    expect(stickerNameFor(null), 'sticker');
+  });
 }

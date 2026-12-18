@@ -13,6 +13,7 @@ Future<bool> copyToEmotePack(
   required ImagePackContent source,
   Room? sourceRoom,
   String? sourceStateKey,
+  bool fromOwnPack = false,
   Future<void> Function(Room? room, String stateKey)? afterCopy,
 }) async {
   final l10n = L10n.of(context);
@@ -23,6 +24,7 @@ Future<bool> copyToEmotePack(
       client: client,
       sourceRoomId: sourceRoom?.id,
       sourceStateKey: sourceRoom == null ? null : sourceStateKey,
+      fromOwnPack: fromOwnPack,
     ),
   );
   if (target == null || !context.mounted) return false;

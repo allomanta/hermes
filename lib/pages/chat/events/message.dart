@@ -12,12 +12,16 @@ import 'package:flutter/services.dart';
 import 'package:hermes/config/setting_keys.dart';
 import 'package:hermes/config/themes.dart';
 import 'package:hermes/l10n/l10n.dart';
+import 'package:hermes/pages/settings_emotes/copy_to_emote_pack.dart';
 import 'package:hermes/utils/adaptive_bottom_sheet.dart';
 import 'package:hermes/utils/date_time_extension.dart';
 import 'package:hermes/utils/file_description.dart';
+import 'package:hermes/utils/localized_exception_extension.dart';
 import 'package:hermes/utils/matrix_sdk_extensions/event_extension.dart';
 import 'package:hermes/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:hermes/utils/reply_swipe.dart';
+import 'package:hermes/utils/sticker_history.dart';
+import 'package:hermes/utils/sticker_names.dart';
 import 'package:hermes/utils/string_color.dart';
 import 'package:hermes/widgets/avatar.dart';
 import 'package:hermes/widgets/emoji_search_view.dart';
@@ -35,7 +39,18 @@ import 'message_timestamp.dart';
 import 'reply_content.dart';
 import 'state_message.dart';
 
-enum _MessageAction { reply, copy, forward, pin, edit, download, info, redact }
+enum _MessageAction {
+  reply,
+  copy,
+  forward,
+  pin,
+  edit,
+  favorite,
+  addToPack,
+  download,
+  info,
+  redact,
+}
 
 class Message extends StatelessWidget {
   final Event event;
@@ -97,6 +112,43 @@ class Message extends StatelessWidget {
     super.key,
   });
 
+  ImagePackImageContent? _stickerContent() {
+    if (event.type != EventTypes.Sticker) return null;
+    final url = event.content.tryGet<String>('url');
+    if (url == null) return null;
+    return ImagePackImageContent.fromJson({
+      'url': url,
+      'body': ?event.content.tryGet<String>('body'),
+      'info': ?event.content.tryGetMap<String, Object?>('info'),
+    });
+  }
+
+  Future<void> _toggleFavorite(
+    BuildContext context,
+    ImagePackImageContent sticker,
+    bool favorite,
+  ) async {
+    try {
+      await setFavoriteSticker(event.room.client, sticker, favorite);
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.toLocalizedString(context))));
+    }
+  }
+
+  Future<void> _addToPack(
+    BuildContext context,
+    ImagePackImageContent sticker,
+  ) => copyToEmotePack(
+    context,
+    client: event.room.client,
+    source: ImagePackContent.fromJson({
+      'images': {stickerNameFor(sticker.body): sticker.toJson()},
+    }),
+  );
+
   Future<void> _showContextMenu(
     BuildContext context,
     Offset globalPosition,
@@ -109,6 +161,9 @@ class Message extends StatelessWidget {
     final local = overlay.globalToLocal(globalPosition);
     final l10n = L10n.of(context);
     final allowed = allowedActions();
+    final sticker = _stickerContent();
+    final favorite =
+        sticker != null && isFavoriteSticker(event.room.client, sticker.url);
 
     final menuActions = <_ContextMenuAction>[
       _ContextMenuAction(
@@ -116,11 +171,12 @@ class Message extends StatelessWidget {
         icon: Icons.reply_outlined,
         label: l10n.reply,
       ),
-      _ContextMenuAction(
-        action: _MessageAction.copy,
-        icon: Icons.copy_outlined,
-        label: l10n.copy,
-      ),
+      if (sticker == null)
+        _ContextMenuAction(
+          action: _MessageAction.copy,
+          icon: Icons.copy_outlined,
+          label: l10n.copy,
+        ),
       _ContextMenuAction(
         action: _MessageAction.forward,
         icon: Icons.forward,
@@ -134,12 +190,24 @@ class Message extends StatelessWidget {
               ? l10n.unpin
               : l10n.pin,
         ),
-      if (allowed.edit)
+      if (allowed.edit && sticker == null)
         _ContextMenuAction(
           action: _MessageAction.edit,
           icon: Icons.edit_outlined,
           label: l10n.edit,
         ),
+      if (sticker != null) ...[
+        _ContextMenuAction(
+          action: _MessageAction.favorite,
+          icon: favorite ? Icons.star : Icons.star_outline,
+          label: favorite ? l10n.removeFromFavorites : l10n.addToFavorites,
+        ),
+        _ContextMenuAction(
+          action: _MessageAction.addToPack,
+          icon: Icons.library_add_outlined,
+          label: l10n.addToPack,
+        ),
+      ],
       if ({
         MessageTypes.Video,
         MessageTypes.Image,
@@ -191,6 +259,12 @@ class Message extends StatelessWidget {
         break;
       case _MessageAction.edit:
         onEdit();
+        break;
+      case _MessageAction.favorite:
+        unawaited(_toggleFavorite(context, sticker!, !favorite));
+        break;
+      case _MessageAction.addToPack:
+        unawaited(_addToPack(context, sticker!));
         break;
       case _MessageAction.download:
         unawaited(event.saveFile(context));
