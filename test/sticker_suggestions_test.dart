@@ -116,12 +116,7 @@ void main() {
   }
 
   List<String> shownStickers(WidgetTester tester) => [
-    for (final image in tester.widgetList<MxcImage>(
-      find.descendant(
-        of: find.byKey(const Key('sticker_suggestions')),
-        matching: find.byType(MxcImage),
-      ),
-    ))
+    for (final image in tester.widgetList<MxcImage>(find.byType(MxcImage)))
       image.uri.toString(),
   ];
 
@@ -152,29 +147,18 @@ void main() {
   ) async {
     await mount(tester);
     await type(tester, '😂');
-    await tester.tap(
-      find
-          .descendant(
-            of: find.byKey(const Key('sticker_suggestions')),
-            matching: find.byType(MxcImage),
-          )
-          .at(1),
-    );
+    await tester.tap(find.byType(MxcImage).at(1));
     await tester.pump(const Duration(milliseconds: 100));
     expect(sent.single.url.toString(), 'mxc://example.org/joy');
     expect(controller.text, isEmpty);
-    expect(find.byKey(const Key('sticker_suggestions')), findsNothing);
+    expect(find.byType(MxcImage), findsNothing);
   });
 
   testWidgets('other text gets no sticker suggestions', (tester) async {
     await mount(tester);
     for (final text in ['hi 😂', '😂😂', 'a', '🫨']) {
       await type(tester, text);
-      expect(
-        find.byKey(const Key('sticker_suggestions')),
-        findsNothing,
-        reason: text,
-      );
+      expect(find.byType(MxcImage), findsNothing, reason: text);
     }
     expect(sent, isEmpty);
   });
@@ -182,7 +166,7 @@ void main() {
   testWidgets('submitting a lone emoji still sends the emoji', (tester) async {
     await mount(tester);
     await type(tester, '😂');
-    expect(find.byKey(const Key('sticker_suggestions')), findsOneWidget);
+    expect(find.byType(MxcImage), findsWidgets);
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
@@ -241,5 +225,41 @@ void main() {
       find.descendant(of: party, matching: find.byType(Text)),
       findsNothing,
     );
+  });
+
+  testWidgets('a :name suggestion in an empty message sends the sticker', (
+    tester,
+  ) async {
+    await mount(tester);
+    await type(tester, ':laug');
+    await tester.tap(find.byType(MxcImage));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(sent.single.url.toString(), 'mxc://example.org/laugh');
+    expect(controller.text, isEmpty);
+  });
+
+  testWidgets('a :name suggestion after other text is inserted', (
+    tester,
+  ) async {
+    await mount(tester);
+    await type(tester, 'hi :laug');
+    await tester.tap(find.byType(MxcImage));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(sent, isEmpty);
+    expect(controller.text, 'hi :laugh: ');
+  });
+
+  testWidgets('an empty message also suggests sticker-only packs by name', (
+    tester,
+  ) async {
+    await mount(tester);
+    List<String> shown() => [
+      for (final image in tester.widgetList<MxcImage>(find.byType(MxcImage)))
+        image.uri.toString(),
+    ];
+    await type(tester, ':thumbs');
+    expect(shown(), ['mxc://example.org/thumb']);
+    await type(tester, 'hi :thumbs');
+    expect(shown(), isEmpty);
   });
 }

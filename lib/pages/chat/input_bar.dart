@@ -69,6 +69,19 @@ class InputBar extends StatelessWidget {
     super.key,
   });
 
+  Map<String, String?> _imageSuggestion(
+    String pack,
+    MapEntry<String, ImagePackImageContent> image, {
+    required bool send,
+  }) => {
+    'type': 'emote',
+    'name': image.key,
+    'pack': pack,
+    'mxc': image.value.url.toString(),
+    'emojis': stickerEmojis(image.value.body)?.join(),
+    if (send) 'send': 'true',
+  };
+
   List<Map<String, String?>> _stickerSuggestions(String text) {
     if (onStickerSelected == null) return const [];
     final emojis = text.trim().characters;
@@ -84,12 +97,7 @@ class InputBar extends StatelessWidget {
               emojis.single,
               stickerEmojis(image.value.body),
             ),
-            suggestion: {
-              'type': 'sticker',
-              'pack': pack.key,
-              'name': image.key,
-              'mxc': image.value.url.toString(),
-            },
+            suggestion: _imageSuggestion(pack.key, image, send: true),
           ),
     ].where((entry) => entry.match > 0).toList();
     mergeSort(matches, compare: (a, b) => b.match.compareTo(a.match));
@@ -128,17 +136,20 @@ class InputBar extends StatelessWidget {
     if (emojiMatch != null) {
       final packSearch = emojiMatch[1];
       final emoteSearch = emojiMatch[2]!.toLowerCase();
-      final emotePacks = orderedImagePacks(room, ImagePackUsage.emoticon);
+      final send =
+          onStickerSelected != null &&
+          (searchText.substring(0, emojiMatch.start) +
+                  text.text.substring(text.selection.baseOffset))
+              .trim()
+              .isEmpty;
+      final emotePacks = orderedImagePacks(
+        room,
+        send ? null : ImagePackUsage.emoticon,
+      );
       Map<String, String?> emoteSuggestion(
         String pack,
         MapEntry<String, ImagePackImageContent> emote,
-      ) => {
-        'type': 'emote',
-        'name': emote.key,
-        'pack': pack,
-        'mxc': emote.value.url.toString(),
-        'emojis': stickerEmojis(emote.value.body)?.join(),
-      };
+      ) => _imageSuggestion(pack, emote, send: send);
       if (packSearch == null || packSearch.isEmpty) {
         for (final pack in emotePacks.entries) {
           for (final emote in pack.value.images.entries) {
@@ -323,6 +334,8 @@ class InputBar extends StatelessWidget {
                 height: 120,
                 fit: BoxFit.contain,
                 isThumbnail: false,
+                animated: true,
+                decodeAtDisplaySize: true,
               ),
               if (emojis != null)
                 Flexible(
@@ -352,7 +365,7 @@ class InputBar extends StatelessWidget {
   }
 
   String insertSuggestion(Map<String, String?> suggestion) {
-    if (suggestion['type'] == 'sticker') return '';
+    if (suggestion['send'] != null) return '';
     // baseOffset is -1 when there is no valid selection.
     final cursor = controller!.selection.baseOffset < 0
         ? controller!.text.length
@@ -501,20 +514,14 @@ class InputBar extends StatelessWidget {
         ),
       ),
       onSelected: (suggestion) {
-        if (suggestion['type'] != 'sticker') return;
+        if (suggestion['send'] == null) return;
         final sticker = room
-            .getImagePacks(ImagePackUsage.sticker)[suggestion['pack']]
+            .getImagePacks()[suggestion['pack']]
             ?.images[suggestion['name']];
         if (sticker != null) onStickerSelected?.call(sticker);
       },
       optionsViewBuilder: (c, onSelected, s) {
         final suggestions = s.toList();
-        if (suggestions.firstOrNull?['type'] == 'sticker') {
-          return _StickerSuggestions(
-            suggestions: suggestions,
-            onSelected: onSelected,
-          );
-        }
         final list = Material(
           elevation: theme.appBarTheme.scrolledUnderElevation ?? 4,
           shadowColor: theme.appBarTheme.shadowColor,
@@ -549,56 +556,6 @@ class InputBar extends StatelessWidget {
       },
       displayStringForOption: insertSuggestion,
       optionsViewOpenDirection: optionsViewOpenDirection,
-    );
-  }
-}
-
-class _StickerSuggestions extends StatelessWidget {
-  const _StickerSuggestions({
-    required this.suggestions,
-    required this.onSelected,
-  });
-
-  final List<Map<String, String?>> suggestions;
-  final void Function(Map<String, String?>) onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    const size = 72.0;
-    return Material(
-      elevation: theme.appBarTheme.scrolledUnderElevation ?? 4,
-      shadowColor: theme.appBarTheme.shadowColor,
-      borderRadius: BorderRadius.circular(AppConfig.borderRadius),
-      clipBehavior: Clip.hardEdge,
-      child: SizedBox(
-        height: size + 16,
-        child: ListView.builder(
-          key: const Key('sticker_suggestions'),
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.all(8),
-          itemCount: suggestions.length,
-          itemBuilder: (context, i) {
-            final suggestion = suggestions[i];
-            return Tooltip(
-              message: ':${suggestion['name']}:',
-              child: InkWell(
-                borderRadius: BorderRadius.circular(8),
-                onTap: () => onSelected(suggestion),
-                child: MxcImage(
-                  key: ValueKey('${suggestion['pack']}~${suggestion['name']}'),
-                  uri: Uri.tryParse(suggestion['mxc'] ?? ''),
-                  width: size,
-                  height: size,
-                  fit: BoxFit.contain,
-                  isThumbnail: true,
-                  animated: true,
-                ),
-              ),
-            );
-          },
-        ),
-      ),
     );
   }
 }
