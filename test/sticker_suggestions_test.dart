@@ -190,4 +190,18 @@ void main() {
     expect(submitted, isNotEmpty);
     expect(submitted, everyElement('😂'));
   });
+
+  testWidgets('a backslash suggests commands and a slash does not', (
+    tester,
+  ) async {
+    await mount(tester);
+    await type(tester, '/pla');
+    expect(find.textContaining('plain'), findsNothing);
+    await type(tester, r'\pla');
+    final plain = find.textContaining(r'\plain');
+    expect(plain, findsOneWidget);
+    await tester.tap(plain);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(controller.text, r'\plain ');
+  });
 }

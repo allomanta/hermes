@@ -28,6 +28,7 @@ import 'package:hermes/pages/chat/utils/web_file_to_x_file.dart';
 import 'package:hermes/pages/chat_details/chat_details.dart';
 import 'package:hermes/utils/adaptive_bottom_sheet.dart';
 import 'package:hermes/utils/android_share_shortcuts.dart';
+import 'package:hermes/utils/backslash_command.dart';
 import 'package:hermes/utils/error_reporter.dart';
 import 'package:hermes/utils/file_selector.dart';
 import 'package:hermes/utils/lone_emote_sticker.dart';
@@ -990,22 +991,10 @@ class ChatController extends State<ChatPageWithRoom>
     _storeInputTimeoutTimer?.cancel();
     final prefs = Matrix.of(context).store;
     prefs.remove('draft_$roomId');
-    var parseCommands = true;
-
-    final commandMatch = RegExp(r'^\/(\w+)').firstMatch(sendController.text);
-    if (commandMatch != null &&
-        !sendingClient.commands.keys.contains(commandMatch[1]!.toLowerCase())) {
-      final l10n = L10n.of(context);
-      final dialogResult = await showOkCancelAlertDialog(
-        context: context,
-        title: l10n.commandInvalid,
-        message: l10n.commandMissing(commandMatch[0]!),
-        okLabel: l10n.sendAsText,
-        cancelLabel: l10n.cancel,
-      );
-      if (dialogResult == OkCancelResult.cancel) return;
-      parseCommands = false;
-    }
+    final command = backslashCommand(
+      sendController.text,
+      sendingClient.commands.keys,
+    );
 
     if (currentlyTyping) {
       typingCoolDown?.cancel();
@@ -1029,10 +1018,10 @@ class ChatController extends State<ChatPageWithRoom>
     } else {
       // ignore: unawaited_futures
       room.sendTextEventWithFormatting(
-        sendController.text,
+        command ?? sendController.text,
         inReplyTo: replyEvent,
         editEventId: editEvent?.eventId,
-        parseCommands: parseCommands,
+        parseCommands: command != null,
         threadRootEventId: activeThreadId,
       );
     }

@@ -110,7 +110,7 @@ class InputBar extends StatelessWidget {
       if (stickers.isNotEmpty) return stickers.take(maxResults).toList();
     }
 
-    final commandMatch = RegExp(r'^/(\w*)$').firstMatch(searchText);
+    final commandMatch = RegExp(r'^\\(\w*)$').firstMatch(searchText);
     if (commandMatch != null) {
       final commandSearch = commandMatch[1]!.toLowerCase();
       for (final command in room.client.commands.keys) {
@@ -280,7 +280,7 @@ class InputBar extends StatelessWidget {
         child: ListTile(
           onTap: () => onSelected(suggestion),
           title: Text(
-            commandExample(command),
+            '\\${commandExample(command).substring(1)}',
             style: TextStyle(fontFamily: AppFont.monospaceFamily),
           ),
           subtitle: Text(
@@ -382,8 +382,8 @@ class InputBar extends StatelessWidget {
     if (suggestion['type'] == 'command') {
       insertText = '${suggestion['name']!} ';
       startText = replaceText.replaceAllMapped(
-        RegExp(r'^(/\w*)$'),
-        (Match m) => '/$insertText',
+        RegExp(r'^\\\w*$'),
+        (Match m) => '\\$insertText',
       );
     }
     if (suggestion['type'] == 'emoji') {
