@@ -5,11 +5,13 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/pages/chat/chat.dart';
 import 'package:hermes/pages/chat/chat_emoji_picker.dart';
 import 'package:hermes/pages/chat/sticker_picker_dialog.dart';
+import 'package:hermes/utils/sticker_history.dart';
 import 'package:hermes/widgets/avatar.dart';
 import 'package:hermes/widgets/mxc_image.dart';
 import 'package:material_ui/material_ui.dart';
@@ -46,6 +48,16 @@ class _Client extends Fake implements Client {
 
   @override
   final homeserver = Uri.parse('https://example.org');
+
+  @override
+  UserId? get userID => UserId('@me:example.org');
+
+  @override
+  Future<void> setAccountData(
+    String userId,
+    String type,
+    Map<String, Object?> content,
+  ) async {}
 
   @override
   final _Database database = _Database();
@@ -170,6 +182,7 @@ Future<void> _mountPicker(
   WidgetTester tester,
   Room room, {
   double width = 400,
+  double height = 400,
   void Function(ImagePackImageContent)? onSelected,
 }) async {
   await tester.pumpWidget(
@@ -180,7 +193,7 @@ Future<void> _mountPicker(
         alignment: Alignment.topLeft,
         child: SizedBox(
           width: width,
-          height: 400,
+          height: height,
           child: StickerPickerDialog(
             room: room,
             onSelected: onSelected ?? (_) {},
@@ -429,6 +442,85 @@ void main() {
       'mxc://example.org/reordered',
       'mxc://example.org/ordered',
     ]);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('favorites and recent stickers show above the packs', (
+    tester,
+  ) async {
+    final room = _Room();
+    Map<String, Object?> sticker(String name) => {
+      'url': 'mxc://example.org/$name',
+      'body': name,
+    };
+    room.client.accountData[favoriteStickersType] = BasicEvent(
+      type: favoriteStickersType,
+      content: {
+        'stickers': [sticker('sticker-0-5')],
+      },
+    );
+    room.client.accountData[recentStickersType] = BasicEvent(
+      type: recentStickersType,
+      content: {
+        'stickers': [
+          sticker('sticker-0-5'),
+          for (var i = 0; i < 9; i++) sticker('sticker-1-$i'),
+        ],
+      },
+    );
+    Finder recent(String name) =>
+        find.byKey(ValueKey('recent mxc://example.org/$name'));
+
+    await _mountPicker(tester, room, width: 260, height: 900);
+    expect(
+      find.byKey(const ValueKey('favorite mxc://example.org/sticker-0-5')),
+      findsOneWidget,
+    );
+    expect(recent('sticker-0-5'), findsNothing);
+    for (var i = 0; i < 9; i++) {
+      expect(recent('sticker-1-$i'), i < 6 ? findsOneWidget : findsNothing);
+    }
+    final favoritesTop = tester.getTopLeft(find.text('Favorites')).dy;
+    final recentTop = tester.getTopLeft(find.text('Recently used')).dy;
+    final packTop = tester
+        .getTopLeft(find.widgetWithText(ListTile, 'Pack 0'))
+        .dy;
+    expect(favoritesTop, lessThan(recentTop));
+    expect(recentTop, lessThan(packTop));
+
+    await _mountPicker(tester, room, width: 1000, height: 900);
+    for (var i = 0; i < 9; i++) {
+      expect(recent('sticker-1-$i'), findsOneWidget);
+    }
+
+    await tester.enterText(find.byType(TextField), 'sticker');
+    await tester.pumpAndSettle();
+    expect(find.text('Favorites'), findsNothing);
+    expect(find.text('Recently used'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a sticker menu adds and removes favorites', (tester) async {
+    final room = _Room();
+    await _mountPicker(tester, room, height: 900);
+    const sticker = ValueKey('mxc://example.org/sticker-0-0');
+    await tester.longPress(find.byKey(sticker));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add to favorites'));
+    await tester.pumpAndSettle();
+    expect(find.text('Favorites'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('favorite mxc://example.org/sticker-0-0')),
+      findsOneWidget,
+    );
+    expect(favoriteStickers(room.client).single.body, 'sticker-0-0');
+
+    await tester.tap(find.byKey(sticker), buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remove from favorites'));
+    await tester.pumpAndSettle();
+    expect(find.text('Favorites'), findsNothing);
+    expect(favoriteStickers(room.client), isEmpty);
     expect(tester.takeException(), isNull);
   });
 }

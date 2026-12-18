@@ -44,6 +44,7 @@ import 'package:hermes/utils/ogg_opus_remuxer.dart';
 import 'package:hermes/utils/other_party_can_receive.dart';
 import 'package:hermes/utils/platform_infos.dart';
 import 'package:hermes/utils/show_scaffold_dialog.dart';
+import 'package:hermes/utils/sticker_history.dart';
 import 'package:hermes/widgets/adaptive_dialogs/show_ok_cancel_alert_dialog.dart';
 import 'package:hermes/widgets/adaptive_dialogs/show_text_input_dialog.dart';
 import 'package:hermes/widgets/app_lock.dart';
@@ -641,12 +642,13 @@ class ChatController extends State<ChatPageWithRoom>
     }
 
     if (timeline == null) {
-      loadTimelineFuture = _getTimeline(eventContextId: EventId(targetEventId)).onError(
-        ErrorReporter(
-          context,
-          'Unable to load timeline after event update',
-        ).onErrorCallback,
-      );
+      loadTimelineFuture = _getTimeline(eventContextId: EventId(targetEventId))
+          .onError(
+            ErrorReporter(
+              context,
+              'Unable to load timeline after event update',
+            ).onErrorCallback,
+          );
       loadTimelineFuture?.then((_) {
         if (!mounted) return;
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -670,12 +672,13 @@ class ChatController extends State<ChatPageWithRoom>
 
   void _jumpToEvent(String eventId) async {
     if (timeline == null) {
-      loadTimelineFuture = _getTimeline(eventContextId: EventId(eventId)).onError(
-        ErrorReporter(
-          context,
-          'Unable to load timeline for event jump',
-        ).onErrorCallback,
-      );
+      loadTimelineFuture = _getTimeline(eventContextId: EventId(eventId))
+          .onError(
+            ErrorReporter(
+              context,
+              'Unable to load timeline for event jump',
+            ).onErrorCallback,
+          );
       await loadTimelineFuture;
     }
     if (!mounted) return;
@@ -706,7 +709,9 @@ class ChatController extends State<ChatPageWithRoom>
     if (room.membership == .invite) return;
 
     final initialEventId = widget.eventId;
-    loadTimelineFuture = _getTimeline(eventContextId: initialEventId == null ? null : EventId(initialEventId));
+    loadTimelineFuture = _getTimeline(
+      eventContextId: initialEventId == null ? null : EventId(initialEventId),
+    );
     try {
       await loadTimelineFuture;
       if (!mounted || timeline == null) return;
@@ -1045,6 +1050,12 @@ class ChatController extends State<ChatPageWithRoom>
     required String? threadId,
     required String? replyId,
   }) {
+    unawaited(
+      addRecentSticker(
+        room.client,
+        sticker,
+      ).catchError((e, s) => Logs().w('Unable to remember the sticker', e, s)),
+    );
     return room.sendEvent({
       'body': sticker.body,
       'info': sticker.info ?? {},
@@ -1568,11 +1579,10 @@ class ChatController extends State<ChatPageWithRoom>
     if (targets.isEmpty) return;
     final items = targets
         .map(
-          (event) =>
-              ContentShareItem(
-                event.getDisplayEvent(timeline).content.copy()
-                  ..remove('m.relates_to'),
-              ),
+          (event) => ContentShareItem(
+            event.getDisplayEvent(timeline).content.copy()
+              ..remove('m.relates_to'),
+          ),
         )
         .toList();
     await showScaffoldDialog(
@@ -1827,7 +1837,8 @@ class ChatController extends State<ChatPageWithRoom>
         ? sendingClient.navigableChats(
             hideRoomsInSpaces: AppSettings.hideRoomsInSpaces.value,
           )
-        : room.client.getRoomById(RoomId(spaceId))?.spaceViewRooms() ?? <Room>[];
+        : room.client.getRoomById(RoomId(spaceId))?.spaceViewRooms() ??
+              <Room>[];
     final next = rooms.nextAfter(room.id, reverse: reverse);
     if (next == null || !mounted) return;
     context.go('/rooms/${next.id}');
@@ -1959,7 +1970,8 @@ class ChatController extends State<ChatPageWithRoom>
     }
     showFutureLoadingDialog(
       context: context,
-      future: () => room.setPinnedEvents(pinnedEventIds.map(EventId.new).toList()),
+      future: () =>
+          room.setPinnedEvents(pinnedEventIds.map(EventId.new).toList()),
     );
   }
 

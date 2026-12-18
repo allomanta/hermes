@@ -1,12 +1,17 @@
+import 'dart:math';
+
 import 'package:collection/collection.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 
 import 'package:hermes/config/app_config.dart';
 import 'package:hermes/l10n/l10n.dart';
+import 'package:hermes/utils/localized_exception_extension.dart';
 import 'package:hermes/utils/mxc_image_cache.dart';
 import 'package:hermes/utils/ordered_image_packs.dart';
 import 'package:hermes/utils/platform_infos.dart';
+import 'package:hermes/utils/position_from_build_context.dart';
+import 'package:hermes/utils/sticker_history.dart';
 import 'package:hermes/utils/sticker_names.dart';
 import 'package:hermes/utils/url_launcher.dart';
 import 'package:hermes/widgets/mxc_image.dart';
@@ -72,9 +77,142 @@ class StickerPickerDialogState extends State<StickerPickerDialog> {
     widget.onSelected(image);
   }
 
+  ImagePackImageContent _withBody(ImagePackImageContent image, String name) =>
+      ImagePackImageContent.fromJson(image.toJson().copy())..body ??= name;
+
+  Future<void> _showStickerMenu(
+    BuildContext context,
+    ImagePackImageContent image,
+    Offset? at,
+  ) async {
+    final l10n = L10n.of(context);
+    final client = widget.room.client;
+    final favorite = isFavoriteSticker(client, image.url);
+    final toggle = await showMenu<bool>(
+      context: context,
+      position: at == null ? context.position : context.positionAt(at),
+      items: [
+        PopupMenuItem(
+          value: true,
+          child: Row(
+            mainAxisSize: .min,
+            spacing: 12,
+            children: [
+              Icon(favorite ? Icons.star : Icons.star_outline),
+              Flexible(
+                child: Text(
+                  favorite ? l10n.removeFromFavorites : l10n.addToFavorites,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+    if (toggle != true || !mounted) return;
+    final saved = setFavoriteSticker(client, image, !favorite);
+    setState(() {});
+    try {
+      await saved;
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(this.context).showSnackBar(
+        SnackBar(content: Text(e.toLocalizedString(this.context))),
+      );
+    }
+  }
+
+  Widget _stickerTile(ImagePackImageContent image, String name, Key key) =>
+      Tooltip(
+        message: image.body ?? name,
+        child: Builder(
+          builder: (tileContext) => InkWell(
+            radius: AppConfig.borderRadius,
+            key: key,
+            onTap: () => _handleStickerSelected(_withBody(image, name)),
+            onLongPress: widget.usage == ImagePackUsage.sticker
+                ? () => _showStickerMenu(
+                    tileContext,
+                    _withBody(image, name),
+                    null,
+                  )
+                : null,
+            onSecondaryTapUp: widget.usage == ImagePackUsage.sticker
+                ? (details) => _showStickerMenu(
+                    tileContext,
+                    _withBody(image, name),
+                    details.globalPosition,
+                  )
+                : null,
+            child: AbsorbPointer(
+              absorbing: true,
+              child: MxcImage(
+                client: widget.room.client,
+                memoryCache: _imageCache,
+                uri: image.url,
+                fit: BoxFit.contain,
+                width: 84,
+                height: 84,
+                animated: true,
+                decodeAtDisplaySize: true,
+                isThumbnail: false,
+              ),
+            ),
+          ),
+        ),
+      );
+
+  Widget _section(
+    String title,
+    IconData icon,
+    List<ImagePackImageContent> stickers,
+    String keyPrefix, {
+    int? maxRows,
+  }) => SliverLayoutBuilder(
+    builder: (context, constraints) {
+      final columns = max(1, (constraints.crossAxisExtent / (84 + 8)).ceil());
+      final shown = stickers
+          .take(maxRows == null ? stickers.length : maxRows * columns)
+          .toList();
+      return SliverMainAxisGroup(
+        slivers: [
+          SliverToBoxAdapter(
+            child: ListTile(leading: Icon(icon), title: Text(title)),
+          ),
+          SliverGrid.builder(
+            itemCount: shown.length,
+            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+              maxCrossAxisExtent: 84,
+              mainAxisSpacing: 8.0,
+              crossAxisSpacing: 8.0,
+            ),
+            itemBuilder: (context, i) => _stickerTile(
+              shown[i],
+              shown[i].body ?? '',
+              ValueKey('$keyPrefix ${shown[i].url}'),
+            ),
+          ),
+          const SliverToBoxAdapter(child: SizedBox(height: 20)),
+        ],
+      );
+    },
+  );
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = L10n.of(context);
+    final showHistory =
+        widget.usage == ImagePackUsage.sticker &&
+        !(searchFilter?.isNotEmpty ?? false);
+    final favorites = showHistory
+        ? favoriteStickers(widget.room.client)
+        : const <ImagePackImageContent>[];
+    final recents = showHistory
+        ? recentStickers(widget.room.client)
+              .where((recent) => !favorites.any((f) => f.url == recent.url))
+              .toList()
+        : const <ImagePackImageContent>[];
 
     final stickerPacks = orderedImagePacks(widget.room, widget.usage);
     final packSlugs = stickerPacks.keys.toList();
@@ -145,39 +283,14 @@ class StickerPickerDialogState extends State<StickerPickerDialog> {
                 mainAxisSpacing: 8.0,
                 crossAxisSpacing: 8.0,
               ),
-              itemBuilder: (BuildContext context, int imageIndex) {
-                final image = pack.images[imageKeys[imageIndex]]!;
-                return Tooltip(
-                  message: image.body ?? imageKeys[imageIndex],
-                  child: InkWell(
-                    radius: AppConfig.borderRadius,
-                    key: ValueKey(image.url.toString()),
-                    onTap: () {
-                      // copy the image
-                      final imageCopy = ImagePackImageContent.fromJson(
-                        image.toJson().copy(),
-                      );
-                      // set the body, if it doesn't exist, to the key
-                      imageCopy.body ??= imageKeys[imageIndex];
-                      _handleStickerSelected(imageCopy);
-                    },
-                    child: AbsorbPointer(
-                      absorbing: true,
-                      child: MxcImage(
-                        client: widget.room.client,
-                        memoryCache: _imageCache,
-                        uri: image.url,
-                        fit: BoxFit.contain,
-                        width: 84,
-                        height: 84,
-                        animated: true,
-                        decodeAtDisplaySize: true,
-                        isThumbnail: false,
-                      ),
+              itemBuilder: (BuildContext context, int imageIndex) =>
+                  _stickerTile(
+                    pack.images[imageKeys[imageIndex]]!,
+                    imageKeys[imageIndex],
+                    ValueKey(
+                      pack.images[imageKeys[imageIndex]]!.url.toString(),
                     ),
                   ),
-                );
-              },
             ),
             SliverLayoutBuilder(
               builder: (context, endConstraints) => SliverToBoxAdapter(
@@ -336,9 +449,25 @@ class StickerPickerDialogState extends State<StickerPickerDialog> {
                       ),
                     ),
                   )
-                else
+                else ...[
+                  if (favorites.isNotEmpty)
+                    _section(
+                      l10n.favorites,
+                      Icons.star_outline,
+                      favorites,
+                      'favorite',
+                    ),
+                  if (recents.isNotEmpty)
+                    _section(
+                      l10n.recentlyUsed,
+                      Icons.history_outlined,
+                      recents,
+                      'recent',
+                      maxRows: 2,
+                    ),
                   for (var index = 0; index < packSlugs.length; index++)
                     packBuilder(context, index),
+                ],
               ],
             ),
           ),

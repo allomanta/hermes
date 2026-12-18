@@ -10,6 +10,7 @@ import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/pages/chat/chat.dart';
 import 'package:hermes/pages/chat/chat_emoji_picker.dart';
 import 'package:hermes/pages/chat/sticker_picker_dialog.dart';
+import 'package:hermes/utils/sticker_history.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -20,6 +21,16 @@ class _Client extends Fake implements Client {
 
   @override
   final Map<String, BasicEvent> accountData = {};
+
+  @override
+  UserId? get userID => UserId('@me:example.org');
+
+  @override
+  Future<void> setAccountData(
+    String userId,
+    String type,
+    Map<String, Object?> content,
+  ) async {}
 }
 
 class _Room extends Fake implements Room {
@@ -212,6 +223,10 @@ void main() {
       expect(controller.replyEvent, isNull);
       expect(controller.cancelledReplies, reply ? 1 : 0);
       expect(controller.showEmojiPicker, isTrue);
+      expect(
+        recentStickers(controller.room.client).map((s) => s.url.toString()),
+        ['mxc://example.org/sticker'],
+      );
     });
   }
 
