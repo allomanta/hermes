@@ -116,7 +116,7 @@ Added features on top of upstream that need to be maintained through any merges 
 - The pack editor shows the pack thumbnail above its name; editors can tap it to upload a new one [7108d0acd]
 - Stickers are tagged with up to three emojis (stored in their body) and named after them with short codes like :joy_cat-joy:; taken names get a number instead of an error and custom names stay possible [857f19c50, 2640d0daf, 121da5dfa, ca8a659b7]
 - Typing a single emoji suggests the stickers tagged with it, Telegram style, followed by stickers tagged with related emojis from a small curated list of emotion groups; skin tone and gender variants count as the same emoji, an emoji can be in several groups (😻 is both love and cats), and the sticker picker's search matches emojis the same way; searching several emojis matches them in any order with the typed order first, and words also match the names of a sticker's emojis (cat finds 😹) [760b97d17, e489c44de, 7d0aa4afe, 38cfc8b41, 6518b45f2, aa1464d4e]
-- :emote suggestions show a larger image with its emojis instead of its name and pack [24dc20842]
+- :emote suggestions show a large image with its emojis instead of its name and pack, in a popup only as wide as needed [24dc20842, 7a08f4199]
 - Optional setting to send a message containing only a custom :emote: (or :pack~emote:) as a sticker [91ec4990c]
 - Read notifications are only cleared once their message has synced, so opening the app no longer removes other chats' notifications; the Android summary is rebuilt from the remaining notifications instead of reappearing on its own, and late pushes for already read messages are skipped [b388aa6a8, bd400fdbd]
 - Text typed just before a chat closes is still saved as its draft [2bd65c3f3]
