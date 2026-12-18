@@ -95,4 +95,12 @@ void main() {
     expect(stickerSearchMatch(['😂', '🍕'], 'd', '😂'), 0);
     expect(stickerSearchMatch(['😂'], 'e', 'Laughing 😂'), greaterThan(0));
   });
+
+  test('text searches also match the names of the sticker emojis', () {
+    expect(stickerTextMatch('cat', 'laughing', '😹'), isTrue);
+    expect(stickerTextMatch('Heart eyes', 'smitten', 'So 😻'), isTrue);
+    expect(stickerTextMatch('laugh', 'laughing', null), isTrue);
+    expect(stickerTextMatch('Waving', 'hi', 'Waving 👋'), isTrue);
+    expect(stickerTextMatch('dog', 'laughing', '😹'), isFalse);
+  });
 }

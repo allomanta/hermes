@@ -106,12 +106,7 @@ class StickerPickerDialogState extends State<StickerPickerDialog> {
         ];
       } else if (searchFilter?.isNotEmpty ?? false) {
         filteredImagePackImageEntried.removeWhere(
-          (e) =>
-              !(e.key.toLowerCase().contains(searchFilter!.toLowerCase()) ||
-                  (e.value.body?.toLowerCase().contains(
-                        searchFilter!.toLowerCase(),
-                      ) ??
-                      false)),
+          (e) => !stickerTextMatch(searchFilter!, e.key, e.value.body),
         );
       }
       final imageKeys = filteredImagePackImageEntried

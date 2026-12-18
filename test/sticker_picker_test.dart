@@ -409,4 +409,26 @@ void main() {
     ]);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('typing an emoji name finds stickers tagged with it', (
+    tester,
+  ) async {
+    await _mountPicker(tester, _OrderRoom());
+    await tester.enterText(find.byType(TextField), 'cat');
+    await tester.pumpAndSettle();
+    final shown = [
+      for (final image in tester.widgetList<MxcImage>(
+        find.byWidgetPredicate(
+          (widget) => widget is MxcImage && !widget.isThumbnail,
+        ),
+      ))
+        image.uri.toString(),
+    ];
+    expect(shown, [
+      'mxc://example.org/related',
+      'mxc://example.org/reordered',
+      'mxc://example.org/ordered',
+    ]);
+    expect(tester.takeException(), isNull);
+  });
 }

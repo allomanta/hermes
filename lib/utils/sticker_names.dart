@@ -88,3 +88,16 @@ int stickerSearchMatch(List<String> search, String name, String? body) {
       (body ?? '').replaceAll(RegExp(r'\s'), '').contains(search.join());
   return 1 + exact * 2 + (inOrder ? 1 : 0);
 }
+
+bool stickerTextMatch(String query, String name, String? body) {
+  final text = query.trim().toLowerCase();
+  if (name.toLowerCase().contains(text) ||
+      (body?.toLowerCase().contains(text) ?? false)) {
+    return true;
+  }
+  final code = text.replaceAll(' ', '_');
+  return body?.characters.any(
+        (emoji) => emojiShortcode(emoji)?.contains(code) ?? false,
+      ) ??
+      false;
+}
