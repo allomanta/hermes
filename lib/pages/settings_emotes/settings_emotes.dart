@@ -11,7 +11,6 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/utils/client_manager.dart';
-import 'package:hermes/utils/emote_pack_copy.dart';
 import 'package:hermes/utils/emote_pack_list.dart';
 import 'package:hermes/utils/file_selector.dart';
 import 'package:hermes/utils/matrix_sdk_extensions/matrix_file_extension.dart';
@@ -25,7 +24,7 @@ import 'package:matrix/matrix.dart';
 import 'package:mime/mime.dart';
 
 import '../../widgets/matrix.dart';
-import 'emote_pack_target_dialog.dart';
+import 'copy_to_emote_pack.dart';
 import 'import_archive_dialog.dart';
 import 'settings_emotes_view.dart';
 import 'sticker_emoji_dialog.dart';
@@ -474,122 +473,50 @@ class EmotesSettingsController extends State<EmotesSettings> {
   }
 
   Future<void> copyPackTo({required bool move}) async {
-    final l10n = L10n.of(context);
     final client = Matrix.of(context).client;
     final source = _getPack();
     final sourceRoom = room;
     final sourceKey = stateKey ?? '';
-    final target = await showDialog<EmotePackTarget>(
-      context: context,
-      useRootNavigator: false,
-      builder: (_) => EmotePackTargetDialog(
-        client: client,
-        sourceRoomId: sourceRoom?.id,
-        sourceStateKey: sourceRoom == null ? null : sourceKey,
-      ),
-    );
-    if (target == null || !mounted) return;
-
-    final targetRoom = target.room;
-    var targetKey = target.stateKey;
-    String? newName;
-    if (targetRoom != null && targetKey == null) {
-      newName = (await showTextInputDialog(
-        context: context,
-        title: l10n.newStickerPack,
-        hintText: l10n.name,
-        initialText: source.pack.displayName,
-        okLabel: l10n.create,
-        autofocusField: true,
-      ))?.trim();
-      if (newName == null || newName.isEmpty || !mounted) return;
-      targetKey = newEmotePackStateKey(
-        newName,
-        targetRoom.states['im.ponies.room_emotes']?.keys ?? const [],
-      );
-    }
-
-    final existing = targetRoom == null
-        ? client.accountData['im.ponies.user_emotes']?.content
-        : newName != null
-        ? null
-        : targetRoom.getState('im.ponies.room_emotes', targetKey!)?.content;
-    var merged = mergeEmotePack(
-      source: source,
-      target: existing == null ? null : Map.of(existing),
-    );
-    final packInfo = {...?merged.content.tryGetMap<String, Object?>('pack')};
-    final sourceAvatar = sourceRoom?.avatar;
-    if (existing == null && sourceAvatar != null) {
-      packInfo['avatar_url'] ??= sourceAvatar.toString();
-    }
-    if (newName != null) packInfo['display_name'] = newName;
-    merged = (
-      content: {...merged.content, 'pack': packInfo},
-      copied: merged.copied,
-    );
     final emptied = {...source.toJson(), 'images': <String, Object?>{}};
-    final sourceRef = sourceRoom == null
-        ? null
-        : (roomId: sourceRoom.id, stateKey: sourceKey);
-
-    final result = await showFutureLoadingDialog(
-      context: context,
-      future: () async {
-        if (targetRoom == null) {
-          await client.setAccountData(
-            client.userID!,
-            'im.ponies.user_emotes',
-            merged.content,
-          );
-        } else {
-          await client.setRoomStateWithKey(
-            targetRoom.id,
-            'im.ponies.room_emotes',
-            targetKey!,
-            merged.content,
-          );
-        }
-        if (!move) return;
-        if (sourceRoom == null) {
-          await client.setAccountData(
-            client.userID!,
-            'im.ponies.user_emotes',
-            emptied,
-          );
-        } else {
-          await client.setRoomStateWithKey(
-            sourceRoom.id,
-            'im.ponies.room_emotes',
-            sourceKey,
-            emptied,
-          );
-        }
-        if (sourceRef == null) return;
-        if (targetRoom != null &&
-            enabledEmotePacks(client).contains(sourceRef)) {
-          await setEmotePackEnabled(client, (
-            roomId: targetRoom.id,
-            stateKey: targetKey!,
-          ), true);
-        }
-        await forgetEmotePack(client, sourceRef);
-      },
+    final copied = await copyToEmotePack(
+      context,
+      client: client,
+      source: source,
+      sourceRoom: sourceRoom,
+      sourceStateKey: sourceKey,
+      afterCopy: move
+          ? (targetRoom, targetKey) async {
+              if (sourceRoom == null) {
+                await client.setAccountData(
+                  client.userID!,
+                  'im.ponies.user_emotes',
+                  emptied,
+                );
+                return;
+              }
+              await client.setRoomStateWithKey(
+                sourceRoom.id,
+                'im.ponies.room_emotes',
+                sourceKey,
+                emptied,
+              );
+              final sourceRef = (roomId: sourceRoom.id, stateKey: sourceKey);
+              if (targetRoom != null &&
+                  enabledEmotePacks(client).contains(sourceRef)) {
+                await setEmotePackEnabled(client, (
+                  roomId: targetRoom.id,
+                  stateKey: targetKey,
+                ), true);
+              }
+              await forgetEmotePack(client, sourceRef);
+            }
+          : null,
     );
-    if (result.isError || !mounted) return;
-
-    final targetName = targetRoom == null
-        ? l10n.myEmotePack
-        : newName ?? emotePackName(targetRoom, targetKey!);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(l10n.emotePackCopied(merged.copied, targetName))),
-    );
-    if (move) {
-      setState(() {
-        _pack = ImagePackContent.fromJson(emptied);
-        showSave = false;
-      });
-    }
+    if (!copied || !move || !mounted) return;
+    setState(() {
+      _pack = ImagePackContent.fromJson(emptied);
+      showSave = false;
+    });
   }
 
   Future<void> exportAsZip() async {
