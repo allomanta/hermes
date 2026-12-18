@@ -269,7 +269,9 @@ class _SpacesNavigationRailState extends State<SpacesNavigationRail> {
                                 pressedPosition == null) {
                               return;
                             }
-                            final space = client.getRoomById(RoomId(pressedSpaceId));
+                            final space = client.getRoomById(
+                              RoomId(pressedSpaceId),
+                            );
                             if (space != null) {
                               unawaited(_showSpaceMenu(space, pressedPosition));
                             }

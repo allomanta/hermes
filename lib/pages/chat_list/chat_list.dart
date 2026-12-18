@@ -202,6 +202,13 @@ class ChatListController extends State<ChatList>
     });
   }
 
+  Future<void> toggleNavigationRail() async {
+    await AppSettings.alwaysShowNavigationRail.setItem(
+      !AppSettings.alwaysShowNavigationRail.value,
+    );
+    if (mounted) setState(() {});
+  }
+
   void cancelSearch({bool unfocus = true}) {
     setState(() {
       searchController.clear();

@@ -68,8 +68,15 @@ class ChatListHeader extends StatelessWidget implements PreferredSizeWidget {
                             onPressed: controller.cancelSearch,
                             color: theme.colorScheme.onPrimaryContainer,
                           )
-                        : Icon(
+                        : PantheonThemes.isColumnMode(context)
+                        ? Icon(
                             Icons.search_outlined,
+                            color: theme.colorScheme.onPrimaryContainer,
+                          )
+                        : IconButton(
+                            tooltip: L10n.of(context).alwaysShowNavigationRail,
+                            icon: const Icon(Icons.menu),
+                            onPressed: controller.toggleNavigationRail,
                             color: theme.colorScheme.onPrimaryContainer,
                           )
                   : Container(
