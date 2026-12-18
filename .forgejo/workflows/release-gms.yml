@@ -41,6 +41,8 @@ jobs:
 
       - name: Set up Android SDK
         uses: https://github.com/android-actions/setup-android@v3
+        with:
+          packages: platform-tools
 
       - name: Restore Android signing config
         run: ./scripts/prepare-android-signing.sh
