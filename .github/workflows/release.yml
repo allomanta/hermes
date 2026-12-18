@@ -27,11 +27,6 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Verify Firebase Android config
-        run: |
-          jq -e '.client | any(.client_info.android_client_info.package_name == "chat.pantheon.hermes")' \
-            android/app/google-services.json >/dev/null
-
       - uses: ./.github/actions/free_up_space
         with:
           target: android
@@ -81,8 +76,8 @@ jobs:
       # - name: Enable desktop support
       #   run: flutter config --enable-macos-desktop
 
-      - name: Add Firebase Messaging
-        run: ./scripts/add-firebase-messaging.sh
+      - name: Leave out Firebase
+        run: rm -f android/app/google-services.json
 
       - name: Fetch dependencies
         run: flutter pub get
@@ -115,7 +110,7 @@ jobs:
           echo "RELEASE_NAME=Hermes ${VERSION_NAME} (${BUILD_NUMBER})" >> $GITHUB_ENV
           echo "VERSION_FULL=${VERSION_LINE}" >> $GITHUB_ENV
 
-      - name: Build Android APK (Firebase via Hedwig)
+      - name: Build Android APK (UnifiedPush)
         run: |
           flutter build apk --release \
             --target-platform android-arm,android-arm64 \
@@ -125,14 +120,14 @@ jobs:
       - name: Prepare Android artifact
         run: |
           APK_PATH="build/app/outputs/flutter-apk/app-release.apk"
-          OUTPUT_APK="build/app/outputs/flutter-apk/Hermes-android-gms-${HERMES_VERSION_NAME}-${HERMES_BUILD_NUMBER}.apk"
+          OUTPUT_APK="build/app/outputs/flutter-apk/Hermes-android-${HERMES_VERSION_NAME}-${HERMES_BUILD_NUMBER}.apk"
           mv "$APK_PATH" "$OUTPUT_APK"
           echo "ANDROID_APK=$OUTPUT_APK" >> $GITHUB_ENV
 
       - name: Upload Android APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Hermes-android-gms-${{ env.HERMES_VERSION_NAME }}-${{ env.HERMES_BUILD_NUMBER }}
+          name: Hermes-android-${{ env.HERMES_VERSION_NAME }}-${{ env.HERMES_BUILD_NUMBER }}
           path: ${{ env.ANDROID_APK }}
 
       # - name: Build macOS app
