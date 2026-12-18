@@ -2577,6 +2577,7 @@
     "stickerPackNameAlreadyExists": "Sticker pack name already exists",
     "newStickerPack": "New sticker pack",
     "stickerPackName": "Sticker pack name",
+    "changeStickerPackThumbnail": "Change the pack thumbnail",
     "attribution": "Attribution",
     "skipChatBackup": "Skip chat backup",
     "skipChatBackupWarning": "Are you sure? Without enabling the chat backup you may lose access to your messages if you switch your device.",

@@ -4,6 +4,7 @@ import 'package:hermes/config/setting_keys.dart';
 import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/pages/settings_emotes/settings_emotes.dart';
 import 'package:hermes/utils/emote_pack_list.dart';
+import 'package:hermes/widgets/avatar.dart';
 import 'package:hermes/widgets/matrix.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -250,6 +251,27 @@ void main() {
     });
     expect(emptiedRoom, '!b:example.org');
     expect(emptied['pack'], {'display_name': 'Cats'});
+  });
+
+  testWidgets('editors can change the pack thumbnail above its name', (
+    tester,
+  ) async {
+    await mount(tester, roomId: '!b:example.org');
+    final thumbnail = tester.widget<Avatar>(
+      find.byWidgetPredicate(
+        (widget) => widget is Avatar && widget.onTap != null,
+      ),
+    );
+    expect(thumbnail.mxContent.toString(), 'mxc://example.org/cat-room');
+    expect(find.byTooltip('Change the pack thumbnail'), findsOneWidget);
+    expect(
+      tester.getBottomLeft(find.byTooltip('Change the pack thumbnail')).dy,
+      lessThan(tester.getTopLeft(find.widgetWithText(TextField, 'Cats')).dy),
+    );
+
+    await tester.pumpWidget(const SizedBox());
+    await mount(tester, roomId: '!c:example.org');
+    expect(find.byTooltip('Change the pack thumbnail'), findsNothing);
   });
 }
 

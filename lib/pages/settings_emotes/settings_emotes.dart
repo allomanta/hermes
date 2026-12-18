@@ -336,6 +336,38 @@ class EmotesSettingsController extends State<EmotesSettings> {
     });
   }
 
+  Future<void> changePackAvatar() async {
+    if (readonly) return;
+    final client = Matrix.of(context).client;
+    final picked = await selectFiles(context, type: FileType.image);
+    if (picked.isEmpty || !mounted) return;
+    final result = await showFutureLoadingDialog(
+      context: context,
+      future: () async {
+        var file = MatrixImageFile(
+          bytes: await picked.single.readAsBytes(),
+          name: picked.single.name,
+        );
+        file =
+            await file.generateThumbnail(
+              nativeImplementations: ClientManager.nativeImplementations,
+            ) ??
+            file;
+        return client.uploadContent(
+          file.bytes,
+          filename: file.name,
+          contentType: file.mimeType,
+        );
+      },
+    );
+    final uri = result.result;
+    if (uri == null || !mounted) return;
+    setState(() {
+      pack!.pack.avatarUrl = uri;
+      showSave = true;
+    });
+  }
+
   Future<void> createStickers() async {
     final matrix = Matrix.of(context);
     final pickedFiles = await selectFiles(

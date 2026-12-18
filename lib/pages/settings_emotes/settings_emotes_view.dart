@@ -8,6 +8,7 @@ import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/utils/platform_infos.dart';
 import 'package:hermes/utils/sticker_names.dart';
 import 'package:hermes/utils/url_launcher.dart';
+import 'package:hermes/widgets/avatar.dart';
 import 'package:hermes/widgets/layouts/max_width_body.dart';
 import 'package:hermes/widgets/mxc_image.dart';
 import 'package:hermes/widgets/mxc_image_viewer.dart';
@@ -177,6 +178,44 @@ class EmotesSettingsView extends StatelessWidget {
           crossAxisAlignment: .stretch,
           children: <Widget>[
             if (controller.room != null) ...[
+              const SizedBox(height: 16),
+              Center(
+                child: Stack(
+                  children: [
+                    Avatar(
+                      mxContent:
+                          controller.pack!.pack.avatarUrl ??
+                          controller.room?.avatar ??
+                          controller.pack!.images.values.firstOrNull?.url,
+                      name: controller.packDisplayNameController.text,
+                      client: client,
+                      size: Avatar.defaultSize * 2,
+                      animated: true,
+                      onTap: controller.readonly
+                          ? null
+                          : controller.changePackAvatar,
+                    ),
+                    if (!controller.readonly)
+                      Positioned(
+                        bottom: 0,
+                        right: 0,
+                        child: IconButton(
+                          style: IconButton.styleFrom(
+                            backgroundColor: theme.colorScheme.primaryContainer,
+                            foregroundColor:
+                                theme.colorScheme.onPrimaryContainer,
+                            shadowColor: theme.colorScheme.shadow,
+                            elevation: 2,
+                          ),
+                          iconSize: 16,
+                          tooltip: L10n.of(context).changeStickerPackThumbnail,
+                          onPressed: controller.changePackAvatar,
+                          icon: const Icon(Icons.camera_alt_outlined),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
               const SizedBox(height: 16),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16.0),
