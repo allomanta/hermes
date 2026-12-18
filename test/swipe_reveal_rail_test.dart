@@ -10,6 +10,7 @@ Future<void> _mount(
   WidgetTester tester, {
   bool swipeToReveal = true,
   TextDirection direction = TextDirection.ltr,
+  bool settle = true,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -36,7 +37,7 @@ Future<void> _mount(
       ),
     ),
   );
-  await tester.pumpAndSettle();
+  if (settle) await tester.pumpAndSettle();
 }
 
 double _revealed(WidgetTester tester) =>
@@ -168,5 +169,40 @@ void main() {
     Navigator.of(context).pop();
     await tester.pumpAndSettle();
     expect(_revealed(tester), 0);
+  });
+
+  testWidgets('pinning and unpinning slides the rail and keeps the chats', (
+    tester,
+  ) async {
+    await _mount(tester, swipeToReveal: false);
+    final chats = tester.state<ScrollableState>(
+      find.descendant(
+        of: find.byKey(const Key('chats')),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    chats.position.jumpTo(300);
+    double reveal() => SwipeRevealRail.revealOf(
+      tester.element(find.byKey(const Key('chats'))),
+    ).value;
+    expect(reveal(), 1);
+
+    await _mount(tester, swipeToReveal: true, settle: false);
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(_revealed(tester), inExclusiveRange(0, _railWidth));
+    await tester.pumpAndSettle();
+    expect(_revealed(tester), 0);
+    expect(reveal(), 0);
+    expect(chats.mounted, isTrue);
+    expect(chats.position.pixels, 300);
+
+    await _mount(tester, swipeToReveal: false, settle: false);
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(_revealed(tester), inExclusiveRange(0, _railWidth));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('swipe_reveal_rail')), findsNothing);
+    expect(tester.getSize(find.byKey(const Key('rail'))).width, _railWidth);
+    expect(reveal(), 1);
+    expect(chats.position.pixels, 300);
   });
 }

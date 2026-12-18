@@ -67,41 +67,57 @@ class ChatListView extends StatelessWidget {
           onTap: FocusManager.instance.primaryFocus?.unfocus,
           excludeFromSemantics: true,
           behavior: HitTestBehavior.translucent,
-          child: Scaffold(
-            backgroundColor: oneColumnSpacesMode
-                ? Theme.of(context).colorScheme.surfaceContainer
-                : null,
-            body: SafeArea(
-              top: oneColumnSpacesMode,
-              bottom: false,
-              left: false,
-              right: false,
-              child: Material(
-                clipBehavior: oneColumnSpacesMode ? Clip.hardEdge : Clip.none,
-                borderRadius: oneColumnSpacesMode
-                    ? BorderRadius.only(
-                        topLeft: Radius.circular(AppConfig.borderRadius),
-                      )
-                    : null,
-                color: oneColumnSpacesMode
-                    ? Theme.of(context).colorScheme.surface
-                    : null,
-                child: ChatListViewBody(controller),
-              ),
-            ),
-            floatingActionButton:
-                !controller.isSearchMode &&
-                    controller.activeSpaceId == null &&
-                    !PantheonThemes.isColumnMode(context)
-                ? ValueListenableBuilder(
-                    valueListenable: controller.scrolledToTop,
-                    builder: (context, scrolledToTop, _) => StartChatFab(
-                      extended:
-                          scrolledToTop &&
-                          !AppSettings.displayNavigationRail.value,
+          child: Builder(
+            builder: (context) {
+              final reveal = SwipeRevealRail.revealOf(context);
+              final colorScheme = Theme.of(context).colorScheme;
+              return AnimatedBuilder(
+                animation: reveal,
+                builder: (context, body) => Scaffold(
+                  backgroundColor: oneColumnSpacesMode
+                      ? Color.lerp(
+                          colorScheme.surface,
+                          colorScheme.surfaceContainer,
+                          reveal.value,
+                        )
+                      : null,
+                  body: SafeArea(
+                    top: oneColumnSpacesMode,
+                    bottom: false,
+                    left: false,
+                    right: false,
+                    child: Material(
+                      clipBehavior: oneColumnSpacesMode
+                          ? Clip.hardEdge
+                          : Clip.none,
+                      borderRadius: oneColumnSpacesMode
+                          ? BorderRadius.only(
+                              topLeft: Radius.circular(
+                                AppConfig.borderRadius * reveal.value,
+                              ),
+                            )
+                          : null,
+                      color: oneColumnSpacesMode ? colorScheme.surface : null,
+                      child: body,
                     ),
-                  )
-                : const SizedBox.shrink(),
+                  ),
+                  floatingActionButton:
+                      !controller.isSearchMode &&
+                          controller.activeSpaceId == null &&
+                          !PantheonThemes.isColumnMode(context)
+                      ? ValueListenableBuilder(
+                          valueListenable: controller.scrolledToTop,
+                          builder: (context, scrolledToTop, _) => StartChatFab(
+                            extended:
+                                scrolledToTop &&
+                                !AppSettings.displayNavigationRail.value,
+                          ),
+                        )
+                      : const SizedBox.shrink(),
+                ),
+                child: ChatListViewBody(controller),
+              );
+            },
           ),
         ),
       ),
