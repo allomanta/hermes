@@ -82,25 +82,21 @@ class StickerPickerDialogState extends State<StickerPickerDialog> {
         ? kToolbarHeight * 0.8
         : kToolbarHeight * 1.6;
     _packKeys.removeWhere((slug, _) => !stickerPacks.containsKey(slug));
+    final searchEmojis = stickerEmojis(searchFilter);
 
     // ignore: prefer_function_declarations_over_variables
     final packBuilder = (BuildContext context, int packIndex) {
       final pack = stickerPacks[packSlugs[packIndex]]!;
       var filteredImagePackImageEntried = pack.images.entries.toList();
-      final searchEmoji = searchFilter?.trim().characters;
-      if (searchEmoji?.length == 1 &&
-          emojiMatchKey(searchEmoji!.single) != null) {
+      if (searchEmojis != null) {
         final matches = [
           for (final entry in filteredImagePackImageEntried)
             (
-              match:
-                  entry.key.contains(searchEmoji.single) ||
-                      (entry.value.body?.contains(searchEmoji.single) ?? false)
-                  ? 2
-                  : stickerEmojiMatch(
-                      searchEmoji.single,
-                      stickerEmojis(entry.value.body),
-                    ),
+              match: stickerSearchMatch(
+                searchEmojis,
+                entry.key,
+                entry.value.body,
+              ),
               entry: entry,
             ),
         ].where((match) => match.match > 0).toList();

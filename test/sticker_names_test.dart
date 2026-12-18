@@ -84,4 +84,15 @@ void main() {
     expect(stickerEmojiMatch('😍', ['🙀']), 0);
     expect(stickerEmojiMatch('❤️', ['😹']), 0);
   });
+
+  test('emoji searches match in any order and prefer the typed order', () {
+    final inOrder = stickerSearchMatch(['😹', '😂'], 'a', '😹😂');
+    final reordered = stickerSearchMatch(['😹', '😂'], 'b', '😂😹');
+    final related = stickerSearchMatch(['😹', '😂'], 'c', '😂');
+    expect(inOrder, greaterThan(reordered));
+    expect(reordered, greaterThan(related));
+    expect(related, greaterThan(0));
+    expect(stickerSearchMatch(['😂', '🍕'], 'd', '😂'), 0);
+    expect(stickerSearchMatch(['😂'], 'e', 'Laughing 😂'), greaterThan(0));
+  });
 }

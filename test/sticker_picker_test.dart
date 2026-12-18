@@ -111,6 +111,37 @@ class _EmojiRoom extends Fake implements Room {
   };
 }
 
+class _OrderRoom extends Fake implements Room {
+  @override
+  final _Client client = _Client();
+  @override
+  final Map<String, Map<String, StrippedStateEvent>> states = {
+    'im.ponies.room_emotes': {
+      '': StrippedStateEvent(
+        type: 'im.ponies.room_emotes',
+        stateKey: '',
+        senderId: UserId('@me:example.org'),
+        content: {
+          'pack': {
+            'display_name': 'Order',
+            'avatar_url': 'https://example.org/avatar.png',
+          },
+          'images': {
+            for (final (name, body) in [
+              ('related', '🤣😿'),
+              ('joy', '😂'),
+              ('reordered', '😂😹'),
+              ('ordered', '😹😂'),
+              ('pizza', '🍕'),
+            ])
+              name: {'url': 'mxc://example.org/$name', 'body': body},
+          },
+        },
+      ),
+    },
+  };
+}
+
 class _NoAvatarRoom extends Fake implements Room {
   @override
   final _Client client = _Client();
@@ -352,6 +383,29 @@ void main() {
     expect(avatars.map((avatar) => avatar.mxContent.toString()), [
       'mxc://example.org/first',
       'mxc://example.org/first',
+    ]);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('several emojis match in any order, typed order first', (
+    tester,
+  ) async {
+    await _mountPicker(tester, _OrderRoom());
+    await tester.enterText(find.byType(TextField), '😹 😂');
+    await tester.pumpAndSettle();
+    final shown = [
+      for (final image in tester.widgetList<MxcImage>(
+        find.byWidgetPredicate(
+          (widget) => widget is MxcImage && !widget.isThumbnail,
+        ),
+      ))
+        image.uri.toString(),
+    ];
+    expect(shown, [
+      'mxc://example.org/ordered',
+      'mxc://example.org/reordered',
+      'mxc://example.org/joy',
+      'mxc://example.org/related',
     ]);
     expect(tester.takeException(), isNull);
   });
