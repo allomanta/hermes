@@ -58,6 +58,7 @@ Added features on top of upstream that need to be maintained through any merges 
 - A camera photo or video that is not sent offers to save it to the gallery instead of discarding it [bda6b9d7d]
 - Full screen message editor: once you type, the attachment button gives way to an expand button; the input box grows into a notes-style editor that closes by pulling down, keeps the shared draft and sends with the button or Ctrl/Cmd+Enter [ef1acaa0c, 51d6857f7]
 - Reply with stickers [799585531]
+- Commands start with a backslash instead of a slash (`\me waves`), including suggestions, so messages starting with `/` are sent as text; unknown backslash words like `\o/` are sent as text too [29300bf05]
 - Draggable divider between the chat list and chat, with automatic pane collapse and edge handles to reopen [ac5c524bd]
     - Swipe-back follows single-column mode after divider collapse or window resizing without recreating the current page [a80082096]
     - Narrow chat-list rows hide timestamps before reducing secondary badges; loading rows and edit previews also adapt to pane width [b1ebab8c8]
