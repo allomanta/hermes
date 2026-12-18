@@ -73,35 +73,6 @@ int stickerEmojiMatch(String emoji, List<String>? stickerEmojis) {
   return 0;
 }
 
-int stickerSearchMatch(List<String> search, String name, String? body) {
-  final tagged = stickerEmojis(body);
-  var exact = 0;
-  for (final emoji in search) {
-    final match = name.contains(emoji) || (body?.contains(emoji) ?? false)
-        ? 2
-        : stickerEmojiMatch(emoji, tagged);
-    if (match == 0) return 0;
-    if (match == 2) exact++;
-  }
-  final inOrder =
-      exact == search.length &&
-      (body ?? '').replaceAll(RegExp(r'\s'), '').contains(search.join());
-  return 1 + exact * 2 + (inOrder ? 1 : 0);
-}
-
-bool stickerTextMatch(String query, String name, String? body) {
-  final text = query.trim().toLowerCase();
-  if (name.toLowerCase().contains(text) ||
-      (body?.toLowerCase().contains(text) ?? false)) {
-    return true;
-  }
-  final code = text.replaceAll(' ', '_');
-  return body?.characters.any(
-        (emoji) => emojiShortcode(emoji)?.contains(code) ?? false,
-      ) ??
-      false;
-}
-
 String stickerNameFor(String? body) {
   final fromEmojis = emojiStickerName(stickerEmojis(body) ?? const []);
   if (fromEmojis != null) return fromEmojis;

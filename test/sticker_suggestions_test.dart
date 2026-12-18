@@ -70,6 +70,7 @@ void main() {
       {
         'laugh': {'url': 'mxc://example.org/laugh', 'body': '😂'},
         'party': {'url': 'mxc://example.org/party'},
+        'rage': {'url': 'mxc://example.org/rage', 'body': '😂😠'},
       },
     );
 
@@ -128,6 +129,7 @@ void main() {
     expect(shownStickers(tester), [
       'mxc://example.org/cat',
       'mxc://example.org/joy',
+      'mxc://example.org/wave',
       'mxc://example.org/rofl',
     ]);
 
@@ -136,6 +138,7 @@ void main() {
       'mxc://example.org/rofl',
       'mxc://example.org/cat',
       'mxc://example.org/joy',
+      'mxc://example.org/wave',
     ]);
 
     await type(tester, '👍🏽');
@@ -261,5 +264,16 @@ void main() {
     expect(shown(), ['mxc://example.org/thumb']);
     await type(tester, 'hi :thumbs');
     expect(shown(), isEmpty);
+  });
+
+  testWidgets('a :name search with several words ranks full matches first', (
+    tester,
+  ) async {
+    await mount(tester);
+    await type(tester, 'hi :joy_angry');
+    expect(shownStickers(tester), [
+      'mxc://example.org/rage',
+      'mxc://example.org/laugh',
+    ]);
   });
 }

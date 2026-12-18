@@ -154,6 +154,34 @@ class _OrderRoom extends Fake implements Room {
   };
 }
 
+class _TwoPackRoom extends Fake implements Room {
+  @override
+  final _Client client = _Client();
+  @override
+  final Map<String, Map<String, StrippedStateEvent>> states = {
+    'im.ponies.room_emotes': {
+      for (final (key, name, body) in [
+        ('a', 'joyful', '😂'),
+        ('b', 'furious', '😂😠'),
+      ])
+        key: StrippedStateEvent(
+          type: 'im.ponies.room_emotes',
+          stateKey: key,
+          senderId: UserId('@me:example.org'),
+          content: {
+            'pack': {
+              'display_name': 'Pack $key',
+              'avatar_url': 'https://example.org/avatar.png',
+            },
+            'images': {
+              name: {'url': 'mxc://example.org/$name', 'body': body},
+            },
+          },
+        ),
+    },
+  };
+}
+
 class _NoAvatarRoom extends Fake implements Room {
   @override
   final _Client client = _Client();
@@ -356,7 +384,10 @@ void main() {
       final stickers = find.byWidgetPredicate(
         (widget) => widget is MxcImage && !widget.isThumbnail,
       );
-      expect(stickers, findsOneWidget);
+      expect(
+        tester.widget<MxcImage>(stickers.first).uri.toString(),
+        'mxc://example.org/sticker-0-123',
+      );
       await tester.tap(
         find.byKey(const ValueKey('mxc://example.org/sticker-0-123')),
       );
@@ -521,6 +552,25 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Favorites'), findsNothing);
     expect(favoriteStickers(room.client), isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('search ranks full matches across packs before partial ones', (
+    tester,
+  ) async {
+    await _mountPicker(tester, _TwoPackRoom());
+    await tester.enterText(find.byType(TextField), 'joy angry');
+    await tester.pumpAndSettle();
+    final shown = [
+      for (final image in tester.widgetList<MxcImage>(
+        find.byWidgetPredicate(
+          (widget) => widget is MxcImage && !widget.isThumbnail,
+        ),
+      ))
+        image.uri.toString(),
+    ];
+    expect(shown, ['mxc://example.org/furious', 'mxc://example.org/joyful']);
+    expect(find.text('Pack a'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

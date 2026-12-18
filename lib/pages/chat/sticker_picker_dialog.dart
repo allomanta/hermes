@@ -12,7 +12,7 @@ import 'package:hermes/utils/ordered_image_packs.dart';
 import 'package:hermes/utils/platform_infos.dart';
 import 'package:hermes/utils/position_from_build_context.dart';
 import 'package:hermes/utils/sticker_history.dart';
-import 'package:hermes/utils/sticker_names.dart';
+import 'package:hermes/utils/sticker_search.dart';
 import 'package:hermes/utils/url_launcher.dart';
 import 'package:hermes/widgets/mxc_image.dart';
 import 'package:material_ui/material_ui.dart';
@@ -198,6 +198,36 @@ class StickerPickerDialogState extends State<StickerPickerDialog> {
     },
   );
 
+  Widget _searchResults(
+    Map<String, ImagePackContent> packs,
+    List<String> terms,
+  ) {
+    final urls = <Uri>{};
+    final matches = [
+      for (final pack in packs.values)
+        for (final image in pack.images.entries)
+          if (urls.add(image.value.url))
+            (
+              score: stickerSearchScore(terms, image.key, image.value.body),
+              image: image,
+            ),
+    ].where((match) => match.score > 0).toList();
+    mergeSort(matches, compare: (a, b) => b.score.compareTo(a.score));
+    return SliverGrid.builder(
+      itemCount: matches.length,
+      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: 84,
+        mainAxisSpacing: 8.0,
+        crossAxisSpacing: 8.0,
+      ),
+      itemBuilder: (context, i) => _stickerTile(
+        matches[i].image.value,
+        matches[i].image.key,
+        ValueKey(matches[i].image.value.url.toString()),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -220,36 +250,12 @@ class StickerPickerDialogState extends State<StickerPickerDialog> {
         ? kToolbarHeight * 0.8
         : kToolbarHeight * 1.6;
     _packKeys.removeWhere((slug, _) => !stickerPacks.containsKey(slug));
-    final searchEmojis = stickerEmojis(searchFilter);
+    final terms = stickerSearchTerms(searchFilter ?? '');
 
     // ignore: prefer_function_declarations_over_variables
     final packBuilder = (BuildContext context, int packIndex) {
       final pack = stickerPacks[packSlugs[packIndex]]!;
-      var filteredImagePackImageEntried = pack.images.entries.toList();
-      if (searchEmojis != null) {
-        final matches = [
-          for (final entry in filteredImagePackImageEntried)
-            (
-              match: stickerSearchMatch(
-                searchEmojis,
-                entry.key,
-                entry.value.body,
-              ),
-              entry: entry,
-            ),
-        ].where((match) => match.match > 0).toList();
-        mergeSort(matches, compare: (a, b) => b.match.compareTo(a.match));
-        filteredImagePackImageEntried = [
-          for (final match in matches) match.entry,
-        ];
-      } else if (searchFilter?.isNotEmpty ?? false) {
-        filteredImagePackImageEntried.removeWhere(
-          (e) => !stickerTextMatch(searchFilter!, e.key, e.value.body),
-        );
-      }
-      final imageKeys = filteredImagePackImageEntried
-          .map((e) => e.key)
-          .toList();
+      final imageKeys = pack.images.keys.toList();
       if (imageKeys.isEmpty) {
         return const SliverToBoxAdapter();
       }
@@ -465,8 +471,11 @@ class StickerPickerDialogState extends State<StickerPickerDialog> {
                       'recent',
                       maxRows: 2,
                     ),
-                  for (var index = 0; index < packSlugs.length; index++)
-                    packBuilder(context, index),
+                  if (terms.isEmpty)
+                    for (var index = 0; index < packSlugs.length; index++)
+                      packBuilder(context, index)
+                  else
+                    _searchResults(stickerPacks, terms),
                 ],
               ],
             ),

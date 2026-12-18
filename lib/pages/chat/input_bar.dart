@@ -15,6 +15,7 @@ import 'package:hermes/utils/markdown_context_builder.dart';
 import 'package:hermes/utils/ordered_image_packs.dart';
 import 'package:hermes/utils/platform_infos.dart';
 import 'package:hermes/utils/sticker_names.dart';
+import 'package:hermes/utils/sticker_search.dart';
 import 'package:hermes/widgets/mxc_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -85,23 +86,31 @@ class InputBar extends StatelessWidget {
   List<Map<String, String?>> _stickerSuggestions(String text) {
     if (onStickerSelected == null) return const [];
     final emojis = text.trim().characters;
-    if (emojis.length != 1) return const [];
+    if (emojis.length != 1 || emojiMatchKey(emojis.single) == null) {
+      return const [];
+    }
+    return _searchImages(orderedImagePacks(room, ImagePackUsage.sticker), [
+      emojis.single,
+    ], send: true);
+  }
+
+  List<Map<String, String?>> _searchImages(
+    Map<String, ImagePackContent> packs,
+    List<String> terms, {
+    required bool send,
+  }) {
+    final urls = <Uri>{};
     final matches = [
-      for (final pack in orderedImagePacks(
-        room,
-        ImagePackUsage.sticker,
-      ).entries)
+      for (final pack in packs.entries)
         for (final image in pack.value.images.entries)
-          (
-            match: stickerEmojiMatch(
-              emojis.single,
-              stickerEmojis(image.value.body),
+          if (urls.add(image.value.url))
+            (
+              score: stickerSearchScore(terms, image.key, image.value.body),
+              suggestion: _imageSuggestion(pack.key, image, send: send),
             ),
-            suggestion: _imageSuggestion(pack.key, image, send: true),
-          ),
-    ].where((entry) => entry.match > 0).toList();
-    mergeSort(matches, compare: (a, b) => b.match.compareTo(a.match));
-    return [for (final entry in matches) entry.suggestion];
+    ].where((match) => match.score > 0).toList();
+    mergeSort(matches, compare: (a, b) => b.score.compareTo(a.score));
+    return [for (final match in matches) match.suggestion];
   }
 
   List<Map<String, String?>> getSuggestions(TextEditingValue text) {
@@ -146,34 +155,16 @@ class InputBar extends StatelessWidget {
         room,
         send ? null : ImagePackUsage.emoticon,
       );
-      Map<String, String?> emoteSuggestion(
-        String pack,
-        MapEntry<String, ImagePackImageContent> emote,
-      ) => _imageSuggestion(pack, emote, send: send);
-      if (packSearch == null || packSearch.isEmpty) {
-        for (final pack in emotePacks.entries) {
-          for (final emote in pack.value.images.entries) {
-            if (emote.key.toLowerCase().contains(emoteSearch)) {
-              ret.add(emoteSuggestion(pack.key, emote));
-            }
-            if (ret.length > maxResults) {
-              break;
-            }
-          }
-          if (ret.length > maxResults) {
-            break;
-          }
-        }
-      } else if (emotePacks[packSearch] != null) {
-        for (final emote in emotePacks[packSearch]!.images.entries) {
-          if (emote.key.toLowerCase().contains(emoteSearch)) {
-            ret.add(emoteSuggestion(packSearch, emote));
-          }
-          if (ret.length > maxResults) {
-            break;
-          }
-        }
-      }
+      final searchedPacks = packSearch == null || packSearch.isEmpty
+          ? emotePacks
+          : {packSearch: ?emotePacks[packSearch]};
+      ret.addAll(
+        _searchImages(
+          searchedPacks,
+          stickerSearchTerms(emoteSearch),
+          send: send,
+        ).take(maxResults),
+      );
 
       // aside of emote packs, also propose normal (tm) unicode emojis
       final matchingUnicodeEmojis = suggestionEmojis

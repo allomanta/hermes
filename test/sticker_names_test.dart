@@ -85,25 +85,6 @@ void main() {
     expect(stickerEmojiMatch('❤️', ['😹']), 0);
   });
 
-  test('emoji searches match in any order and prefer the typed order', () {
-    final inOrder = stickerSearchMatch(['😹', '😂'], 'a', '😹😂');
-    final reordered = stickerSearchMatch(['😹', '😂'], 'b', '😂😹');
-    final related = stickerSearchMatch(['😹', '😂'], 'c', '😂');
-    expect(inOrder, greaterThan(reordered));
-    expect(reordered, greaterThan(related));
-    expect(related, greaterThan(0));
-    expect(stickerSearchMatch(['😂', '🍕'], 'd', '😂'), 0);
-    expect(stickerSearchMatch(['😂'], 'e', 'Laughing 😂'), greaterThan(0));
-  });
-
-  test('text searches also match the names of the sticker emojis', () {
-    expect(stickerTextMatch('cat', 'laughing', '😹'), isTrue);
-    expect(stickerTextMatch('Heart eyes', 'smitten', 'So 😻'), isTrue);
-    expect(stickerTextMatch('laugh', 'laughing', null), isTrue);
-    expect(stickerTextMatch('Waving', 'hi', 'Waving 👋'), isTrue);
-    expect(stickerTextMatch('dog', 'laughing', '😹'), isFalse);
-  });
-
   test('stickers from messages are named after their emojis or body', () {
     expect(stickerNameFor('😹😂'), 'joy_cat-joy');
     expect(stickerNameFor('Happy fox!'), 'happy_fox');
