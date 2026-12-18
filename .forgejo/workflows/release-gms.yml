@@ -77,6 +77,15 @@ jobs:
           echo "RELEASE_TAG=gms-v${VERSION_NAME}-${BUILD_NUMBER}" >> $GITHUB_ENV
           echo "RELEASE_NAME=Hermes ${VERSION_NAME} (${BUILD_NUMBER}, Google services)" >> $GITHUB_ENV
 
+      - name: Limit Gradle memory
+        run: |
+          mkdir -p ~/.gradle
+          cat >> ~/.gradle/gradle.properties <<'EOF'
+          org.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=1g
+          org.gradle.workers.max=2
+          kotlin.compiler.execution.strategy=in-process
+          EOF
+
       - name: Build Android APK (Firebase)
         run: |
           flutter build apk --release \
