@@ -306,22 +306,31 @@ class InputBar extends StatelessWidget {
     }
     if (suggestion['type'] == 'emote') {
       final emojis = suggestion['emojis'];
-      return ListTile(
+      return InkWell(
         onTap: () => onSelected(suggestion),
-        leading: MxcImage(
-          // ensure proper ordering ...
-          key: ValueKey(suggestion['name']),
-          uri: suggestion['mxc'] is String
-              ? Uri.parse(suggestion['mxc'] ?? '')
-              : null,
-          width: 48,
-          height: 48,
-          fit: BoxFit.contain,
-          isThumbnail: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Row(
+            spacing: 16,
+            children: [
+              MxcImage(
+                // ensure proper ordering ...
+                key: ValueKey(suggestion['name']),
+                uri: suggestion['mxc'] is String
+                    ? Uri.parse(suggestion['mxc'] ?? '')
+                    : null,
+                width: 120,
+                height: 120,
+                fit: BoxFit.contain,
+                isThumbnail: false,
+              ),
+              if (emojis != null)
+                Flexible(
+                  child: Text(emojis, style: const TextStyle(fontSize: 24)),
+                ),
+            ],
+          ),
         ),
-        title: emojis == null
-            ? null
-            : Text(emojis, style: const TextStyle(fontSize: 20)),
       );
     }
     if (suggestion['type'] == 'user' || suggestion['type'] == 'room') {
@@ -506,7 +515,7 @@ class InputBar extends StatelessWidget {
             onSelected: onSelected,
           );
         }
-        return Material(
+        final list = Material(
           elevation: theme.appBarTheme.scrolledUnderElevation ?? 4,
           shadowColor: theme.appBarTheme.shadowColor,
           borderRadius: BorderRadius.circular(AppConfig.borderRadius),
@@ -521,6 +530,20 @@ class InputBar extends StatelessWidget {
               onSelected,
               Matrix.of(context).client,
             ),
+          ),
+        );
+        if (!suggestions.every(
+          (suggestion) =>
+              suggestion['type'] == 'emote' || suggestion['type'] == 'emoji',
+        )) {
+          return list;
+        }
+        return Align(
+          alignment: AlignmentDirectional.centerStart,
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 280),
+            child: list,
           ),
         );
       },

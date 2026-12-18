@@ -214,7 +214,7 @@ void main() {
       of: find.byWidgetPredicate(
         (widget) => widget is MxcImage && widget.uri.toString() == url,
       ),
-      matching: find.byType(ListTile),
+      matching: find.byType(InkWell),
     );
 
     await type(tester, ':laug');
@@ -224,8 +224,9 @@ void main() {
       tester.getSize(
         find.descendant(of: laugh, matching: find.byType(MxcImage)),
       ),
-      const Size(48, 48),
+      const Size(120, 120),
     );
+    expect(tester.getSize(laugh).width, lessThanOrEqualTo(280));
     expect(
       find.descendant(of: laugh, matching: find.text('😂')),
       findsOneWidget,
