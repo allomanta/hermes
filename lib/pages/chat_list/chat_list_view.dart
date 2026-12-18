@@ -7,6 +7,7 @@ import 'package:hermes/config/app_config.dart';
 import 'package:hermes/config/setting_keys.dart';
 import 'package:hermes/config/themes.dart';
 import 'package:hermes/pages/chat_list/chat_list.dart';
+import 'package:hermes/pages/chat_list/chat_list_header.dart';
 import 'package:hermes/pages/chat_list/navigation_rail.dart';
 import 'package:hermes/pages/chat_list/start_chat_fab.dart';
 import 'package:hermes/pages/chat_list/swipe_reveal_rail.dart';
@@ -21,7 +22,12 @@ class ChatListView extends StatelessWidget {
   const ChatListView(this.controller, {super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: AppSettings.changes,
+    builder: (context, _) => _build(context),
+  );
+
+  Widget _build(BuildContext context) {
     final oneColumnSpacesMode = !PantheonThemes.isColumnMode(context);
     return PopScope(
       canPop: !controller.isSearchMode && controller.activeSpaceId == null,
@@ -101,6 +107,11 @@ class ChatListView extends StatelessWidget {
                       child: body,
                     ),
                   ),
+                  bottomNavigationBar:
+                      AppSettings.chatListSearchAtBottom.value &&
+                          controller.activeSpaceId == null
+                      ? ChatListBottomSearchBar(controller: controller)
+                      : null,
                   floatingActionButton:
                       !controller.isSearchMode &&
                           controller.activeSpaceId == null &&

@@ -64,7 +64,10 @@ class ChatListViewBody extends StatelessWidget {
           child: CustomScrollView(
             controller: controller.scrollController,
             slivers: [
-              ChatListHeader(controller: controller),
+              if (AppSettings.chatListSearchAtBottom.value)
+                const SliverToBoxAdapter(child: SizedBox(height: 8))
+              else
+                ChatListHeader(controller: controller),
               if (client.prevBatch == null)
                 SliverList(
                   delegate: SliverChildBuilderDelegate(

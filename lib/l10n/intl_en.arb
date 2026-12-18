@@ -2150,6 +2150,8 @@
     "gifs": "GIFs",
     "alwaysShowNavigationRail": "Always show navigation rail",
     "alwaysShowNavigationRailDescription": "When off, swipe right on the chat list to show it",
+    "searchBarAtBottom": "Search bar at the bottom",
+    "searchBarAtBottomDescription": "Show the chat list search bar at the bottom of the screen",
     "sendLoneEmoteAsSticker": "Send lone emotes as stickers",
     "sendLoneEmoteAsStickerDescription": "A message with only a custom emote like :name: is sent as a sticker",
     "stickerEmojisTitle": "Which emojis fit this sticker?",

@@ -82,6 +82,10 @@ enum AppSettings<T> {
     'chat.pantheon.always_show_navigation_rail',
     true,
   ),
+  chatListSearchAtBottom<bool>(
+    'chat.pantheon.chat_list_search_at_bottom',
+    false,
+  ),
   shareKeysWith<String>('chat.pantheon.share_keys_with_2', 'all'),
   noEncryptionWarningShown<bool>(
     'chat.pantheon.no_encryption_warning_shown',
@@ -141,6 +145,13 @@ enum AppSettings<T> {
 
   static SharedPreferences get store => _store!;
   static SharedPreferences? _store;
+
+  static final changes = ValueNotifier(0);
+
+  static Future<void> _saved(Future<bool> write) async {
+    await write;
+    changes.value++;
+  }
 
   static Map<String, Object?>? _platformConfiguration;
 
@@ -221,7 +232,8 @@ extension AppSettingsBoolNExtension on AppSettings<bool?> {
     return value.asValue?.value;
   }
 
-  Future<void> setItem(bool value) => AppSettings.store.setBool(key, value);
+  Future<void> setItem(bool value) =>
+      AppSettings._saved(AppSettings.store.setBool(key, value));
 }
 
 extension AppSettingsBoolExtension on AppSettings<bool> {
@@ -238,7 +250,8 @@ extension AppSettingsBoolExtension on AppSettings<bool> {
     return value.asValue?.value ?? defaultValue;
   }
 
-  Future<void> setItem(bool value) => AppSettings.store.setBool(key, value);
+  Future<void> setItem(bool value) =>
+      AppSettings._saved(AppSettings.store.setBool(key, value));
 }
 
 extension AppSettingsStringExtension on AppSettings<String> {
@@ -255,7 +268,8 @@ extension AppSettingsStringExtension on AppSettings<String> {
     return value.asValue?.value ?? defaultValue;
   }
 
-  Future<void> setItem(String value) => AppSettings.store.setString(key, value);
+  Future<void> setItem(String value) =>
+      AppSettings._saved(AppSettings.store.setString(key, value));
 }
 
 extension AppSettingsIntExtension on AppSettings<int> {
@@ -272,7 +286,8 @@ extension AppSettingsIntExtension on AppSettings<int> {
     return value.asValue?.value ?? defaultValue;
   }
 
-  Future<void> setItem(int value) => AppSettings.store.setInt(key, value);
+  Future<void> setItem(int value) =>
+      AppSettings._saved(AppSettings.store.setInt(key, value));
 }
 
 extension AppSettingsDoubleExtension on AppSettings<double> {
@@ -289,7 +304,8 @@ extension AppSettingsDoubleExtension on AppSettings<double> {
     return value.asValue?.value ?? defaultValue;
   }
 
-  Future<void> setItem(double value) => AppSettings.store.setDouble(key, value);
+  Future<void> setItem(double value) =>
+      AppSettings._saved(AppSettings.store.setDouble(key, value));
 }
 
 extension AppSettingsStringListExtension on AppSettings<List<String>> {
@@ -307,5 +323,5 @@ extension AppSettingsStringListExtension on AppSettings<List<String>> {
   }
 
   Future<void> setItem(List<String> value) =>
-      AppSettings.store.setStringList(key, value);
+      AppSettings._saved(AppSettings.store.setStringList(key, value));
 }
