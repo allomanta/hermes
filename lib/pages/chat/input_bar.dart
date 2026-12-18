@@ -129,18 +129,21 @@ class InputBar extends StatelessWidget {
       final packSearch = emojiMatch[1];
       final emoteSearch = emojiMatch[2]!.toLowerCase();
       final emotePacks = orderedImagePacks(room, ImagePackUsage.emoticon);
+      Map<String, String?> emoteSuggestion(
+        String pack,
+        MapEntry<String, ImagePackImageContent> emote,
+      ) => {
+        'type': 'emote',
+        'name': emote.key,
+        'pack': pack,
+        'mxc': emote.value.url.toString(),
+        'emojis': stickerEmojis(emote.value.body)?.join(),
+      };
       if (packSearch == null || packSearch.isEmpty) {
         for (final pack in emotePacks.entries) {
           for (final emote in pack.value.images.entries) {
             if (emote.key.toLowerCase().contains(emoteSearch)) {
-              ret.add({
-                'type': 'emote',
-                'name': emote.key,
-                'pack': pack.key,
-                'pack_avatar_url': pack.value.pack.avatarUrl?.toString(),
-                'pack_display_name': pack.value.pack.displayName ?? pack.key,
-                'mxc': emote.value.url.toString(),
-              });
+              ret.add(emoteSuggestion(pack.key, emote));
             }
             if (ret.length > maxResults) {
               break;
@@ -153,16 +156,7 @@ class InputBar extends StatelessWidget {
       } else if (emotePacks[packSearch] != null) {
         for (final emote in emotePacks[packSearch]!.images.entries) {
           if (emote.key.toLowerCase().contains(emoteSearch)) {
-            ret.add({
-              'type': 'emote',
-              'name': emote.key,
-              'pack': packSearch,
-              'pack_avatar_url': emotePacks[packSearch]!.pack.avatarUrl
-                  ?.toString(),
-              'pack_display_name':
-                  emotePacks[packSearch]!.pack.displayName ?? packSearch,
-              'mxc': emote.value.url.toString(),
-            });
+            ret.add(emoteSuggestion(packSearch, emote));
           }
           if (ret.length > maxResults) {
             break;
@@ -311,6 +305,7 @@ class InputBar extends StatelessWidget {
       );
     }
     if (suggestion['type'] == 'emote') {
+      final emojis = suggestion['emojis'];
       return ListTile(
         onTap: () => onSelected(suggestion),
         leading: MxcImage(
@@ -319,34 +314,14 @@ class InputBar extends StatelessWidget {
           uri: suggestion['mxc'] is String
               ? Uri.parse(suggestion['mxc'] ?? '')
               : null,
-          width: size,
-          height: size,
+          width: 48,
+          height: 48,
+          fit: BoxFit.contain,
           isThumbnail: false,
         ),
-        title: Row(
-          crossAxisAlignment: .center,
-          children: <Widget>[
-            Text(suggestion['name']!),
-            Expanded(
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: Opacity(
-                  opacity: suggestion['pack_avatar_url'] != null ? 0.8 : 0.5,
-                  child: suggestion['pack_avatar_url'] != null
-                      ? Avatar(
-                          mxContent: Uri.tryParse(
-                            suggestion.tryGet<String>('pack_avatar_url') ?? '',
-                          ),
-                          name: suggestion.tryGet<String>('pack_display_name'),
-                          size: size * 0.9,
-                          client: client,
-                        )
-                      : Text(suggestion['pack_display_name']!),
-                ),
-              ),
-            ),
-          ],
-        ),
+        title: emojis == null
+            ? null
+            : Text(emojis, style: const TextStyle(fontSize: 20)),
       );
     }
     if (suggestion['type'] == 'user' || suggestion['type'] == 'room') {

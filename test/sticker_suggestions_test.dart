@@ -69,6 +69,7 @@ void main() {
       ['emoticon'],
       {
         'laugh': {'url': 'mxc://example.org/laugh', 'body': '😂'},
+        'party': {'url': 'mxc://example.org/party'},
       },
     );
 
@@ -203,5 +204,41 @@ void main() {
     await tester.tap(plain);
     await tester.pump(const Duration(milliseconds: 100));
     expect(controller.text, r'\plain ');
+  });
+
+  testWidgets('emote suggestions show a large image and its emojis only', (
+    tester,
+  ) async {
+    await mount(tester);
+    Finder row(String url) => find.ancestor(
+      of: find.byWidgetPredicate(
+        (widget) => widget is MxcImage && widget.uri.toString() == url,
+      ),
+      matching: find.byType(ListTile),
+    );
+
+    await type(tester, ':laug');
+    final laugh = row('mxc://example.org/laugh');
+    expect(laugh, findsOneWidget);
+    expect(
+      tester.getSize(
+        find.descendant(of: laugh, matching: find.byType(MxcImage)),
+      ),
+      const Size(48, 48),
+    );
+    expect(
+      find.descendant(of: laugh, matching: find.text('😂')),
+      findsOneWidget,
+    );
+    expect(find.textContaining('laugh'), findsNothing);
+    expect(find.textContaining('emotes'), findsNothing);
+
+    await type(tester, ':part');
+    final party = row('mxc://example.org/party');
+    expect(party, findsOneWidget);
+    expect(
+      find.descendant(of: party, matching: find.byType(Text)),
+      findsNothing,
+    );
   });
 }
