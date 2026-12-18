@@ -190,7 +190,10 @@ class _PackTile extends StatelessWidget {
     final roomName = room?.getLocalizedDisplayname();
     return ListTile(
       leading: Avatar(
-        mxContent: content?.pack.avatarUrl ?? room?.avatar,
+        mxContent:
+            content?.pack.avatarUrl ??
+            room?.avatar ??
+            content?.images.values.firstOrNull?.url,
         name: pack.name,
         client: pack.client,
       ),

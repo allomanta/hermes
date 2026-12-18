@@ -10,6 +10,7 @@ import 'package:hermes/l10n/l10n.dart';
 import 'package:hermes/pages/chat/chat.dart';
 import 'package:hermes/pages/chat/chat_emoji_picker.dart';
 import 'package:hermes/pages/chat/sticker_picker_dialog.dart';
+import 'package:hermes/widgets/avatar.dart';
 import 'package:hermes/widgets/mxc_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -42,6 +43,9 @@ class _Client extends Fake implements Client {
 
   @override
   final clientName = 'client ${_clients++}';
+
+  @override
+  final homeserver = Uri.parse('https://example.org');
 
   @override
   final _Database database = _Database();
@@ -100,6 +104,30 @@ class _EmojiRoom extends Fake implements Room {
               ('described', 'Laughing 😂'),
             ])
               name: {'url': 'mxc://example.org/$name', 'body': body},
+          },
+        },
+      ),
+    },
+  };
+}
+
+class _NoAvatarRoom extends Fake implements Room {
+  @override
+  final _Client client = _Client();
+  @override
+  Uri? get avatar => null;
+  @override
+  final Map<String, Map<String, StrippedStateEvent>> states = {
+    'im.ponies.room_emotes': {
+      'plain': StrippedStateEvent(
+        type: 'im.ponies.room_emotes',
+        stateKey: 'plain',
+        senderId: UserId('@me:example.org'),
+        content: {
+          'pack': {'display_name': 'Plain'},
+          'images': {
+            for (final name in ['first', 'second'])
+              name: {'url': 'mxc://example.org/$name'},
           },
         },
       ),
@@ -312,6 +340,18 @@ void main() {
       'mxc://example.org/joy',
       'mxc://example.org/described',
       'mxc://example.org/rofl',
+    ]);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('packs without an avatar show their first sticker', (
+    tester,
+  ) async {
+    await _mountPicker(tester, _NoAvatarRoom());
+    final avatars = tester.widgetList<Avatar>(find.byType(Avatar));
+    expect(avatars.map((avatar) => avatar.mxContent.toString()), [
+      'mxc://example.org/first',
+      'mxc://example.org/first',
     ]);
     expect(tester.takeException(), isNull);
   });

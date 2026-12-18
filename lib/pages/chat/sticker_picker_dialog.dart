@@ -135,7 +135,9 @@ class StickerPickerDialogState extends State<StickerPickerDialog> {
                   if (packName != 'user')
                     ListTile(
                       leading: Avatar(
-                        mxContent: pack.pack.avatarUrl,
+                        mxContent:
+                            pack.pack.avatarUrl ??
+                            pack.images.values.firstOrNull?.url,
                         name: packName,
                         client: widget.room.client,
                         size: 36,

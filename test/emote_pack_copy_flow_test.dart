@@ -60,7 +60,13 @@ void main() {
         ),
       ),
     );
-    void room(String id, String name, int myPowerLevel, {Map? pack}) {
+    void room(
+      String id,
+      String name,
+      int myPowerLevel, {
+      Map? pack,
+      String? avatar,
+    }) {
       final room = Room(id: RoomId(id), client: client);
       Event state(String type, String stateKey, Map<String, Object?> content) =>
           Event(
@@ -80,6 +86,9 @@ void main() {
             'state_default': 50,
           }),
         );
+      if (avatar != null) {
+        room.setState(state(EventTypes.RoomAvatar, '', {'url': avatar}));
+      }
       if (pack != null) {
         room.setState(
           state('im.ponies.room_emotes', 'cats', pack.cast<String, Object?>()),
@@ -92,6 +101,7 @@ void main() {
       '!b:example.org',
       'Cat room',
       100,
+      avatar: 'mxc://example.org/cat-room',
       pack: {
         'pack': {'display_name': 'Cats'},
         'images': {
@@ -217,6 +227,29 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('No emotes found. 😕'), findsOneWidget);
+  });
+
+  testWidgets('a new pack keeps the source room avatar as its thumbnail', (
+    tester,
+  ) async {
+    await mount(tester, roomId: '!b:example.org');
+    await choose(tester, 'Move to…');
+    await tester.tap(find.text('Dog room'));
+    await settle(tester);
+    await tester.tap(find.text('New sticker pack'));
+    await settle(tester);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await settle(tester);
+
+    final [(created, _, newPack), (emptiedRoom, _, emptied)] =
+        client.stateWrites;
+    expect(created, '!d:example.org');
+    expect(newPack['pack'], {
+      'display_name': 'Cats',
+      'avatar_url': 'mxc://example.org/cat-room',
+    });
+    expect(emptiedRoom, '!b:example.org');
+    expect(emptied['pack'], {'display_name': 'Cats'});
   });
 }
 

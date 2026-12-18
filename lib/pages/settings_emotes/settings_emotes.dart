@@ -486,18 +486,16 @@ class EmotesSettingsController extends State<EmotesSettings> {
       source: source,
       target: existing == null ? null : Map.of(existing),
     );
-    if (newName != null) {
-      merged = (
-        content: {
-          ...merged.content,
-          'pack': {
-            ...?merged.content.tryGetMap<String, Object?>('pack'),
-            'display_name': newName,
-          },
-        },
-        copied: merged.copied,
-      );
+    final packInfo = {...?merged.content.tryGetMap<String, Object?>('pack')};
+    final sourceAvatar = sourceRoom?.avatar;
+    if (existing == null && sourceAvatar != null) {
+      packInfo['avatar_url'] ??= sourceAvatar.toString();
     }
+    if (newName != null) packInfo['display_name'] = newName;
+    merged = (
+      content: {...merged.content, 'pack': packInfo},
+      copied: merged.copied,
+    );
     final emptied = {...source.toJson(), 'images': <String, Object?>{}};
     final sourceRef = sourceRoom == null
         ? null
