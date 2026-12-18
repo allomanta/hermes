@@ -1,4 +1,3 @@
-import 'package:flutter/rendering.dart' show OverflowBoxFit;
 import 'package:hermes/config/themes.dart';
 import 'package:hermes/utils/horizontal_swipe_recognizer.dart';
 import 'package:material_ui/material_ui.dart';
@@ -111,17 +110,12 @@ class _SwipeRevealRailState extends State<SwipeRevealRail>
           },
           child: Row(
             children: [
-              SizedBox(
+              ClipRect(
                 key: full ? null : const Key('swipe_reveal_rail'),
-                width: full ? null : widget.railWidth * _reveal.value,
-                child: ClipRect(
-                  child: OverflowBox(
-                    alignment: AlignmentDirectional.centerEnd,
-                    fit: OverflowBoxFit.deferToChild,
-                    minWidth: full ? null : widget.railWidth,
-                    maxWidth: full ? null : widget.railWidth,
-                    child: widget.rail,
-                  ),
+                child: Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  widthFactor: _reveal.value,
+                  child: widget.rail,
                 ),
               ),
               Expanded(child: child!),

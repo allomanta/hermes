@@ -11,6 +11,7 @@ Future<void> _mount(
   bool swipeToReveal = true,
   TextDirection direction = TextDirection.ltr,
   bool settle = true,
+  double extraRailWidth = 0,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -20,10 +21,17 @@ Future<void> _mount(
           body: SwipeRevealRail(
             swipeToReveal: swipeToReveal,
             railWidth: _railWidth,
-            rail: const SizedBox(
-              key: Key('rail'),
-              width: _railWidth,
-              child: ColoredBox(color: Colors.blue),
+            rail: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(
+                  key: Key('rail'),
+                  width: _railWidth,
+                  height: 100,
+                  child: ColoredBox(color: Colors.blue),
+                ),
+                SizedBox(width: extraRailWidth),
+              ],
             ),
             child: ListView(
               key: const Key('chats'),
@@ -204,5 +212,24 @@ void main() {
     expect(tester.getSize(find.byKey(const Key('rail'))).width, _railWidth);
     expect(reveal(), 1);
     expect(chats.position.pixels, 300);
+  });
+
+  testWidgets('a wider pinned rail slides in without overflowing', (
+    tester,
+  ) async {
+    await _mount(tester, extraRailWidth: 1);
+    await _mount(
+      tester,
+      swipeToReveal: false,
+      extraRailWidth: 1,
+      settle: false,
+    );
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 30));
+      expect(tester.takeException(), isNull);
+    }
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(tester.getSize(find.byKey(const Key('rail'))).width, _railWidth);
   });
 }
