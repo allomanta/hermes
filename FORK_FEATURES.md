@@ -49,6 +49,7 @@ Added features on top of upstream that need to be maintained through any merges 
     - A `>` at the start of a line only starts a quote when followed by a space, so `>:(` stays literal (code blocks untouched) [9c6747849]
     - LaTeX maths (`data-mx-maths`, e.g. `$x^2$` or `$$…$$`) renders as formulas with flutter_math_fork, falling back to the source when it can't be parsed [b2c4a2029]
 - Sticker pack picker at the top of the sticker picker to quickly scroll to the right pack [68041b72a, 8f46b38e9, 186828702]
+- Favorite (up to 15) and recently used stickers (up to 10, at most two rows) at the top of the sticker picker, synced in account data (im.hermes.favorite_stickers, im.hermes.recent_stickers); long press or right click a sticker to add or remove a favorite [ec3473892]
 - Force mark a chat as read to clear stale unread counts [9c356f9bc, 425bf17b6, 82ec9503e]
 - Unread chats filter in the navigation rail [306cfb829]
 - Drag to reorder spaces in the navigation rail [5373d33b6]
