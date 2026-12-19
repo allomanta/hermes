@@ -116,14 +116,14 @@ jobs:
           mkdir -p ~/.gradle
           cat >> ~/.gradle/gradle.properties <<'EOF'
           org.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=1g
-          org.gradle.workers.max=2
+          org.gradle.workers.max=1
           kotlin.compiler.execution.strategy=in-process
           EOF
 
       - name: Build Android APK (Firebase)
         run: |
           flutter build apk --release \
-            --target-platform android-arm,android-arm64 \
+            --target-platform android-arm64 \
             --build-name $HERMES_VERSION_NAME \
             --build-number $HERMES_BUILD_NUMBER
 
