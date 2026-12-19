@@ -33,6 +33,11 @@ jobs:
           jq -e '.client | any(.client_info.android_client_info.package_name == "chat.pantheon.hermes")' \
             android/app/google-services.json >/dev/null
 
+      - name: Install native build tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ninja-build cmake
+
       - name: Set up Java
         uses: https://github.com/actions/setup-java@v4
         with:
