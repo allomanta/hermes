@@ -2,20 +2,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hermes/utils/sticker_search.dart';
 
 int _score(String query, String name, [String? body]) =>
-    stickerSearchScore(stickerSearchTerms(query), name, body);
+    StickerSearch(query).score(name, body);
 
 void main() {
-  test('queries split into words and single emojis', () {
-    expect(stickerSearchTerms('Laugh angry'), ['laugh', 'angry']);
-    expect(stickerSearchTerms('laugh_angry'), ['laugh', 'angry']);
-    expect(stickerSearchTerms('😹😂'), ['😹', '😂']);
-    expect(stickerSearchTerms('cat😂 , dog'), ['cat', '😂', 'dog']);
-    expect(stickerSearchTerms('  '), isEmpty);
+  test('empty queries search for nothing', () {
+    expect(StickerSearch('  ').isEmpty, isTrue);
+    expect(StickerSearch('_-,').isEmpty, isTrue);
+    expect(StickerSearch('😂').isEmpty, isFalse);
   });
 
   test('emojis match in any order, the typed order first', () {
     final inOrder = _score('😹😂', 'a', '😹😂');
-    final reordered = _score('😹😂', 'b', '😂😹');
+    final reordered = _score('😹 😂', 'b', '😂😹');
     final related = _score('😹😂', 'c', '🤣😿');
     expect(inOrder, greaterThan(reordered));
     expect(reordered, greaterThan(related));
@@ -31,12 +29,23 @@ void main() {
     expect(_score('dog', 'laughing', '😹'), 0);
   });
 
+  test('words match emoji keywords and then the rest of their group', () {
+    final direct = _score('roflmao', 'x', '😂');
+    final group = _score('roflmao', 'x', '😸');
+    expect(direct, greaterThan(group));
+    expect(group, greaterThan(0));
+    expect(_score('lol', 'x', '😢'), 0);
+    expect(_score('mad', 'x', '😠'), greaterThan(0));
+    expect(_score('laugh', 'laugh', '🍕'), greaterThan(direct));
+  });
+
   test('stickers matching more filters come first', () {
-    final both = _score('joy angry', 'x', '😂😠');
-    final related = _score('😂 😠', 'x', '🤣😡');
-    final one = _score('joy angry', 'x', '😂');
-    expect(both, greaterThan(one));
-    expect(related, greaterThan(_score('😂 😠', 'x', '😂')));
+    final both = _score('laugh angry', 'x', '😂😠');
+    final related = _score('laugh angry', 'x', '😸😾');
+    final one = _score('laugh angry', 'x', '😂');
+    expect(both, greaterThan(related));
+    expect(related, greaterThan(one));
     expect(one, greaterThan(0));
+    expect(_score('joy_angry', 'x', '😂😠'), both);
   });
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:hermes/utils/emoji_groups.dart';
+import 'package:hermes/utils/emoji_keywords.dart';
 import 'package:hermes/utils/emoji_shortcodes.dart';
 
 const maxStickerEmojis = 3;
@@ -11,6 +12,13 @@ final _ignoredForNames = RegExp(
 
 String? emojiShortcode(String emoji) =>
     emojiShortcodes[emoji.replaceAll(_ignoredForNames, '')];
+
+final _emojiWords = <String, String>{};
+
+String emojiWords(String emoji) => _emojiWords.putIfAbsent(emoji, () {
+  final key = emoji.replaceAll(_ignoredForNames, '');
+  return '${emojiShortcodes[key] ?? ''} ${emojiKeywords[key] ?? ''}';
+});
 
 List<String>? stickerEmojis(String? body) {
   if (body == null) return null;
@@ -59,6 +67,9 @@ final Map<String, Set<int>> _groupsOf = () {
   }
   return groups;
 }();
+
+Set<int> emojiGroupsOf(String emoji) =>
+    _groupsOf[emojiMatchKey(emoji)] ?? const {};
 
 int stickerEmojiMatch(String emoji, List<String>? stickerEmojis) {
   final key = emojiMatchKey(emoji);

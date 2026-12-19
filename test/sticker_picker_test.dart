@@ -472,6 +472,7 @@ void main() {
       'mxc://example.org/related',
       'mxc://example.org/reordered',
       'mxc://example.org/ordered',
+      'mxc://example.org/joy',
     ]);
     expect(tester.takeException(), isNull);
   });

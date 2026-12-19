@@ -200,17 +200,14 @@ class StickerPickerDialogState extends State<StickerPickerDialog> {
 
   Widget _searchResults(
     Map<String, ImagePackContent> packs,
-    List<String> terms,
+    StickerSearch search,
   ) {
     final urls = <Uri>{};
     final matches = [
       for (final pack in packs.values)
         for (final image in pack.images.entries)
           if (urls.add(image.value.url))
-            (
-              score: stickerSearchScore(terms, image.key, image.value.body),
-              image: image,
-            ),
+            (score: search.score(image.key, image.value.body), image: image),
     ].where((match) => match.score > 0).toList();
     mergeSort(matches, compare: (a, b) => b.score.compareTo(a.score));
     return SliverGrid.builder(
@@ -250,7 +247,7 @@ class StickerPickerDialogState extends State<StickerPickerDialog> {
         ? kToolbarHeight * 0.8
         : kToolbarHeight * 1.6;
     _packKeys.removeWhere((slug, _) => !stickerPacks.containsKey(slug));
-    final terms = stickerSearchTerms(searchFilter ?? '');
+    final search = StickerSearch(searchFilter ?? '');
 
     // ignore: prefer_function_declarations_over_variables
     final packBuilder = (BuildContext context, int packIndex) {
@@ -471,11 +468,11 @@ class StickerPickerDialogState extends State<StickerPickerDialog> {
                       'recent',
                       maxRows: 2,
                     ),
-                  if (terms.isEmpty)
+                  if (search.isEmpty)
                     for (var index = 0; index < packSlugs.length; index++)
                       packBuilder(context, index)
                   else
-                    _searchResults(stickerPacks, terms),
+                    _searchResults(stickerPacks, search),
                 ],
               ],
             ),

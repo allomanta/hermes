@@ -235,7 +235,7 @@ void main() {
   ) async {
     await mount(tester);
     await type(tester, ':laug');
-    await tester.tap(find.byType(MxcImage));
+    await tester.tap(find.byType(MxcImage).first);
     await tester.pump(const Duration(milliseconds: 100));
     expect(sent.single.url.toString(), 'mxc://example.org/laugh');
     expect(controller.text, isEmpty);
@@ -246,7 +246,7 @@ void main() {
   ) async {
     await mount(tester);
     await type(tester, 'hi :laug');
-    await tester.tap(find.byType(MxcImage));
+    await tester.tap(find.byType(MxcImage).first);
     await tester.pump(const Duration(milliseconds: 100));
     expect(sent, isEmpty);
     expect(controller.text, 'hi :laugh: ');

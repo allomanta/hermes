@@ -89,14 +89,16 @@ class InputBar extends StatelessWidget {
     if (emojis.length != 1 || emojiMatchKey(emojis.single) == null) {
       return const [];
     }
-    return _searchImages(orderedImagePacks(room, ImagePackUsage.sticker), [
-      emojis.single,
-    ], send: true);
+    return _searchImages(
+      orderedImagePacks(room, ImagePackUsage.sticker),
+      StickerSearch(emojis.single),
+      send: true,
+    );
   }
 
   List<Map<String, String?>> _searchImages(
     Map<String, ImagePackContent> packs,
-    List<String> terms, {
+    StickerSearch search, {
     required bool send,
   }) {
     final urls = <Uri>{};
@@ -105,7 +107,7 @@ class InputBar extends StatelessWidget {
         for (final image in pack.value.images.entries)
           if (urls.add(image.value.url))
             (
-              score: stickerSearchScore(terms, image.key, image.value.body),
+              score: search.score(image.key, image.value.body),
               suggestion: _imageSuggestion(pack.key, image, send: send),
             ),
     ].where((match) => match.score > 0).toList();
@@ -161,7 +163,7 @@ class InputBar extends StatelessWidget {
       ret.addAll(
         _searchImages(
           searchedPacks,
-          stickerSearchTerms(emoteSearch),
+          StickerSearch(emoteSearch),
           send: send,
         ).take(maxResults),
       );
